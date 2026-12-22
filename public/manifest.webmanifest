@@ -1,0 +1,26 @@
+{
+  "name": "DriveLog 车账本",
+  "short_name": "DriveLog",
+  "description": "个人车辆油耗、费用保养、到期提醒与网约车收入管理应用",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F6F8",
+  "theme_color": "#0B7A75",
+  "lang": "zh-Hans",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

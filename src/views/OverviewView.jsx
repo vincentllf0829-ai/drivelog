@@ -1,0 +1,431 @@
+import { useMemo } from 'react';
+import {
+  Fuel,
+  Receipt,
+  Wrench,
+  TrendingUp,
+  AlertTriangle,
+  ChevronRight,
+  Gauge,
+  Wallet,
+  Paperclip,
+  ArrowRightLeft,
+  Sparkles,
+} from 'lucide-react';
+import {
+  formatEconomy,
+  formatMoney,
+  formatNumber,
+  getEconomyUnitLabel,
+  monthKey,
+  evaluateReminder,
+} from '../utils/calculations';
+import { getCategoryMeta, getPlatformMeta } from '../constants';
+
+export default function OverviewView({
+  activeVehicle,
+  vehicles,
+  refuels,
+  refuelStats,
+  expenses,
+  incomes,
+  reminders,
+  currentOdo,
+  receipts,
+  settings,
+  lang,
+  t,
+  onNavigate,
+  onQuickAdd,
+  onEditRecord,
+  onOpenVehicleSwitcher,
+  onClearSample,
+}) {
+  const currency = settings.currency || 'RM';
+  const fuelUnit = settings.fuelUnit || 'km_l';
+  const unitLabel = getEconomyUnitLabel(fuelUnit);
+
+  const curMonth = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
+
+  const monthStats = useMemo(() => {
+    const fuelSpend = refuels
+      .filter((r) => monthKey(r.date) === curMonth)
+      .reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+    const expSpend = expenses
+      .filter((e) => monthKey(e.date) === curMonth)
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const incNet = incomes
+      .filter((i) => monthKey(i.date) === curMonth)
+      .reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
+    const totalSpend = fuelSpend + expSpend;
+    return { fuelSpend, expSpend, totalSpend, incNet, net: incNet - totalSpend };
+  }, [refuels, expenses, incomes, curMonth]);
+
+  const reminderAlert = useMemo(() => {
+    let overdue = 0;
+    let soon = 0;
+    reminders.forEach((r) => {
+      const ev = evaluateReminder(r, currentOdo);
+      if (ev.status === 'overdue') overdue++;
+      else if (ev.status === 'soon') soon++;
+    });
+    return { overdue, soon };
+  }, [reminders, currentOdo]);
+
+  const recentFeed = useMemo(() => {
+    const all = [
+      ...refuels.map((r) => ({
+        kind: 'refuel',
+        id: r.id,
+        date: r.date,
+        sortKey: `${r.date}T${r.time || '00:00'}`,
+        raw: refuelStats.enrichedMap[r.id] || r,
+      })),
+      ...expenses.map((e) => ({
+        kind: e.type === 'service' ? 'service' : 'expense',
+        id: e.id,
+        date: e.date,
+        sortKey: `${e.date}T12:00`,
+        raw: e,
+      })),
+      ...incomes.map((i) => ({
+        kind: 'income',
+        id: i.id,
+        date: i.date,
+        sortKey: `${i.date}T23:00`,
+        raw: i,
+      })),
+    ];
+    return all.sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 7);
+  }, [refuels, refuelStats, expenses, incomes]);
+
+  const receiptSet = useMemo(() => new Set(receipts.map((r) => r.id)), [receipts]);
+
+  const heroColor = activeVehicle?.color || '#0B7A75';
+
+  return (
+    <div className="page-content">
+      {settings.isSampleData && (
+        <div className="sample-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Sparkles size={18} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>{t('sampleBannerTitle')}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                {t('sampleBannerSub')}
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={onClearSample} style={{ flexShrink: 0 }}>
+            {t('clearSampleBtn')}
+          </button>
+        </div>
+      )}
+
+      {/* Active Vehicle Hero Card */}
+      <div
+        className="vehicle-hero"
+        style={{
+          background: `linear-gradient(135deg, ${heroColor} 0%, #0f172a 145%)`,
+        }}
+      >
+        <div className="vehicle-hero-top">
+          <div>
+            {activeVehicle?.plate && <div className="plate-badge">{activeVehicle.plate}</div>}
+            <h1 className="hero-vehicle-name">{activeVehicle?.name || 'My Vehicle'}</h1>
+            <div className="hero-vehicle-meta">
+              {[activeVehicle?.brand, activeVehicle?.year, activeVehicle?.fuelType]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          </div>
+          {vehicles.length > 1 && (
+            <button className="hero-switch-btn" onClick={onOpenVehicleSwitcher}>
+              <ArrowRightLeft size={14} />
+              <span>{vehicles.length}</span>
+            </button>
+          )}
+        </div>
+        <div className="hero-odo-box">
+          <div>
+            <div className="hero-odo-label">{t('currentOdo')}</div>
+            <div className="hero-odo-val num">
+              {formatNumber(currentOdo)}
+              <span className="hero-odo-unit">km</span>
+            </div>
+          </div>
+          {refuelStats.avgFuelCostPerKm && (
+            <div style={{ textAlign: 'right' }}>
+              <div className="hero-odo-label">{t('costPerKm')}</div>
+              <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
+                {formatMoney(refuelStats.avgFuelCostPerKm, currency, 2)}/km
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Overdue / Due Soon Alert Banner */}
+      {(reminderAlert.overdue > 0 || reminderAlert.soon > 0) && (
+        <button
+          className={`alert-banner ${reminderAlert.overdue > 0 ? 'overdue' : 'soon'}`}
+          onClick={() => onNavigate('reminders')}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+            <AlertTriangle size={18} />
+            <span>
+              {reminderAlert.overdue > 0
+                ? `${reminderAlert.overdue} ${t('overdueAlerts')}`
+                : `${reminderAlert.soon} ${t('dueSoonAlerts')}`}
+            </span>
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      )}
+
+      {/* 4 Key KPI Cards */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">{t('avgEconomy')}</span>
+            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+              <Gauge size={15} />
+            </span>
+          </div>
+          <div className="kpi-value num">
+            {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
+            <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+              {unitLabel}
+            </span>
+          </div>
+          <div className="kpi-sub num">
+            {t('lastEconomy')}: {formatEconomy(refuelStats.lastTankKmPerL, fuelUnit)} {unitLabel}
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">{t('monthExpense')}</span>
+            <span className="kpi-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
+              <Fuel size={15} />
+            </span>
+          </div>
+          <div className="kpi-value num">{formatMoney(monthStats.totalSpend, currency, 0)}</div>
+          <div className="kpi-sub num">
+            {t('typeRefuel')}: {formatMoney(monthStats.fuelSpend, currency, 0)}
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">{t('monthIncome')}</span>
+            <span className="kpi-icon" style={{ background: 'var(--income-soft)', color: 'var(--income)' }}>
+              <TrendingUp size={15} />
+            </span>
+          </div>
+          <div className="kpi-value num" style={{ color: monthStats.incNet > 0 ? 'var(--income)' : 'var(--text)' }}>
+            {formatMoney(monthStats.incNet, currency, 0)}
+          </div>
+          <div className="kpi-sub">Grab · inDrive · AirAsia</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">{t('monthNet')}</span>
+            <span className="kpi-icon" style={{ background: 'var(--expense-soft)', color: 'var(--expense)' }}>
+              <Wallet size={15} />
+            </span>
+          </div>
+          <div
+            className="kpi-value num"
+            style={{ color: monthStats.net >= 0 ? 'var(--income)' : 'var(--danger)' }}
+          >
+            {monthStats.net > 0 ? '+' : ''}
+            {formatMoney(monthStats.net, currency, 0)}
+          </div>
+          <div className="kpi-sub num">
+            {formatNumber(refuelStats.totalMeasuredDistance)} km
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Action Strip */}
+      <div className="quick-strip">
+        <button className="quick-tile" onClick={() => onQuickAdd('refuel')}>
+          <span className="quick-tile-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
+            <Fuel size={19} />
+          </span>
+          <span>{t('typeRefuel')}</span>
+        </button>
+        <button className="quick-tile" onClick={() => onQuickAdd('expense')}>
+          <span className="quick-tile-icon" style={{ background: 'var(--expense-soft)', color: 'var(--expense)' }}>
+            <Receipt size={19} />
+          </span>
+          <span>{t('typeExpense')}</span>
+        </button>
+        <button className="quick-tile" onClick={() => onQuickAdd('service')}>
+          <span className="quick-tile-icon" style={{ background: 'var(--service-soft)', color: 'var(--service)' }}>
+            <Wrench size={19} />
+          </span>
+          <span>{t('typeService')}</span>
+        </button>
+        <button className="quick-tile" onClick={() => onQuickAdd('income')}>
+          <span className="quick-tile-icon" style={{ background: 'var(--income-soft)', color: 'var(--income)' }}>
+            <TrendingUp size={19} />
+          </span>
+          <span>{t('typeIncome')}</span>
+        </button>
+      </div>
+
+      {/* Recent Activity Card */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">{t('recentActivity')}</h2>
+          {recentFeed.length > 0 && (
+            <button className="card-link" onClick={() => onNavigate('log')}>
+              {t('viewAll')}
+              <ChevronRight size={15} />
+            </button>
+          )}
+        </div>
+
+        {recentFeed.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">
+              <Fuel size={24} />
+            </div>
+            <div className="empty-title">{t('noRecordsYet')}</div>
+            <div className="empty-sub">{t('noRecordsSub')}</div>
+          </div>
+        ) : (
+          <div className="record-list">
+            {recentFeed.map((item) => {
+              const r = item.raw;
+              const hasReceipt = (r.receiptIds || []).some((id) => receiptSet.has(id));
+
+              if (item.kind === 'refuel') {
+                return (
+                  <button
+                    key={item.id}
+                    className="record-row"
+                    onClick={() => onEditRecord('refuel', r)}
+                  >
+                    <span className="record-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
+                      <Fuel size={19} />
+                    </span>
+                    <div className="record-main">
+                      <div className="record-title">
+                        <span>{r.station || t('typeRefuel')}</span>
+                        <span className="tag fuel">{r.fuelType}</span>
+                        {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
+                        {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                      </div>
+                      <div className="record-meta num">
+                        <span>{r.date}</span>
+                        <span>·</span>
+                        <span>{formatNumber(r.odometer)} km</span>
+                        <span>·</span>
+                        <span>{Number(r.liters).toFixed(1)} L</span>
+                      </div>
+                    </div>
+                    <div className="record-right">
+                      <div className="record-amount num">-{formatMoney(r.totalCost, currency)}</div>
+                      <div className={`record-sub num ${r.kmPerL ? 'good' : ''}`}>
+                        {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              }
+
+              if (item.kind === 'expense' || item.kind === 'service') {
+                const isSrv = item.kind === 'service';
+                const cat = getCategoryMeta(r.category, item.kind, lang);
+                return (
+                  <button
+                    key={item.id}
+                    className="record-row"
+                    onClick={() => onEditRecord(item.kind, r)}
+                  >
+                    <span
+                      className="record-icon"
+                      style={{
+                        background: isSrv ? 'var(--service-soft)' : 'var(--expense-soft)',
+                        color: isSrv ? 'var(--service)' : 'var(--expense)',
+                      }}
+                    >
+                      {isSrv ? <Wrench size={18} /> : <Receipt size={18} />}
+                    </span>
+                    <div className="record-main">
+                      <div className="record-title">
+                        <span>{cat.label}</span>
+                        {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                      </div>
+                      <div className="record-meta">
+                        <span className="num">{r.date}</span>
+                        {r.vendor && (
+                          <>
+                            <span>·</span>
+                            <span>{r.vendor}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="record-right">
+                      <div className="record-amount num">-{formatMoney(r.amount, currency)}</div>
+                      {r.odometer ? (
+                        <div className="record-sub num">{formatNumber(r.odometer)} km</div>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              }
+
+              const plat = getPlatformMeta(r.platform, lang);
+              return (
+                <button
+                  key={item.id}
+                  className="record-row"
+                  onClick={() => onEditRecord('income', r)}
+                >
+                  <span
+                    className="record-icon"
+                    style={{ background: plat.bg, color: plat.color }}
+                  >
+                    <TrendingUp size={18} />
+                  </span>
+                  <div className="record-main">
+                    <div className="record-title">
+                      <span>{plat.label}</span>
+                      {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                    </div>
+                    <div className="record-meta num">
+                      <span>{r.date}</span>
+                      {r.trips ? (
+                        <>
+                          <span>·</span>
+                          <span>{r.trips} trips</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="record-right">
+                    <div className="record-amount income num">+{formatMoney(r.netAmount, currency)}</div>
+                    {r.platformFee > 0 && (
+                      <div className="record-sub num">
+                        Gross {formatMoney(r.grossAmount, currency, 0)}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

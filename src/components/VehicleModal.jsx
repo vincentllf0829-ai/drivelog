@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { X, Trash2 } from 'lucide-react';
+import { FUEL_TYPES, VEHICLE_COLORS } from '../constants';
+import { uid } from '../db';
+
+export default function VehicleModal({
+  vehicle,
+  canDelete,
+  t,
+  onSave,
+  onDelete,
+  onClose,
+}) {
+  const isEdit = Boolean(vehicle?.id);
+  const [name, setName] = useState(vehicle?.name || '');
+  const [plate, setPlate] = useState(vehicle?.plate || '');
+  const [brand, setBrand] = useState(vehicle?.brand || '');
+  const [year, setYear] = useState(vehicle?.year || new Date().getFullYear());
+  const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
+  const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
+  const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
+  const [color, setColor] = useState(vehicle?.color || VEHICLE_COLORS[0]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    onSave({
+      id: vehicle?.id || uid('veh'),
+      name: name.trim(),
+      plate: plate.trim().toUpperCase(),
+      brand: brand.trim(),
+      year: Number(year) || new Date().getFullYear(),
+      initialOdometer: Number(initialOdometer) || 0,
+      tankCapacity: Number(tankCapacity) || 40,
+      fuelType,
+      color,
+    });
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+        <div className="modal-header">
+          <h2 className="modal-title">{isEdit ? t('editVehicle') : t('addVehicle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <div className="field">
+            <label className="field-label">{t('vehicleName')} *</label>
+            <input
+              className="input"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('vehicleNamePlaceholder')}
+            />
+          </div>
+
+          <div className="field-grid-2">
+            <div className="field">
+              <label className="field-label">{t('plateNumber')}</label>
+              <input
+                className="input num"
+                value={plate}
+                onChange={(e) => setPlate(e.target.value)}
+                placeholder={t('platePlaceholder')}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">{t('brand')}</label>
+              <input
+                className="input"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="Perodua / Proton"
+              />
+            </div>
+          </div>
+
+          <div className="field-grid-3">
+            <div className="field">
+              <label className="field-label">{t('year')}</label>
+              <input
+                type="number"
+                className="input num"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">{t('tankCapacity')}</label>
+              <input
+                type="number"
+                step="1"
+                className="input num"
+                value={tankCapacity}
+                onChange={(e) => setTankCapacity(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">{t('defaultFuel')}</label>
+              <select
+                className="select"
+                value={fuelType}
+                onChange={(e) => setFuelType(e.target.value)}
+              >
+                {FUEL_TYPES.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label className="field-label">{t('initialOdo')}</label>
+            <input
+              type="number"
+              className="input num"
+              value={initialOdometer}
+              onChange={(e) => setInitialOdometer(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label className="field-label">{t('vehicleColor')}</label>
+            <div className="swatch-row">
+              {VEHICLE_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`color-swatch ${color === c ? 'active' : ''}`}
+                  style={{ background: c }}
+                  onClick={() => setColor(c)}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          {isEdit && canDelete && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (window.confirm(t('deleteVehicleConfirm'))) onDelete(vehicle.id);
+              }}
+            >
+              <Trash2 size={17} />
+            </button>
+          )}
+          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+            {t('cancel')}
+          </button>
+          <button type="submit" className="btn btn-primary" style={{ flex: 1.4 }}>
+            {t('save')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

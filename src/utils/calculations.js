@@ -1,0 +1,260 @@
+/**
+ * Convert km/L into the user's selected consumption unit.
+ */
+export function formatEconomy(kmPerL, unit = 'km_l', digits = 2) {
+  if (!kmPerL || !isFinite(kmPerL) || kmPerL <= 0) return '—';
+  switch (unit) {
+    case 'l_100km':
+      return (100 / kmPerL).toFixed(digits);
+    case 'mpg_us':
+      return (kmPerL * 2.35214583).toFixed(digits);
+    case 'mpg_uk':
+      return (kmPerL * 2.82480936).toFixed(digits);
+    case 'km_l':
+    default:
+      return kmPerL.toFixed(digits);
+  }
+}
+
+export function convertEconomyNumber(kmPerL, unit = 'km_l') {
+  if (!kmPerL || !isFinite(kmPerL) || kmPerL <= 0) return null;
+  switch (unit) {
+    case 'l_100km':
+      return Number((100 / kmPerL).toFixed(2));
+    case 'mpg_us':
+      return Number((kmPerL * 2.35214583).toFixed(2));
+    case 'mpg_uk':
+      return Number((kmPerL * 2.82480936).toFixed(2));
+    case 'km_l':
+    default:
+      return Number(kmPerL.toFixed(2));
+  }
+}
+
+export function getEconomyUnitLabel(unit = 'km_l') {
+  switch (unit) {
+    case 'l_100km':
+      return 'L/100km';
+    case 'mpg_us':
+      return 'MPG (US)';
+    case 'mpg_uk':
+      return 'MPG (UK)';
+    case 'km_l':
+    default:
+      return 'km/L';
+  }
+}
+
+export function formatMoney(amount, currency = 'RM', digits = 2) {
+  const num = Number(amount) || 0;
+  const formatted = Math.abs(num).toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return num < 0 ? `-${currency} ${formatted}` : `${currency} ${formatted}`;
+}
+
+export function formatNumber(n, digits = 0) {
+  const num = Number(n);
+  if (!isFinite(num)) return '0';
+  return num.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+export function todayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function currentTimeStr() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Compute full-to-full tank fuel economy for a vehicle's refuels.
+ * Handles partial fills and missedPrevious reset flags identically to Drivvo.
+ */
+export function computeRefuelStats(refuels = []) {
+  const sorted = [...refuels].sort((a, b) => {
+    const odoDiff = (Number(a.odometer) || 0) - (Number(b.odometer) || 0);
+    if (odoDiff !== 0) return odoDiff;
+    const dateA = `${a.date || ''}T${a.time || '00:00'}`;
+    const dateB = `${b.date || ''}T${b.time || '00:00'}`;
+    return dateA.localeCompare(dateB);
+  });
+
+  const enrichedMap = {};
+  let lastFullOdo = null;
+  let accumLiters = 0;
+  let accumCost = 0;
+  let weightedDist = 0;
+  let weightedLiters = 0;
+  let weightedCost = 0;
+
+  for (const r of sorted) {
+    const odo = Number(r.odometer) || 0;
+    const liters = Number(r.liters) || 0;
+    const cost = Number(r.totalCost) || 0;
+    const isFull = r.fullTank !== false;
+    const missed = Boolean(r.missedPrevious);
+
+    let kmPerL = null;
+    let distance = null;
+    let costPerKm = null;
+
+    if (missed) {
+      lastFullOdo = isFull ? odo : null;
+      accumLiters = 0;
+      accumCost = 0;
+    } else if (!isFull) {
+      if (lastFullOdo !== null) {
+        accumLiters += liters;
+        accumCost += cost;
+      }
+    } else {
+      if (lastFullOdo !== null && odo > lastFullOdo && liters > 0) {
+        const dist = odo - lastFullOdo;
+        const totalL = accumLiters + liters;
+        const totalC = accumCost + cost;
+        kmPerL = dist / totalL;
+        distance = dist;
+        costPerKm = totalC / dist;
+        // Sanity guard against extreme outlier typos in average
+        if (kmPerL > 1 && kmPerL < 80) {
+          weightedDist += dist;
+          weightedLiters += totalL;
+          weightedCost += totalC;
+        }
+      }
+      lastFullOdo = odo;
+      accumLiters = 0;
+      accumCost = 0;
+    }
+
+    enrichedMap[r.id] = {
+      ...r,
+      kmPerL,
+      distance,
+      costPerKm,
+    };
+  }
+
+  const enrichedSorted = sorted.map((r) => enrichedMap[r.id]);
+  const validTanks = enrichedSorted.filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
+  const avgKmPerL = weightedLiters > 0 ? weightedDist / weightedLiters : null;
+  const lastTankKmPerL = validTanks.length > 0 ? validTanks[validTanks.length - 1].kmPerL : null;
+  const bestKmPerL = validTanks.length > 0 ? Math.max(...validTanks.map((r) => r.kmPerL)) : null;
+  const worstKmPerL = validTanks.length > 0 ? Math.min(...validTanks.map((r) => r.kmPerL)) : null;
+  const avgFuelCostPerKm = weightedDist > 0 ? weightedCost / weightedDist : null;
+
+  return {
+    enrichedMap,
+    enrichedSorted,
+    avgKmPerL,
+    lastTankKmPerL,
+    bestKmPerL,
+    worstKmPerL,
+    avgFuelCostPerKm,
+    totalMeasuredDistance: weightedDist,
+  };
+}
+
+/**
+ * Determine current highest known odometer for a vehicle across all records.
+ */
+export function getCurrentOdometer(vehicle, refuels = [], expenses = [], incomes = []) {
+  const candidates = [Number(vehicle?.initialOdometer) || 0];
+  refuels.forEach((r) => candidates.push(Number(r.odometer) || 0));
+  expenses.forEach((e) => candidates.push(Number(e.odometer) || 0));
+  incomes.forEach((i) => candidates.push(Number(i.odometer) || 0));
+  return Math.max(...candidates, 0);
+}
+
+/**
+ * Evaluate reminder status: 'done' | 'overdue' | 'soon' | 'upcoming'
+ */
+export function evaluateReminder(reminder, currentOdo = 0) {
+  if (reminder.completed) {
+    return { status: 'done', daysLeft: null, kmLeft: null };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let daysLeft = null;
+  if (reminder.dueDate) {
+    const due = new Date(`${reminder.dueDate}T00:00:00`);
+    daysLeft = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  }
+
+  let kmLeft = null;
+  if (reminder.dueOdometer && Number(reminder.dueOdometer) > 0) {
+    kmLeft = Number(reminder.dueOdometer) - Number(currentOdo || 0);
+  }
+
+  const dateOver = daysLeft !== null && daysLeft < 0;
+  const kmOver = kmLeft !== null && kmLeft < 0;
+  const dateSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 14;
+  const kmSoon = kmLeft !== null && kmLeft >= 0 && kmLeft <= 1000;
+
+  let status = 'upcoming';
+  if (dateOver || kmOver) status = 'overdue';
+  else if (dateSoon || kmSoon) status = 'soon';
+
+  return { status, daysLeft, kmLeft };
+}
+
+export function getRangeStartDate(rangeKey) {
+  if (rangeKey === 'all') return null;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  if (rangeKey === '1m') now.setMonth(now.getMonth() - 1);
+  else if (rangeKey === '3m') now.setMonth(now.getMonth() - 3);
+  else if (rangeKey === '6m') now.setMonth(now.getMonth() - 6);
+  else if (rangeKey === '1y') now.setFullYear(now.getFullYear() - 1);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function monthKey(dateStr) {
+  if (!dateStr || dateStr.length < 7) return 'Unknown';
+  return dateStr.slice(0, 7);
+}
+
+export function formatMonthLabel(mk, lang = 'zh') {
+  if (!mk || mk === 'Unknown') return mk;
+  const [y, m] = mk.split('-');
+  const mNum = Number(m);
+  if (lang === 'en') {
+    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${names[mNum - 1] || m} ${y}`;
+  }
+  return `${y}年${mNum}月`;
+}
+
+export function formatShortMonth(mk, lang = 'zh') {
+  if (!mk || mk.length < 7) return mk;
+  const [y, m] = mk.split('-');
+  const mNum = Number(m);
+  if (lang === 'en') {
+    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${names[mNum - 1] || m}'${y.slice(2)}`;
+  }
+  return `${mNum}月`;
+}
+
+export function addMonthsIso(dateStr, months) {
+  const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+  base.setMonth(base.getMonth() + Number(months || 0));
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, '0');
+  const d = String(base.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}

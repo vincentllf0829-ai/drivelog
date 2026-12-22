@@ -1,0 +1,350 @@
+import { useState, useRef } from 'react';
+import {
+  Car,
+  Plus,
+  Pencil,
+  Globe,
+  Coins,
+  Gauge,
+  Moon,
+  Sun,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  Database,
+  Trash2,
+  Sparkles,
+  Smartphone,
+  ChevronRight,
+} from 'lucide-react';
+import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
+
+export default function SettingsView({
+  vehicles,
+  activeVehicleId,
+  counts,
+  settings,
+  t,
+  onSelectVehicle,
+  onAddVehicle,
+  onEditVehicle,
+  onUpdateSetting,
+  onOpenImport,
+  onExportJson,
+  onRestoreJson,
+  onExportCsv,
+  onLoadSample,
+  onClearAll,
+}) {
+  const [includePhotos, setIncludePhotos] = useState(true);
+  const [restoreText, setRestoreText] = useState(null);
+  const restoreRef = useRef(null);
+
+  const handleRestoreFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setRestoreText(text);
+    if (restoreRef.current) restoreRef.current.value = '';
+  };
+
+  return (
+    <div className="page-content">
+      <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+        {t('navSettings')}
+      </h1>
+
+      {/* Vehicles Management */}
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <div className="section-label" style={{ padding: 0 }}>
+            {t('vehicles')} ({vehicles.length})
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={onAddVehicle}>
+            <Plus size={15} />
+            {t('addVehicle')}
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {vehicles.map((v) => {
+            const isActive = v.id === activeVehicleId;
+            return (
+              <div
+                key={v.id}
+                className={`vehicle-item ${isActive ? 'active' : ''}`}
+                onClick={() => onSelectVehicle(v.id)}
+                style={{ cursor: 'pointer' }}
+              >
+                <div className="vehicle-swatch" style={{ background: v.color || '#0B7A75' }}>
+                  <Car size={20} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <span style={{ fontWeight: 700, fontSize: 14.5 }}>{v.name}</span>
+                    {isActive && <span className="tag accent">{t('activeBadge')}</span>}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }} className="num">
+                    {[v.plate, v.year, v.fuelType].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+                <button
+                  className="icon-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditVehicle(v);
+                  }}
+                  aria-label={t('editVehicle')}
+                >
+                  <Pencil size={16} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Preferences */}
+      <div>
+        <div className="section-label">{t('preferences')}</div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-icon"><Globe size={18} /></div>
+              <div className="settings-title">{t('language')}</div>
+            </div>
+            <div className="segmented">
+              <button
+                className={`seg-btn ${settings.lang === 'zh' ? 'active' : ''}`}
+                onClick={() => onUpdateSetting('lang', 'zh')}
+              >
+                中文
+              </button>
+              <button
+                className={`seg-btn ${settings.lang === 'en' ? 'active' : ''}`}
+                onClick={() => onUpdateSetting('lang', 'en')}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-icon"><Coins size={18} /></div>
+              <div className="settings-title">{t('currency')}</div>
+            </div>
+            <select
+              className="select"
+              style={{ width: 'auto', minWidth: 100, padding: '7px 10px', fontSize: 13 }}
+              value={settings.currency}
+              onChange={(e) => onUpdateSetting('currency', e.target.value)}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-icon"><Gauge size={18} /></div>
+              <div className="settings-title">{t('fuelUnit')}</div>
+            </div>
+            <select
+              className="select"
+              style={{ width: 'auto', minWidth: 120, padding: '7px 10px', fontSize: 13 }}
+              value={settings.fuelUnit}
+              onChange={(e) => onUpdateSetting('fuelUnit', e.target.value)}
+            >
+              {CONSUMPTION_UNITS.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-icon">
+                {settings.theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
+              </div>
+              <div className="settings-title">{t('theme')}</div>
+            </div>
+            <div className="segmented">
+              <button
+                className={`seg-btn ${settings.theme === 'light' ? 'active' : ''}`}
+                onClick={() => onUpdateSetting('theme', 'light')}
+              >
+                {t('themeLight')}
+              </button>
+              <button
+                className={`seg-btn ${settings.theme === 'dark' ? 'active' : ''}`}
+                onClick={() => onUpdateSetting('theme', 'dark')}
+              >
+                {t('themeDark')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Data Management & Drivvo Import */}
+      <div>
+        <div className="section-label">{t('dataManagement')}</div>
+        <div className="settings-group">
+          <button className="settings-row" onClick={onOpenImport}>
+            <div className="settings-row-left">
+              <div className="settings-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                <Upload size={18} />
+              </div>
+              <div>
+                <div className="settings-title">{t('importDrivvo')}</div>
+                <div className="settings-sub">{t('importDrivvoSub')}</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+
+          <div className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-icon"><Database size={18} /></div>
+              <div>
+                <div className="settings-title">{t('includePhotos')}</div>
+                <div className="settings-sub num">
+                  {counts.records} {t('recordsLabel')} · {counts.receipts} {t('photosLabel')}
+                </div>
+              </div>
+            </div>
+            <button
+              className={`toggle ${includePhotos ? 'on' : ''}`}
+              onClick={() => setIncludePhotos((v) => !v)}
+              aria-label={t('includePhotos')}
+            >
+              <div className="toggle-knob" />
+            </button>
+          </div>
+
+          <button className="settings-row" onClick={() => onExportJson(includePhotos)}>
+            <div className="settings-row-left">
+              <div className="settings-icon"><Download size={18} /></div>
+              <div>
+                <div className="settings-title">{t('exportJson')}</div>
+                <div className="settings-sub">{t('exportJsonSub')}</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+
+          <button className="settings-row" onClick={() => restoreRef.current?.click()}>
+            <div className="settings-row-left">
+              <div className="settings-icon"><Upload size={18} /></div>
+              <div>
+                <div className="settings-title">{t('restoreJson')}</div>
+                <div className="settings-sub">{t('restoreJsonSub')}</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+          <input
+            ref={restoreRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleRestoreFile}
+            style={{ display: 'none' }}
+          />
+
+          <button className="settings-row" onClick={onExportCsv}>
+            <div className="settings-row-left">
+              <div className="settings-icon"><FileSpreadsheet size={18} /></div>
+              <div>
+                <div className="settings-title">{t('exportCsv')}</div>
+                <div className="settings-sub">{t('exportCsvSub')}</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+
+          <button className="settings-row" onClick={onLoadSample}>
+            <div className="settings-row-left">
+              <div className="settings-icon"><Sparkles size={18} /></div>
+              <div>
+                <div className="settings-title">{t('loadSampleData')}</div>
+                <div className="settings-sub">{t('loadSampleSub')}</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+
+          <button
+            className="settings-row"
+            onClick={() => {
+              if (window.confirm(t('clearAllConfirm'))) onClearAll();
+            }}
+          >
+            <div className="settings-row-left">
+              <div className="settings-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                <Trash2 size={18} />
+              </div>
+              <div>
+                <div className="settings-title" style={{ color: 'var(--danger)' }}>
+                  {t('clearAllData')}
+                </div>
+                <div className="settings-sub">{t('clearAllSub')}</div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* PWA Install Tip */}
+      <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <div className="settings-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+          <Smartphone size={18} />
+        </div>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 13.5 }}>{t('installTipTitle')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3, lineHeight: 1.5 }}>
+            {t('installTipSub')}
+          </div>
+        </div>
+      </div>
+
+      {/* Restore Mode Dialog */}
+      {restoreText && (
+        <div className="modal-backdrop" onClick={() => setRestoreText(null)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
+            <div className="modal-header">
+              <h2 className="modal-title">{t('restoreModeTitle')}</h2>
+            </div>
+            <div className="modal-body">
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  onRestoreJson(restoreText, 'merge');
+                  setRestoreText(null);
+                }}
+              >
+                {t('restoreMerge')}
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={() => {
+                  onRestoreJson(restoreText, 'replace');
+                  setRestoreText(null);
+                }}
+              >
+                {t('restoreReplace')}
+              </button>
+              <button className="btn btn-secondary" onClick={() => setRestoreText(null)}>
+                {t('cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
