@@ -22,6 +22,7 @@ import {
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
 import MapsLink from '../components/MapsLink';
+import BrandLogo from '../components/BrandLogo';
 
 export default function OverviewView({
   activeVehicle,
@@ -134,13 +135,16 @@ export default function OverviewView({
         }}
       >
         <div className="vehicle-hero-top">
-          <div>
-            {activeVehicle?.plate && <div className="plate-badge">{activeVehicle.plate}</div>}
-            <h1 className="hero-vehicle-name">{activeVehicle?.name || 'My Vehicle'}</h1>
-            <div className="hero-vehicle-meta">
-              {[activeVehicle?.brand, activeVehicle?.year, activeVehicle?.fuelType]
-                .filter(Boolean)
-                .join(' · ')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
+            <BrandLogo brand={activeVehicle?.brand || activeVehicle?.name} size={46} />
+            <div style={{ minWidth: 0 }}>
+              {activeVehicle?.plate && <div className="plate-badge">{activeVehicle.plate}</div>}
+              <h1 className="hero-vehicle-name">{activeVehicle?.name || 'My Vehicle'}</h1>
+              <div className="hero-vehicle-meta">
+                {[activeVehicle?.brand, activeVehicle?.year, activeVehicle?.fuelType]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
             </div>
           </div>
           {vehicles.length > 1 && (

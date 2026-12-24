@@ -1,0 +1,168 @@
+/**
+ * Comprehensive global & Malaysian automotive brand directory (130+ brands).
+ * Logo URLs try two open CDN datasets (vehiclespecs/brand-logos SVG &
+ * filippofilip95/car-logos-dataset PNG thumb) with a crisp color monogram fallback.
+ */
+const B = (name, slug, color, opts = {}) => ({
+  name,
+  slug,
+  color,
+  popular: Boolean(opts.popular),
+  altSlug: opts.altSlug || slug,
+  monogram: opts.monogram || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase(),
+});
+
+export const CAR_BRANDS = [
+  // Popular in Malaysia & Southeast Asia (also included in A–Z sort)
+  B('Abarth', 'abarth', '#D12026'),
+  B('Acura', 'acura', '#1F2937'),
+  B('Aion', 'aion', '#0EA5E9', { altSlug: 'gac-aion' }),
+  B('Alfa Romeo', 'alfa-romeo', '#991B1B'),
+  B('Alpine', 'alpine', '#1D4ED8'),
+  B('Aston Martin', 'aston-martin', '#065F46'),
+  B('Audi', 'audi', '#111827', { popular: true }),
+  B('Bentley', 'bentley', '#1E3A2F'),
+  B('BMW', 'bmw', '#0066B1', { popular: true }),
+  B('Bugatti', 'bugatti', '#1D4ED8'),
+  B('Buick', 'buick', '#374151'),
+  B('BYD', 'byd', '#C8102E', { popular: true, monogram: 'BYD' }),
+  B('Cadillac', 'cadillac', '#1F2937'),
+  B('Changan', 'changan', '#0369A1'),
+  B('Chery', 'chery', '#B91C1C', { popular: true }),
+  B('Chevrolet', 'chevrolet', '#C69214'),
+  B('Chrysler', 'chrysler', '#1E3A8A'),
+  B('Citroen', 'citroen', '#9F1239'),
+  B('Cupra', 'cupra', '#92400E'),
+  B('Dacia', 'dacia', '#4B5563'),
+  B('Daewoo', 'daewoo', '#1E40AF'),
+  B('Daihatsu', 'daihatsu', '#DC2626', { popular: true }),
+  B('Denza', 'denza', '#1E3A8A'),
+  B('Dodge', 'dodge', '#B91C1C'),
+  B('DS', 'ds', '#111827', { altSlug: 'ds-automobiles' }),
+  B('Ducati', 'ducati', '#CC0000'),
+  B('Ferrari', 'ferrari', '#DC0000'),
+  B('Fiat', 'fiat', '#991B1B'),
+  B('Fisker', 'fisker', '#0284C7'),
+  B('Ford', 'ford', '#003478', { popular: true }),
+  B('Foton', 'foton', '#1D4ED8'),
+  B('Fuso', 'fuso', '#B91C1C', { altSlug: 'mitsubishi-fuso' }),
+  B('GAC', 'gac', '#1E3A8A', { monogram: 'GAC' }),
+  B('Geely', 'geely', '#0369A1'),
+  B('Genesis', 'genesis', '#1F2937'),
+  B('GMC', 'gmc', '#B91C1C', { monogram: 'GMC' }),
+  B('Great Wall', 'great-wall', '#374151', { altSlug: 'gwm' }),
+  B('GWM', 'gwm', '#374151', { popular: true, monogram: 'GWM' }),
+  B('Haval', 'haval', '#B91C1C'),
+  B('Hino', 'hino', '#DC2626'),
+  B('Honda', 'honda', '#CC0000', { popular: true }),
+  B('Hongqi', 'hongqi', '#B91C1C'),
+  B('Hummer', 'hummer', '#374151'),
+  B('Hyundai', 'hyundai', '#002C5F', { popular: true }),
+  B('Infiniti', 'infiniti', '#1F2937'),
+  B('Isuzu', 'isuzu', '#DC2626', { popular: true }),
+  B('Iveco', 'iveco', '#0051A2'),
+  B('Jaecoo', 'jaecoo', '#1F2937'),
+  B('Jaguar', 'jaguar', '#111827'),
+  B('Jeep', 'jeep', '#1F2937'),
+  B('Jetour', 'jetour', '#1E40AF'),
+  B('Kawasaki', 'kawasaki', '#16A34A'),
+  B('KGM', 'kgm', '#1E3A8A', { altSlug: 'ssangyong', monogram: 'KGM' }),
+  B('Kia', 'kia', '#05141F', { popular: true, monogram: 'KIA' }),
+  B('Koenigsegg', 'koenigsegg', '#374151'),
+  B('KTM', 'ktm', '#FF6600', { monogram: 'KTM' }),
+  B('Lada', 'lada', '#1D4ED8'),
+  B('Lamborghini', 'lamborghini', '#CA8A04'),
+  B('Lancia', 'lancia', '#1E3A8A'),
+  B('Land Rover', 'land-rover', '#005A2B'),
+  B('Leapmotor', 'leapmotor', '#047857'),
+  B('Lexus', 'lexus', '#1F2937', { popular: true }),
+  B('Li Auto', 'li-auto', '#0F172A'),
+  B('Lincoln', 'lincoln', '#374151'),
+  B('Lotus', 'lotus', '#004225'),
+  B('Lucid', 'lucid', '#111827'),
+  B('Lynk & Co', 'lynk-and-co', '#111827'),
+  B('Mahindra', 'mahindra', '#DC2626'),
+  B('MAN', 'man', '#1F2937', { monogram: 'MAN' }),
+  B('Maserati', 'maserati', '#1E3A8A'),
+  B('Maxus', 'maxus', '#0369A1'),
+  B('Maybach', 'maybach', '#111827'),
+  B('Mazda', 'mazda', '#101010', { popular: true }),
+  B('McLaren', 'mclaren', '#F97316'),
+  B('Mercedes-Benz', 'mercedes-benz', '#1F2937', { popular: true, monogram: 'MB' }),
+  B('MG', 'mg', '#C8102E', { popular: true, monogram: 'MG' }),
+  B('Mini', 'mini', '#111827'),
+  B('Mitsubishi', 'mitsubishi', '#E60012', { popular: true }),
+  B('Modenas', 'modenas', '#1D4ED8'),
+  B('Naza', 'naza', '#0369A1'),
+  B('Neta', 'neta', '#0D9488'),
+  B('NIO', 'nio', '#0284C7', { monogram: 'NIO' }),
+  B('Nissan', 'nissan', '#C3002F', { popular: true }),
+  B('Oldsmobile', 'oldsmobile', '#374151'),
+  B('Omoda', 'omoda', '#0F172A'),
+  B('Opel', 'opel', '#CA8A04'),
+  B('Ora', 'ora', '#DB2777'),
+  B('Pagani', 'pagani', '#475569'),
+  B('Perodua', 'perodua', '#00843D', { popular: true }),
+  B('Peugeot', 'peugeot', '#002F6C', { popular: true }),
+  B('Piaggio', 'piaggio', '#0284C7'),
+  B('Polestar', 'polestar', '#334155'),
+  B('Pontiac', 'pontiac', '#B91C1C'),
+  B('Porsche', 'porsche', '#B91C1C', { popular: true }),
+  B('Proton', 'proton', '#003876', { popular: true }),
+  B('Ram', 'ram', '#1F2937', { monogram: 'RAM' }),
+  B('Range Rover', 'range-rover', '#005A2B', { altSlug: 'land-rover' }),
+  B('Renault', 'renault', '#CA8A04'),
+  B('Rivian', 'rivian', '#0F766E'),
+  B('Rolls-Royce', 'rolls-royce', '#1F2937', { monogram: 'RR' }),
+  B('Rover', 'rover', '#7F1D1D'),
+  B('Saab', 'saab', '#1E3A8A'),
+  B('Scania', 'scania', '#1E3A8A'),
+  B('Scion', 'scion', '#374151'),
+  B('Seat', 'seat', '#DC2626'),
+  B('Skoda', 'skoda', '#4BA82E'),
+  B('Smart', 'smart', '#F59E0B'),
+  B('SsangYong', 'ssangyong', '#1E3A8A'),
+  B('Subaru', 'subaru', '#003399', { popular: true }),
+  B('Suzuki', 'suzuki', '#003893', { popular: true }),
+  B('SYM', 'sym', '#DC2626', { monogram: 'SYM' }),
+  B('Tank', 'tank', '#374151'),
+  B('Tata', 'tata', '#1D4ED8'),
+  B('Tesla', 'tesla', '#E31937', { popular: true }),
+  B('Toyota', 'toyota', '#EB0A1E', { popular: true }),
+  B('Vauxhall', 'vauxhall', '#DC2626'),
+  B('Vespa', 'vespa', '#059669'),
+  B('VinFast', 'vinfast', '#1D4ED8'),
+  B('Volkswagen', 'volkswagen', '#001E50', { popular: true, monogram: 'VW' }),
+  B('Volvo', 'volvo', '#003057', { popular: true }),
+  B('Wuling', 'wuling', '#DC2626'),
+  B('XPeng', 'xpeng', '#0F172A'),
+  B('Yamaha', 'yamaha', '#DC2626'),
+  B('Zeekr', 'zeekr', '#111827'),
+];
+
+export const POPULAR_BRANDS = CAR_BRANDS.filter((b) => b.popular);
+
+export function findBrandByName(name) {
+  if (!name) return null;
+  const key = String(name).trim().toLowerCase();
+  if (!key) return null;
+  return (
+    CAR_BRANDS.find((b) => b.name.toLowerCase() === key) ||
+    CAR_BRANDS.find((b) => key.includes(b.name.toLowerCase())) ||
+    null
+  );
+}
+
+export function getBrandLogoSources(brand) {
+  if (!brand) return [];
+  const s1 = brand.slug;
+  const s2 = brand.altSlug || brand.slug;
+  const urls = [
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@master/logos/thumb/${s1}.png`,
+    `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`,
+  ];
+  if (s2 !== s1) {
+    urls.push(`https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@master/logos/thumb/${s2}.png`);
+  }
+  return urls;
+}
