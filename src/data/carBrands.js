@@ -158,11 +158,16 @@ export function getBrandLogoSources(brand) {
   const s1 = brand.slug;
   const s2 = brand.altSlug || brand.slug;
   const urls = [
-    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@master/logos/thumb/${s1}.png`,
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s1}.png`,
     `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`,
+    `https://raw.githubusercontent.com/filippofilip95/car-logos-dataset/master/logos/thumb/${s1}.png`,
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/optimized/${s1}.png`,
   ];
   if (s2 !== s1) {
-    urls.push(`https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@master/logos/thumb/${s2}.png`);
+    urls.push(
+      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s2}.png`,
+      `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s2}-logo.svg`
+    );
   }
   return urls;
 }
