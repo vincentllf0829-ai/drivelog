@@ -348,6 +348,7 @@ export default function PlacesManagerModal({
         <MapPickerModal
           kind={kind}
           initialCoords={editing && hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
+          savedStations={kind === 'station' ? places.filter((p) => p.kind === 'station') : []}
           lang={lang}
           t={t}
           onSelect={({ name, address, lat, lng }) => {
