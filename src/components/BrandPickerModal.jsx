@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
-import { X, Search, Check, Plus } from 'lucide-react';
+import { X, Search, Check, Plus, PenLine } from 'lucide-react';
 import { CAR_BRANDS, POPULAR_BRANDS } from '../data/carBrands';
 import BrandLogo from './BrandLogo';
 
-export default function BrandPickerModal({ value, t, onSelect, onClose }) {
+export default function BrandPickerModal({ value, t, onSelect, onSelectOther, onClose }) {
   const [query, setQuery] = useState('');
 
   const trimmed = query.trim();
@@ -85,11 +85,33 @@ export default function BrandPickerModal({ value, t, onSelect, onClose }) {
                       className={`brand-tile ${active ? 'active' : ''}`}
                       onClick={() => onSelect(b.name)}
                     >
-                      <BrandLogo brand={b} size={36} />
+                      <BrandLogo brand={b} size={38} />
                       <span className="brand-tile-name">{b.name}</span>
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  id="brand-other-tile"
+                  className="brand-tile"
+                  onClick={() => onSelectOther('')}
+                >
+                  <span
+                    className="brand-logo-box"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 10,
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    <PenLine size={18} />
+                  </span>
+                  <span className="brand-tile-name" style={{ color: 'var(--accent)' }}>
+                    {t('otherBrand')}
+                  </span>
+                </button>
               </div>
             </div>
           )}
@@ -111,12 +133,36 @@ export default function BrandPickerModal({ value, t, onSelect, onClose }) {
                     className={`brand-row ${active ? 'active' : ''}`}
                     onClick={() => onSelect(b.name)}
                   >
-                    <BrandLogo brand={b} size={38} />
+                    <BrandLogo brand={b} size={40} />
                     <span className="brand-row-name">{b.name}</span>
                     {active && <Check size={17} color="var(--accent)" />}
                   </button>
                 );
               })}
+
+              {/* Explicit "Other" option at bottom of list */}
+              <button
+                type="button"
+                id="brand-other-row"
+                className="brand-row"
+                onClick={() => onSelectOther(trimmed)}
+              >
+                <span
+                  className="brand-logo-box"
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 10,
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <PenLine size={18} />
+                </span>
+                <span className="brand-row-name" style={{ color: 'var(--accent)' }}>
+                  {t('otherBrandOption')}
+                </span>
+              </button>
             </div>
           </div>
         </div>

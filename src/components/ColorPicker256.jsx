@@ -48,7 +48,6 @@ export function buildPalette256() {
     }
   }
 
-  // 16 grayscale shades (row 16)
   for (let i = 0; i < 16; i++) {
     const v = Math.round((i * 238) / 15 + 10);
     const hex = v.toString(16).padStart(2, '0').toUpperCase();
@@ -62,7 +61,6 @@ const PALETTE_256 = buildPalette256();
 
 export default function ColorPicker256({ value, onChange, t }) {
   const [expanded, setExpanded] = useState(false);
-  const [hexDraft, setHexDraft] = useState(value || '#0B7A75');
 
   const normalized = (value || '#0B7A75').toUpperCase();
   const isPreset = useMemo(
@@ -71,39 +69,14 @@ export default function ColorPicker256({ value, onChange, t }) {
   );
 
   const pickColor = (hex) => {
-    const up = hex.toUpperCase();
-    setHexDraft(up);
-    onChange(up);
-  };
-
-  const handleHexInput = (e) => {
-    const raw = e.target.value.toUpperCase();
-    setHexDraft(raw);
-    if (/^#[0-9A-F]{6}$/.test(raw)) {
-      onChange(raw);
-    }
+    onChange(hex.toUpperCase());
   };
 
   return (
     <div className="field">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <label className="field-label">{t('vehicleColor')}</label>
-        <span className="num" style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span
-            style={{
-              width: 12,
-              height: 12,
-              borderRadius: 4,
-              background: normalized,
-              border: '1px solid var(--border-strong)',
-              display: 'inline-block',
-            }}
-          />
-          {normalized}
-        </span>
-      </div>
+      <label className="field-label">{t('vehicleColor')}</label>
 
-      {/* Quick presets + 256-color toggle */}
+      {/* Quick presets + Custom toggle */}
       <div className="swatch-row" style={{ alignItems: 'center' }}>
         {VEHICLE_COLORS.map((c) => {
           const active = c.toUpperCase() === normalized;
@@ -127,8 +100,7 @@ export default function ColorPicker256({ value, onChange, t }) {
             className="color-swatch active"
             style={{ background: normalized }}
             onClick={() => setExpanded((v) => !v)}
-            aria-label={normalized}
-            title={normalized}
+            aria-label={t('customColorBtn')}
           >
             <Check size={14} color="#fff" strokeWidth={3} />
           </button>
@@ -137,30 +109,27 @@ export default function ColorPicker256({ value, onChange, t }) {
         <button
           type="button"
           id="toggle-256-colors-btn"
-          className={`btn btn-secondary btn-sm ${expanded ? 'active-pill' : ''}`}
+          className="btn btn-secondary btn-sm"
           style={{
-            padding: '6px 10px',
+            padding: '6px 11px',
             borderRadius: 999,
             border: expanded ? '1.5px solid var(--accent)' : '1.5px solid var(--border)',
             background: expanded ? 'var(--accent-soft)' : 'var(--bg)',
             color: expanded ? 'var(--accent)' : 'var(--text-secondary)',
             fontSize: 12,
           }}
-          onClick={() => {
-            setHexDraft(normalized);
-            setExpanded((v) => !v);
-          }}
+          onClick={() => setExpanded((v) => !v)}
         >
           <Palette size={14} />
-          <span>{t('colorPalette256')}</span>
+          <span>{t('customColorBtn')}</span>
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
 
-      {/* Expandable 256-color swatch grid + custom color picker */}
+      {/* Expandable 256-color swatch grid + native color wheel (no hex code display) */}
       {expanded && (
         <div className="palette-256-panel">
-          <div className="palette-256-grid" role="listbox" aria-label={t('colorPalette256')}>
+          <div className="palette-256-grid" role="listbox" aria-label={t('customColorBtn')}>
             {PALETTE_256.map((hex, idx) => {
               const active = hex === normalized;
               return (
@@ -169,8 +138,7 @@ export default function ColorPicker256({ value, onChange, t }) {
                   type="button"
                   role="option"
                   aria-selected={active}
-                  aria-label={hex}
-                  title={hex}
+                  aria-label={`Color ${idx + 1}`}
                   className={`palette-cell ${active ? 'active' : ''}`}
                   style={{ background: hex }}
                   onClick={() => pickColor(hex)}
@@ -179,24 +147,15 @@ export default function ColorPicker256({ value, onChange, t }) {
             })}
           </div>
 
-          <div className="palette-custom-row">
-            <label className="palette-native-wrap" title={t('customColor')}>
+          <div className="palette-custom-row" style={{ justifyContent: 'center' }}>
+            <label className="palette-native-wrap" style={{ gap: 10 }}>
               <input
                 type="color"
                 value={/^#[0-9A-F]{6}$/.test(normalized) ? normalized : '#0B7A75'}
                 onChange={(e) => pickColor(e.target.value)}
               />
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>{t('customColor')}</span>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>{t('customColor')}</span>
             </label>
-            <input
-              type="text"
-              className="input num"
-              value={hexDraft}
-              onChange={handleHexInput}
-              maxLength={7}
-              placeholder="#0B7A75"
-              style={{ width: 106, minHeight: 36, height: 36, padding: '6px 10px', fontSize: 13 }}
-            />
           </div>
         </div>
       )}

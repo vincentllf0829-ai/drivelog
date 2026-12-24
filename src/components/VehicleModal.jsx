@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Trash2, ChevronRight } from 'lucide-react';
 import { FUEL_TYPES, VEHICLE_COLORS } from '../constants';
+import { findBrandByName } from '../data/carBrands';
 import { uid } from '../db';
 import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
@@ -15,9 +16,13 @@ export default function VehicleModal({
   onClose,
 }) {
   const isEdit = Boolean(vehicle?.id);
+  const initialBrand = vehicle?.brand || '';
   const [name, setName] = useState(vehicle?.name || '');
   const [plate, setPlate] = useState(vehicle?.plate || '');
-  const [brand, setBrand] = useState(vehicle?.brand || '');
+  const [brand, setBrand] = useState(initialBrand);
+  const [isCustomBrand, setIsCustomBrand] = useState(
+    Boolean(initialBrand && !findBrandByName(initialBrand))
+  );
   const [year, setYear] = useState(vehicle?.year || new Date().getFullYear());
   const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
   const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
@@ -72,21 +77,33 @@ export default function VehicleModal({
               onClick={() => setBrandPickerOpen(true)}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <BrandLogo brand={brand} size={32} />
+                <BrandLogo brand={isCustomBrand ? '' : brand} size={32} />
                 <span
                   style={{
-                    fontWeight: brand ? 700 : 500,
-                    color: brand ? 'var(--text)' : 'var(--text-muted)',
+                    fontWeight: brand || isCustomBrand ? 700 : 500,
+                    color: brand || isCustomBrand ? 'var(--text)' : 'var(--text-muted)',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {brand || t('selectBrandPh')}
+                  {isCustomBrand ? `${t('otherBrand')}${brand ? ` · ${brand}` : ''}` : brand || t('selectBrandPh')}
                 </span>
               </span>
               <ChevronRight size={18} color="var(--text-muted)" />
             </button>
+
+            {isCustomBrand && (
+              <input
+                id="vehicle-custom-brand-input"
+                className="input"
+                autoFocus
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder={t('customBrandPlaceholder')}
+                style={{ marginTop: 4 }}
+              />
+            )}
           </div>
 
           <div className="field-grid-2">
@@ -173,10 +190,16 @@ export default function VehicleModal({
 
       {brandPickerOpen && (
         <BrandPickerModal
-          value={brand}
+          value={isCustomBrand ? '' : brand}
           t={t}
           onSelect={(selected) => {
             setBrand(selected);
+            setIsCustomBrand(false);
+            setBrandPickerOpen(false);
+          }}
+          onSelectOther={(prefill) => {
+            setIsCustomBrand(true);
+            setBrand(prefill || '');
             setBrandPickerOpen(false);
           }}
           onClose={() => setBrandPickerOpen(false)}
