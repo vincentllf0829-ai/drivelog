@@ -2012,15 +2012,16 @@ input[type='time']::-webkit-datetime-edit {
 /* Interactive Draggable Map Picker */
 .map-picker-sheet {
   height: 90vh;
+  height: 90dvh;
   max-height: 820px;
 }
 
 .map-stage {
   position: relative;
   height: 52%;
-  min-height: 270px;
+  min-height: 280px;
   width: 100%;
-  background: var(--bg-subtle);
+  background: #e9eef2;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -2028,7 +2029,39 @@ input[type='time']::-webkit-datetime-edit {
 .map-canvas {
   width: 100%;
   height: 100%;
+  min-height: 280px;
   z-index: 1;
+  touch-action: none;
+  background: #e9eef2;
+}
+
+/* Critical Leaflet container/tile rules so map never collapses while CDN CSS loads */
+.map-canvas.leaflet-container {
+  position: relative;
+  overflow: hidden;
+  outline: 0;
+  font-family: inherit;
+}
+.map-canvas .leaflet-pane,
+.map-canvas .leaflet-tile,
+.map-canvas .leaflet-tile-pane,
+.map-canvas .leaflet-overlay-pane,
+.map-canvas .leaflet-marker-pane,
+.map-canvas .leaflet-tooltip-pane {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.map-canvas .leaflet-tile-container {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.map-canvas .leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .map-search-float {
@@ -2135,6 +2168,44 @@ input[type='time']::-webkit-datetime-edit {
   justify-content: center;
 }
 
+.map-layer-float {
+  position: absolute;
+  right: 14px;
+  bottom: 68px;
+  z-index: 400;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.map-notice-chip {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 390;
+  max-width: calc(100% - 28px);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 .map-coords-chip {
   position: absolute;
   left: 12px;
@@ -2161,7 +2232,7 @@ input[type='time']::-webkit-datetime-edit {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   padding: 20px;
   text-align: center;
 }
