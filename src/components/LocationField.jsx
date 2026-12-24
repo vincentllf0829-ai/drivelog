@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
@@ -10,7 +10,12 @@ import {
   hasCoords,
   reverseGeocode,
 } from '../utils/maps';
-import { isGenericStationName } from '../data/fuelStations';
+import {
+  expandStationBrandPrefix,
+  isGenericStationName,
+  QUICK_STATION_PREFIXES,
+  swapStationBrandPrefix,
+} from '../data/fuelStations';
 import StationLogo from './StationLogo';
 
 export default function LocationField({
@@ -29,6 +34,7 @@ export default function LocationField({
   onChange, // ({ name, lat, lng, address })
 }) {
   const isStation = kind === 'station';
+  const inputRef = useRef(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
@@ -210,8 +216,49 @@ export default function LocationField({
     setGeoError('');
   };
 
+  const handleApplyBrandPrefix = (brandName) => {
+    const nextVal = swapStationBrandPrefix(value, brandName);
+    onChange({
+      name: nextVal,
+      lat: coords?.lat ?? '',
+      lng: coords?.lng ?? '',
+      address: '',
+    });
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        const pos = nextVal.length;
+        try {
+          inputRef.current.setSelectionRange(pos, pos);
+        } catch {
+          // ignore on unsupported inputs
+        }
+      }
+    });
+  };
+
   const handleInputChange = (e) => {
-    const nextName = e.target.value;
+    let nextName = e.target.value;
+    const isComposing = Boolean(e.nativeEvent?.isComposing);
+
+    // Auto-write "Shell - " when typing "s" (and same for other station brands)
+    if (isStation && !isComposing) {
+      const expanded = expandStationBrandPrefix(nextName, value);
+      if (expanded) {
+        nextName = expanded;
+        requestAnimationFrame(() => {
+          if (inputRef.current) {
+            const pos = expanded.length;
+            try {
+              inputRef.current.setSelectionRange(pos, pos);
+            } catch {
+              // ignore
+            }
+          }
+        });
+      }
+    }
+
     const matched = matchingSaved.find(
       (p) => p.name.trim().toLowerCase() === nextName.trim().toLowerCase()
     );
@@ -261,6 +308,7 @@ export default function LocationField({
       <div className="input-with-action">
         {isStation && <StationLogo name={value} size={36} />}
         <input
+          ref={inputRef}
           className="input"
           list={listId}
           value={value}
@@ -288,6 +336,38 @@ export default function LocationField({
           <MapPin size={16} />
         </a>
       </div>
+
+      {isStation && value.endsWith(' - ') && (
+        <div className="field-hint">
+          {lang === 'en' ? 'Continue typing area name' : '继续输入地区 / 路名'}
+        </div>
+      )}
+
+      {isStation && !candidates && (
+        <div className="pill-grid" style={{ marginTop: 2 }}>
+          {QUICK_STATION_PREFIXES.map((brand) => {
+            const active = value.toLowerCase().startsWith(`${brand.toLowerCase()} -`);
+            return (
+              <button
+                key={brand}
+                type="button"
+                className={`choice-pill ${active ? 'active' : ''}`}
+                onClick={() => handleApplyBrandPrefix(brand)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '4px 9px 4px 5px',
+                  fontSize: 11.5,
+                }}
+              >
+                <StationLogo name={brand} size={18} />
+                <span>{brand}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {detectedAddress && (
         <div className="detected-address-line">
