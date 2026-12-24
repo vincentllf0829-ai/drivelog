@@ -2,11 +2,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Search, LocateFixed, MapPin, Loader2, Car, Layers, RefreshCw } from 'lucide-react';
 import {
   detectCurrentPosition,
-  findNearbyFuelStations,
+  distanceMeters,
   formatDistance,
   formatStationDisplayName,
   hasCoords,
   reverseGeocode,
+  scanNearbyFuelStationsWithMeta,
   searchPlacesOnline,
 } from '../utils/maps';
 import { detectStationBrand } from '../data/fuelStations';
@@ -29,8 +30,14 @@ const LEAFLET_CDNS = [
   },
 ];
 
-// Free HTTPS tile servers with no API key required; Esri uses {z}/{y}/{x} order
+// Free HTTPS tile servers with no API key required; default directly to OSM
 const TILE_PROVIDERS = [
+  {
+    id: 'osm',
+    label: 'OSM',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: { maxZoom: 19 },
+  },
   {
     id: 'carto',
     label: 'Carto',
@@ -41,12 +48,6 @@ const TILE_PROVIDERS = [
     id: 'esri',
     label: 'Esri',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    options: { maxZoom: 19 },
-  },
-  {
-    id: 'osm',
-    label: 'OSM',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: { maxZoom: 19 },
   },
 ];
@@ -149,6 +150,7 @@ function loadLeaflet() {
 export default function MapPickerModal({
   kind = 'station', // 'station' | 'location'
   initialCoords = null,
+  savedStations = [],
   lang = 'zh',
   t,
   onSelect, // ({ name, address, lat, lng })
@@ -163,6 +165,7 @@ export default function MapPickerModal({
   const tileWatchTimerRef = useRef(null);
   const userMovedRef = useRef(false);
   const noticeTimerRef = useRef(null);
+  const scanReqIdRef = useRef(0);
 
   const [reloadTick, setReloadTick] = useState(0);
   const [providerIdx, setProviderIdx] = useState(0);
@@ -179,6 +182,7 @@ export default function MapPickerModal({
   );
   const [currentAddr, setCurrentAddr] = useState({ name: '', road: '', address: '' });
   const [nearbyStations, setNearbyStations] = useState([]);
+  const [scanMeta, setScanMeta] = useState({ scanned: false, anyOk: true, source: '' });
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
@@ -257,15 +261,36 @@ export default function MapPickerModal({
 
   const scanAtCenter = useCallback(
     async (lat, lng) => {
+      const reqId = ++scanReqIdRef.current;
       setScanning(true);
       try {
-        const [addr, rawStations] = await Promise.all([
+        const [addr, scanRes] = await Promise.all([
           reverseGeocode(lat, lng, lang),
-          isStation ? findNearbyFuelStations(lat, lng, 1800) : Promise.resolve([]),
+          isStation
+            ? scanNearbyFuelStationsWithMeta(lat, lng, 2500, lang)
+            : Promise.resolve({ stations: [], source: '', anyOk: true }),
         ]);
+        if (reqId !== scanReqIdRef.current) return;
+
         setCurrentAddr(addr);
 
-        const enriched = rawStations.map((st) => {
+        const localSaved = isStation
+          ? savedStations
+              .filter((p) => hasCoords(p))
+              .map((p) => ({
+                id: `saved_${p.id}`,
+                rawName: p.name,
+                name: p.name,
+                address: p.address || '',
+                lat: Number(p.lat),
+                lng: Number(p.lng),
+                dist: distanceMeters(lat, lng, Number(p.lat), Number(p.lng)),
+                isSaved: true,
+              }))
+              .filter((p) => p.dist <= 2800)
+          : [];
+
+        const onlineStations = (scanRes.stations || []).map((st) => {
           const road = st.road || (st.dist <= 650 ? addr.road : '');
           const address = st.address || (st.dist <= 650 ? addr.address : '');
           return {
@@ -275,7 +300,24 @@ export default function MapPickerModal({
             address,
           };
         });
+
+        const seen = new Set();
+        const enriched = [...localSaved, ...onlineStations]
+          .filter((st) => {
+            const key = `${st.name.toLowerCase().trim()}_${Math.round(st.lat * 1000)}_${Math.round(st.lng * 1000)}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
+          .sort((a, b) => a.dist - b.dist)
+          .slice(0, 18);
+
         setNearbyStations(enriched);
+        setScanMeta({
+          scanned: true,
+          anyOk: scanRes.anyOk || localSaved.length > 0,
+          source: scanRes.source || '',
+        });
 
         // Plot clickable station pins on the interactive map
         const L = window.L;
@@ -284,9 +326,9 @@ export default function MapPickerModal({
           layer.clearLayers();
           enriched.forEach((st) => {
             const brand = detectStationBrand(st.name);
-            const dotColor = brand?.color || '#D97706';
+            const dotColor = brand?.color || (st.isSaved ? '#0B7A75' : '#D97706');
             const marker = L.circleMarker([st.lat, st.lng], {
-              radius: 9,
+              radius: st.isSaved ? 10 : 9,
               fillColor: dotColor,
               color: '#ffffff',
               weight: 2.5,
@@ -306,10 +348,10 @@ export default function MapPickerModal({
           });
         }
       } finally {
-        setScanning(false);
+        if (reqId === scanReqIdRef.current) setScanning(false);
       }
     },
-    [isStation, lang, onSelect]
+    [isStation, lang, onSelect, savedStations]
   );
 
   // Initialize draggable Leaflet map immediately while GPS resolves in parallel
@@ -668,6 +710,58 @@ export default function MapPickerModal({
             </div>
           </button>
 
+          {isStation && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 14px',
+                background: 'var(--bg)',
+                borderBottom: '1px solid var(--border)',
+                fontSize: 11.5,
+                color: 'var(--text-muted)',
+              }}
+            >
+              <span>
+                {scanning
+                  ? t('mapScanning')
+                  : nearbyStations.length > 0
+                  ? lang === 'en'
+                    ? `${nearbyStations.length} stations found${scanMeta.source ? ` · ${scanMeta.source}` : ''}`
+                    : `已扫描到 ${nearbyStations.length} 个油站${scanMeta.source ? ` · ${scanMeta.source}` : ''}`
+                  : scanMeta.scanned && !scanMeta.anyOk
+                  ? lang === 'en'
+                    ? 'Scan service unavailable or timed out'
+                    : '油站扫描服务暂时无响应，可点右侧重试'
+                  : t('dragToScanStations')}
+              </span>
+              <button
+                type="button"
+                id="map-rescan-btn"
+                onClick={() => scanAtCenter(centerCoords.lat, centerCoords.lng)}
+                disabled={scanning}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: 'var(--accent)',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 4px',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
+              >
+                <RefreshCw size={12} className={scanning ? 'spin' : ''} />
+                <span>{lang === 'en' ? 'Rescan' : '重新扫描'}</span>
+              </button>
+            </div>
+          )}
+
           {nearbyStations.map((st) => (
             <button
               key={st.id}
@@ -684,7 +778,26 @@ export default function MapPickerModal({
             >
               <StationLogo name={st.name} size={36} />
               <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                <div className="nearby-name">{st.name}</div>
+                <div className="nearby-name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {st.name}
+                  </span>
+                  {st.isSaved && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: 'var(--accent)',
+                        background: 'var(--accent-soft)',
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {lang === 'en' ? 'Saved' : '已保存'}
+                    </span>
+                  )}
+                </div>
                 <div className="nearby-addr">{st.address || `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}`}</div>
               </div>
               {st.dist > 0 && (
@@ -695,9 +808,15 @@ export default function MapPickerModal({
             </button>
           ))}
 
-          {isStation && !scanning && nearbyStations.length === 0 && (
-            <div style={{ padding: '12px 16px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
-              {t('dragToScanStations')}
+          {isStation && !scanning && scanMeta.scanned && nearbyStations.length === 0 && (
+            <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
+              {scanMeta.anyOk
+                ? lang === 'en'
+                  ? 'No stations found within 2.5 km on OSM. Drag the map or enter manually.'
+                  : '2.5 公里内暂未在 OSM 收录到油站，可拖动地图、点「重新扫描」或手动添加。'
+                : lang === 'en'
+                ? 'Could not reach OSM station APIs. Tap Rescan or add manually.'
+                : '暂时连不上免费油站扫描接口，可点「重新扫描」或手动输入油站名。'}
             </div>
           )}
         </div>
