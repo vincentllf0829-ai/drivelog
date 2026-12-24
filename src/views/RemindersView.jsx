@@ -84,9 +84,11 @@ export default function RemindersView({
                         {r.vendor ? ` · ${r.vendor}` : ''}
                         {r.notes ? ` · ${r.notes}` : ''}
                       </span>
-                      {(r.vendor || r.mapsUrl) && (
+                      {(r.vendor || r.mapsUrl || (r.lat !== '' && r.lat !== undefined)) && (
                         <MapsLink
                           query={r.vendor || r.title}
+                          lat={r.lat}
+                          lng={r.lng}
                           mapsUrl={r.mapsUrl}
                           compact
                           label={t('mapsShort')}

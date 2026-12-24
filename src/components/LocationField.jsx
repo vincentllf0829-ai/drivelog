@@ -1,0 +1,342 @@
+import { useState, useMemo } from 'react';
+import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation } from 'lucide-react';
+import {
+  buildGoogleMapsUrl,
+  detectCurrentPosition,
+  distanceMeters,
+  findNearbyFuelStations,
+  formatDistance,
+  hasCoords,
+  reverseGeocode,
+} from '../utils/maps';
+
+export default function LocationField({
+  label,
+  kind = 'location', // 'station' | 'location'
+  value,
+  coords, // { lat, lng } or null
+  mapsUrl = '',
+  placeholder,
+  savedPlaces = [],
+  presetOptions = [],
+  listId = 'place-suggestions',
+  showPills = true,
+  t,
+  lang = 'zh',
+  onChange, // ({ name, lat, lng, address })
+}) {
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
+  const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
+
+  const matchingSaved = useMemo(
+    () => savedPlaces.filter((p) => p.kind === kind),
+    [savedPlaces, kind]
+  );
+
+  // Deduplicated quick-select pills: user's saved places first, then presets
+  const quickPills = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    matchingSaved.forEach((p) => {
+      const k = p.name.trim().toLowerCase();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      list.push({
+        key: p.id,
+        name: p.name,
+        lat: p.lat,
+        lng: p.lng,
+        address: p.address || '',
+        isSaved: true,
+      });
+    });
+    presetOptions.forEach((name) => {
+      const k = name.trim().toLowerCase();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      list.push({
+        key: `preset_${name}`,
+        name,
+        lat: '',
+        lng: '',
+        address: '',
+        isSaved: false,
+      });
+    });
+    return list;
+  }, [matchingSaved, presetOptions]);
+
+  const mapsHref = buildGoogleMapsUrl(value, {
+    lat: coords?.lat,
+    lng: coords?.lng,
+    mapsUrl,
+  });
+
+  const pinned = hasCoords(coords);
+
+  const handleLocate = async () => {
+    setGeoError('');
+    setLocating(true);
+    try {
+      const pos = await detectCurrentPosition();
+
+      // 1. Saved places with coordinates, sorted by distance
+      const savedNearby = matchingSaved
+        .filter((p) => hasCoords(p))
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          address: p.address || '',
+          lat: Number(p.lat),
+          lng: Number(p.lng),
+          dist: distanceMeters(pos.lat, pos.lng, Number(p.lat), Number(p.lng)),
+          source: 'saved',
+        }))
+        .sort((a, b) => a.dist - b.dist)
+        .slice(0, 5);
+
+      // 2. Query nearby OSM fuel stations (for station mode) + reverse geocode current spot in parallel
+      const [osmStations, currentAddr] = await Promise.all([
+        kind === 'station' ? findNearbyFuelStations(pos.lat, pos.lng, 2500) : Promise.resolve([]),
+        reverseGeocode(pos.lat, pos.lng, lang),
+      ]);
+
+      const merged = [
+        ...savedNearby,
+        ...osmStations,
+        {
+          id: 'current_gps',
+          name: currentAddr.name || `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`,
+          address: currentAddr.address || '',
+          lat: pos.lat,
+          lng: pos.lng,
+          dist: 0,
+          source: 'current',
+        },
+      ];
+
+      setCandidates(merged);
+
+      // If user has not typed anything yet, or if a saved station is super close (< 250m), highlight cleanly;
+      // always attach current coordinates if field is empty.
+      const closestSaved = savedNearby.find((p) => p.dist <= 250);
+      if (closestSaved) {
+        onChange({
+          name: closestSaved.name,
+          lat: closestSaved.lat,
+          lng: closestSaved.lng,
+          address: closestSaved.address,
+        });
+      } else if (!value.trim() && osmStations[0] && osmStations[0].dist <= 300) {
+        onChange({
+          name: osmStations[0].name,
+          lat: osmStations[0].lat,
+          lng: osmStations[0].lng,
+          address: osmStations[0].address,
+        });
+      } else if (!value.trim()) {
+        onChange({
+          name: currentAddr.name,
+          lat: pos.lat,
+          lng: pos.lng,
+          address: currentAddr.address,
+        });
+      } else if (!pinned) {
+        onChange({
+          name: value,
+          lat: pos.lat,
+          lng: pos.lng,
+          address: currentAddr.address,
+        });
+      }
+    } catch (err) {
+      if (err.message === 'PERMISSION_DENIED') setGeoError(t('geoPermissionDenied'));
+      else if (err.message === 'TIMEOUT') setGeoError(t('geoTimeout'));
+      else if (err.message === 'UNSUPPORTED') setGeoError(t('geoUnsupported'));
+      else setGeoError(t('geoUnavailable'));
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleSelectCandidate = (cand) => {
+    onChange({
+      name: cand.name,
+      lat: cand.lat,
+      lng: cand.lng,
+      address: cand.address || '',
+    });
+    setCandidates(null);
+    setGeoError('');
+  };
+
+  const handlePickPill = (pill) => {
+    onChange({
+      name: pill.name,
+      lat: hasCoords(pill) ? Number(pill.lat) : '',
+      lng: hasCoords(pill) ? Number(pill.lng) : '',
+      address: pill.address || '',
+    });
+    setGeoError('');
+  };
+
+  const handleInputChange = (e) => {
+    const nextName = e.target.value;
+    // Match exact saved place if user selects from datalist
+    const matched = matchingSaved.find(
+      (p) => p.name.trim().toLowerCase() === nextName.trim().toLowerCase()
+    );
+    if (matched && hasCoords(matched)) {
+      onChange({
+        name: matched.name,
+        lat: Number(matched.lat),
+        lng: Number(matched.lng),
+        address: matched.address || '',
+      });
+    } else {
+      onChange({
+        name: nextName,
+        lat: coords?.lat ?? '',
+        lng: coords?.lng ?? '',
+        address: '',
+      });
+    }
+  };
+
+  return (
+    <div className="field">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <label className="field-label">{label}</label>
+        {pinned && (
+          <span className="coords-pill num">
+            <Navigation size={10} />
+            <span>
+              {t('locatedBadge')} · {Number(coords.lat).toFixed(4)}, {Number(coords.lng).toFixed(4)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange({ name: value, lat: '', lng: '', address: '' })}
+              aria-label={t('clearCoords')}
+              style={{ display: 'inline-flex', alignItems: 'center', color: 'inherit', marginLeft: 2 }}
+            >
+              <X size={11} />
+            </button>
+          </span>
+        )}
+      </div>
+
+      <div className="input-with-action">
+        <input
+          className="input"
+          list={listId}
+          value={value}
+          onChange={handleInputChange}
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          className="locate-btn"
+          onClick={handleLocate}
+          disabled={locating}
+          title={t('locateMe')}
+          aria-label={t('locateMe')}
+        >
+          {locating ? <Loader2 size={17} className="spin" /> : <LocateFixed size={17} />}
+        </button>
+        <a
+          href={mapsHref || '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`maps-action-btn icon-only ${!mapsHref ? 'disabled' : ''}`}
+          title={t('openInMaps')}
+          aria-label={t('openInMaps')}
+        >
+          <MapPin size={16} />
+        </a>
+      </div>
+
+      <datalist id={listId}>
+        {quickPills.map((p) => (
+          <option key={p.key} value={p.name} />
+        ))}
+      </datalist>
+
+      {geoError && (
+        <div className="geo-error">{geoError}</div>
+      )}
+
+      {candidates && (
+        <div className="nearby-panel">
+          <div className="nearby-header">
+            <span>{kind === 'station' ? t('nearbyStations') : t('nearbyResults')}</span>
+            <button
+              type="button"
+              onClick={() => setCandidates(null)}
+              aria-label={t('close')}
+              style={{ color: 'var(--text-muted)', display: 'inline-flex' }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          {candidates.length === 0 ? (
+            <div style={{ padding: '10px 12px', fontSize: 12, color: 'var(--text-muted)' }}>
+              {t('noNearbyFound')}
+            </div>
+          ) : (
+            <div className="nearby-list">
+              {candidates.map((cand) => (
+                <button
+                  key={cand.id}
+                  type="button"
+                  className="nearby-item"
+                  onClick={() => handleSelectCandidate(cand)}
+                >
+                  <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="nearby-name">{cand.name}</span>
+                      {cand.source === 'saved' && (
+                        <span className="tag accent" style={{ padding: '1px 6px', fontSize: 10 }}>
+                          <Bookmark size={9} />
+                          {t('savedMatch')}
+                        </span>
+                      )}
+                      {cand.source === 'current' && (
+                        <span className="tag" style={{ padding: '1px 6px', fontSize: 10 }}>
+                          {t('currentLocation')}
+                        </span>
+                      )}
+                    </div>
+                    {cand.address && <div className="nearby-addr">{cand.address}</div>}
+                  </div>
+                  {cand.dist > 0 && (
+                    <span className="num" style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 700, flexShrink: 0 }}>
+                      {formatDistance(cand.dist)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showPills && quickPills.length > 0 && (
+        <div className="pill-grid">
+          {quickPills.slice(0, 12).map((pill) => (
+            <button
+              key={pill.key}
+              type="button"
+              className={`choice-pill ${value === pill.name ? 'active' : ''}`}
+              onClick={() => handlePickPill(pill)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              {pill.isSaved && <MapPin size={11} />}
+              <span>{pill.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
