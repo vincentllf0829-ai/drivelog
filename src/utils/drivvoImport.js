@@ -248,6 +248,7 @@ export function parseDrivvoCsv(text) {
       const missedPrevious = ['1', 'true', 'yes', 'sim', '是'].includes(missedRaw);
       const fuelType = mapFuelType(pickCol(refSec.headers, row, ['fuel', 'combust', 'type', '油号']));
       const station = pickCol(refSec.headers, row, ['station', 'gasstation', 'posto', 'location', '油站']);
+      const mapsUrl = pickCol(refSec.headers, row, ['mapsurl', 'mapurl', 'googlemaps', '地图']);
       const notes = pickCol(refSec.headers, row, ['note', 'obs', '备注']);
       const vehicleHint = pickCol(refSec.headers, row, ['vehicle', 'car', '车辆']);
 
@@ -264,6 +265,7 @@ export function parseDrivvoCsv(text) {
         fullTank,
         missedPrevious,
         station,
+        mapsUrl,
         notes,
         receiptIds: [],
       });
@@ -280,6 +282,7 @@ export function parseDrivvoCsv(text) {
       if (!amount) return;
       const catRaw = pickCol(expSec.headers, row, ['category', 'type', 'reason', 'title', 'tipo', '分类', '类型']);
       const vendor = pickCol(expSec.headers, row, ['location', 'vendor', 'place', 'local', '商家', '地点']);
+      const mapsUrl = pickCol(expSec.headers, row, ['mapsurl', 'mapurl', 'googlemaps', '地图']);
       const payment = pickCol(expSec.headers, row, ['payment', 'pay', '支付']);
       const notes = pickCol(expSec.headers, row, ['note', 'obs', '备注']);
       const vehicleHint = pickCol(expSec.headers, row, ['vehicle', 'car', '车辆']);
@@ -293,6 +296,7 @@ export function parseDrivvoCsv(text) {
         category: mapExpenseCategory(catRaw),
         amount: Number(amount.toFixed(2)),
         vendor,
+        mapsUrl,
         paymentMethod: payment || 'tng',
         notes: [notes, catRaw && mapExpenseCategory(catRaw) === 'other_expense' ? catRaw : '']
           .filter(Boolean)
@@ -312,6 +316,7 @@ export function parseDrivvoCsv(text) {
       if (!amount && !odo) return;
       const catRaw = pickCol(srvSec.headers, row, ['category', 'type', 'service', 'title', 'tipo', '分类', '项目']);
       const vendor = pickCol(srvSec.headers, row, ['location', 'vendor', 'workshop', 'local', '商家', '修理厂']);
+      const mapsUrl = pickCol(srvSec.headers, row, ['mapsurl', 'mapurl', 'googlemaps', '地图']);
       const payment = pickCol(srvSec.headers, row, ['payment', 'pay', '支付']);
       const notes = pickCol(srvSec.headers, row, ['note', 'obs', '备注']);
       const vehicleHint = pickCol(srvSec.headers, row, ['vehicle', 'car', '车辆']);
@@ -325,6 +330,7 @@ export function parseDrivvoCsv(text) {
         category: mapServiceCategory(catRaw),
         amount: Number(amount.toFixed(2)),
         vendor,
+        mapsUrl,
         paymentMethod: payment || 'card',
         notes: [notes, catRaw && mapServiceCategory(catRaw) === 'general_service' ? catRaw : '']
           .filter(Boolean)
@@ -375,6 +381,8 @@ export function parseDrivvoCsv(text) {
       const title = pickCol(remSec.headers, row, ['title', 'name', 'type', 'description', '名称', '类型']) || 'Reminder';
       const dueDate = pickCol(remSec.headers, row, ['date', 'duedate', 'data', '到期']);
       const dueOdo = parseNumber(pickCol(remSec.headers, row, ['odometer', 'km', '里程']));
+      const vendor = pickCol(remSec.headers, row, ['location', 'vendor', 'workshop', 'local', '商家', '地点']);
+      const mapsUrl = pickCol(remSec.headers, row, ['mapsurl', 'mapurl', 'googlemaps', '地图']);
       const completedRaw = String(pickCol(remSec.headers, row, ['completed', 'done', '完成'])).toLowerCase();
       const notes = pickCol(remSec.headers, row, ['note', 'obs', '备注']);
       const vehicleHint = pickCol(remSec.headers, row, ['vehicle', 'car', '车辆']);
@@ -387,6 +395,8 @@ export function parseDrivvoCsv(text) {
         dueOdometer: dueOdo || '',
         repeatKm: parseNumber(pickCol(remSec.headers, row, ['repeatkm', 'everykm'])) || '',
         repeatMonths: parseNumber(pickCol(remSec.headers, row, ['repeatmonth', 'everymonth'])) || '',
+        vendor,
+        mapsUrl,
         completed: ['1', 'true', 'yes', '是'].includes(completedRaw),
         notes,
       });

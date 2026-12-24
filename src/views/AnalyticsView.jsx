@@ -24,6 +24,7 @@ import {
   formatShortMonth,
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
+import MapsLink from '../components/MapsLink';
 
 const CHART_COLORS = [
   '#D97706',
@@ -182,12 +183,14 @@ export default function AnalyticsView({
   const stationStats = useMemo(() => {
     const map = new Map();
     fRefuels.forEach((r) => {
-      const st = r.station || (lang === 'en' ? 'Unknown' : '未填写');
-      if (!map.has(st)) map.set(st, { station: st, spend: 0, liters: 0, count: 0 });
+      const hasName = Boolean(r.station && r.station.trim());
+      const st = hasName ? r.station.trim() : (lang === 'en' ? 'Unknown' : '未填写');
+      if (!map.has(st)) map.set(st, { station: st, hasName, mapsUrl: '', spend: 0, liters: 0, count: 0 });
       const s = map.get(st);
       s.spend += Number(r.totalCost) || 0;
       s.liters += Number(r.liters) || 0;
       s.count += 1;
+      if (r.mapsUrl && r.mapsUrl.trim()) s.mapsUrl = r.mapsUrl.trim();
     });
     return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
   }, [fRefuels, lang]);
@@ -468,7 +471,18 @@ export default function AnalyticsView({
               {stationStats.map((s) => (
                 <div key={s.station} className="stat-row">
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</span>
+                      {(s.hasName || s.mapsUrl) && (
+                        <MapsLink
+                          query={s.hasName ? s.station : ''}
+                          mapsUrl={s.mapsUrl}
+                          compact
+                          label={t('mapsShort')}
+                          title={t('openInMaps')}
+                        />
+                      )}
+                    </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }} className="num">
                       {s.count}x · {s.liters.toFixed(1)} L
                     </div>

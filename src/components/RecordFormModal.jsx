@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { X, Trash2, Gauge } from 'lucide-react';
+import { X, Trash2, Gauge, MapPin } from 'lucide-react';
 import {
   FUEL_TYPES,
   GAS_STATIONS,
@@ -11,6 +11,7 @@ import {
 } from '../constants';
 import { uid } from '../db';
 import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel } from '../utils/calculations';
+import { buildGoogleMapsUrl } from '../utils/maps';
 import ReceiptPicker from './ReceiptGallery';
 
 export default function RecordFormModal({
@@ -56,6 +57,7 @@ export default function RecordFormModal({
     initialRecord?.fuelType || activeVehicle?.fuelType || 'RON95'
   );
   const [station, setStation] = useState(initialRecord?.station || 'Petronas');
+  const [mapsUrl, setMapsUrl] = useState(initialRecord?.mapsUrl || '');
   const [fullTank, setFullTank] = useState(initialRecord?.fullTank !== false);
   const [missedPrevious, setMissedPrevious] = useState(Boolean(initialRecord?.missedPrevious));
 
@@ -193,6 +195,7 @@ export default function RecordFormModal({
         totalCost: Number(tot.toFixed(2)),
         fuelType,
         station: station.trim(),
+        mapsUrl: mapsUrl.trim(),
         fullTank,
         missedPrevious,
         notes: notes.trim(),
@@ -210,6 +213,7 @@ export default function RecordFormModal({
         category,
         amount: Number(amt.toFixed(2)),
         vendor: vendor.trim(),
+        mapsUrl: mapsUrl.trim(),
         paymentMethod,
         notes: notes.trim(),
         receiptIds,
@@ -245,6 +249,8 @@ export default function RecordFormModal({
         dueOdometer: dueOdometer ? Number(dueOdometer) : '',
         repeatKm: repeatKm ? Number(repeatKm) : '',
         repeatMonths: repeatMonths ? Number(repeatMonths) : '',
+        vendor: vendor.trim(),
+        mapsUrl: mapsUrl.trim(),
         completed: Boolean(initialRecord?.completed),
         notes: notes.trim(),
       };
@@ -402,13 +408,25 @@ export default function RecordFormModal({
                 </div>
                 <div className="field">
                   <label className="field-label">{t('station')}</label>
-                  <input
-                    className="input"
-                    list="station-list"
-                    value={station}
-                    onChange={(e) => setStation(e.target.value)}
-                    placeholder={t('stationPlaceholder')}
-                  />
+                  <div className="input-with-action">
+                    <input
+                      className="input"
+                      list="station-list"
+                      value={station}
+                      onChange={(e) => setStation(e.target.value)}
+                      placeholder={t('stationPlaceholder')}
+                    />
+                    <a
+                      href={buildGoogleMapsUrl(station, mapsUrl) || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`maps-action-btn ${!buildGoogleMapsUrl(station, mapsUrl) ? 'disabled' : ''}`}
+                      title={t('openInMaps')}
+                      aria-label={t('openInMaps')}
+                    >
+                      <MapPin size={15} />
+                    </a>
+                  </div>
                   <datalist id="station-list">
                     {GAS_STATIONS.map((s) => (
                       <option key={s} value={s} />
@@ -428,6 +446,17 @@ export default function RecordFormModal({
                     {s}
                   </button>
                 ))}
+              </div>
+
+              <div className="field">
+                <label className="field-label">{t('mapsLink')}</label>
+                <input
+                  type="url"
+                  className="input"
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder={t('mapsLinkPlaceholder')}
+                />
               </div>
 
               <label className="checkbox-row">
@@ -503,11 +532,35 @@ export default function RecordFormModal({
 
               <div className="field">
                 <label className="field-label">{t('vendor')}</label>
+                <div className="input-with-action">
+                  <input
+                    className="input"
+                    value={vendor}
+                    onChange={(e) => setVendor(e.target.value)}
+                    placeholder={t('vendorPlaceholder')}
+                  />
+                  <a
+                    href={buildGoogleMapsUrl(vendor, mapsUrl) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`maps-action-btn ${!buildGoogleMapsUrl(vendor, mapsUrl) ? 'disabled' : ''}`}
+                    title={t('openInMaps')}
+                    aria-label={t('openInMaps')}
+                  >
+                    <MapPin size={15} />
+                    <span>{t('mapsShort')}</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label">{t('mapsLink')}</label>
                 <input
+                  type="url"
                   className="input"
-                  value={vendor}
-                  onChange={(e) => setVendor(e.target.value)}
-                  placeholder={t('vendorPlaceholder')}
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder={t('mapsLinkPlaceholder')}
                 />
               </div>
             </>
@@ -683,6 +736,40 @@ export default function RecordFormModal({
                     placeholder="6"
                   />
                 </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label">{t('vendor')}</label>
+                <div className="input-with-action">
+                  <input
+                    className="input"
+                    value={vendor}
+                    onChange={(e) => setVendor(e.target.value)}
+                    placeholder={t('vendorPlaceholder')}
+                  />
+                  <a
+                    href={buildGoogleMapsUrl(vendor, mapsUrl) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`maps-action-btn ${!buildGoogleMapsUrl(vendor, mapsUrl) ? 'disabled' : ''}`}
+                    title={t('openInMaps')}
+                    aria-label={t('openInMaps')}
+                  >
+                    <MapPin size={15} />
+                    <span>{t('mapsShort')}</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label">{t('mapsLink')}</label>
+                <input
+                  type="url"
+                  className="input"
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder={t('mapsLinkPlaceholder')}
+                />
               </div>
             </>
           )}

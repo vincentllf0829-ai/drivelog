@@ -257,7 +257,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Refuelling');
-  lines.push('Vehicle,Date,Time,Odometer,FuelType,Liters,PricePerLiter,TotalCost,FullTank,MissedPrevious,Station,Notes');
+  lines.push('Vehicle,Date,Time,Odometer,FuelType,Liters,PricePerLiter,TotalCost,FullTank,MissedPrevious,Station,MapsUrl,Notes');
   refuels.forEach((r) => {
     lines.push(
       [
@@ -272,6 +272,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
         r.fullTank ? 1 : 0,
         r.missedPrevious ? 1 : 0,
         r.station || '',
+        r.mapsUrl || '',
         r.notes || '',
       ]
         .map(csvEscape)
@@ -281,7 +282,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Expense');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,MapsUrl,Payment,Notes');
   expenses
     .filter((e) => e.type !== 'service')
     .forEach((e) => {
@@ -293,6 +294,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
           e.category,
           e.amount,
           e.vendor || '',
+          e.mapsUrl || '',
           e.paymentMethod || '',
           e.notes || '',
         ]
@@ -303,7 +305,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Service');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,MapsUrl,Payment,Notes');
   expenses
     .filter((e) => e.type === 'service')
     .forEach((e) => {
@@ -315,6 +317,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
           e.category,
           e.amount,
           e.vendor || '',
+          e.mapsUrl || '',
           e.paymentMethod || '',
           e.notes || '',
         ]
@@ -347,7 +350,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Reminder');
-  lines.push('Vehicle,Title,Type,DueDate,DueOdometer,RepeatKm,RepeatMonths,Completed,Notes');
+  lines.push('Vehicle,Title,Type,DueDate,DueOdometer,RepeatKm,RepeatMonths,Vendor,MapsUrl,Completed,Notes');
   reminders.forEach((rm) => {
     lines.push(
       [
@@ -358,6 +361,8 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
         rm.dueOdometer || '',
         rm.repeatKm || '',
         rm.repeatMonths || '',
+        rm.vendor || '',
+        rm.mapsUrl || '',
         rm.completed ? 1 : 0,
         rm.notes || '',
       ]
