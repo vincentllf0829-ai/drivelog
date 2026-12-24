@@ -17,6 +17,7 @@ import {
   formatMonthLabel,
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
+import MapsLink from '../components/MapsLink';
 
 export default function TimelineView({
   refuels,
@@ -180,10 +181,14 @@ export default function TimelineView({
 
                   if (item.kind === 'refuel') {
                     return (
-                      <button
+                      <div
                         key={item.id}
+                        role="button"
+                        tabIndex={0}
                         className="record-row"
+                        style={{ cursor: 'pointer' }}
                         onClick={() => onEditRecord('refuel', r)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
                       >
                         <span className="record-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
                           <Fuel size={19} />
@@ -192,6 +197,9 @@ export default function TimelineView({
                           <div className="record-title">
                             <span>{r.station || t('typeRefuel')}</span>
                             <span className="tag fuel">{r.fuelType}</span>
+                            {r.station && (
+                              <MapsLink query={r.station} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                            )}
                             {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
                             {r.missedPrevious && <span className="tag warn">{t('missedPrev')}</span>}
                           </div>
@@ -231,7 +239,7 @@ export default function TimelineView({
                             <div className="record-sub num">+{formatNumber(r.distance)} km</div>
                           ) : null}
                         </div>
-                      </button>
+                      </div>
                     );
                   }
 
@@ -239,10 +247,14 @@ export default function TimelineView({
                     const isSrv = item.kind === 'service';
                     const cat = getCategoryMeta(r.category, item.kind, lang);
                     return (
-                      <button
+                      <div
                         key={item.id}
+                        role="button"
+                        tabIndex={0}
                         className="record-row"
+                        style={{ cursor: 'pointer' }}
                         onClick={() => onEditRecord(item.kind, r)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord(item.kind, r); }}
                       >
                         <span
                           className="record-icon"
@@ -264,6 +276,7 @@ export default function TimelineView({
                               <>
                                 <span>·</span>
                                 <span>{r.vendor}</span>
+                                <MapsLink query={r.vendor} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
                               </>
                             )}
                           </div>
@@ -292,7 +305,7 @@ export default function TimelineView({
                             <div className="record-sub num">{formatNumber(r.odometer)} km</div>
                           ) : null}
                         </div>
-                      </button>
+                      </div>
                     );
                   }
 

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Bell, Plus, CheckCircle2, Calendar, Gauge, Repeat, Wrench } from 'lucide-react';
 import { evaluateReminder, formatNumber } from '../utils/calculations';
 import { getReminderTypeLabel } from '../constants';
+import MapsLink from '../components/MapsLink';
 
 export default function RemindersView({
   reminders,
@@ -77,9 +78,21 @@ export default function RemindersView({
                       <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.title}</span>
                       {statusBadge(ev)}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-                      {getReminderTypeLabel(r.type, lang)}
-                      {r.notes ? ` · ${r.notes}` : ''}
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                      <span>
+                        {getReminderTypeLabel(r.type, lang)}
+                        {r.vendor ? ` · ${r.vendor}` : ''}
+                        {r.notes ? ` · ${r.notes}` : ''}
+                      </span>
+                      {(r.vendor || r.mapsUrl) && (
+                        <MapsLink
+                          query={r.vendor || r.title}
+                          mapsUrl={r.mapsUrl}
+                          compact
+                          label={t('mapsShort')}
+                          title={t('openInMaps')}
+                        />
+                      )}
                     </div>
                   </div>
                   {(r.repeatKm || r.repeatMonths) && (

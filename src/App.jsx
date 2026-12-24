@@ -267,6 +267,8 @@ export default function App() {
         dueOdometer: rem.repeatKm ? Math.max(currentOdo, Number(rem.dueOdometer) || 0) + Number(rem.repeatKm) : '',
         repeatKm: rem.repeatKm || '',
         repeatMonths: rem.repeatMonths || '',
+        vendor: rem.vendor || '',
+        mapsUrl: rem.mapsUrl || '',
         completed: false,
         notes: rem.notes || '',
       };
@@ -282,6 +284,8 @@ export default function App() {
           date: todayIso(),
           odometer: currentOdo || '',
           category: isExpenseType ? rem.type : rem.type === 'custom' ? 'general_service' : rem.type,
+          vendor: rem.vendor || '',
+          mapsUrl: rem.mapsUrl || '',
           notes: rem.title,
         },
       });
