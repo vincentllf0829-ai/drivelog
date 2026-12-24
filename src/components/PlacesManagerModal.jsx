@@ -1,27 +1,38 @@
 import { useState, useMemo } from 'react';
-import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Fuel, Navigation } from 'lucide-react';
+import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Navigation, Map as MapIcon, Check } from 'lucide-react';
 import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
 import MapsLink from './MapsLink';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
+import MapPickerModal from './MapPickerModal';
 
 export default function PlacesManagerModal({
   kind = 'station', // 'station' | 'location'
   places = [],
   historySuggestions = [], // [{ name, lat, lng }]
+  pickerMode = false, // when true, tapping a row selects it and calls onPickPlace
+  selectedName = '',
   lang,
   t,
   onSavePlace,
   onDeletePlace,
   onSyncHistory,
+  onPickPlace,
   onClose,
 }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // null | { id?, name, address, lat, lng, notes }
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
 
   const isStation = kind === 'station';
-  const title = isStation ? t('gasStations') : t('savedLocations');
+  const title = pickerMode
+    ? isStation
+      ? t('pickStationTitle')
+      : t('savedLocations')
+    : isStation
+    ? t('gasStations')
+    : t('savedLocations');
   const addTitle = isStation ? t('addStation') : t('addLocation');
   const editTitle = isStation ? t('editStation') : t('editLocation');
 
@@ -52,7 +63,7 @@ export default function PlacesManagerModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!editing?.name?.trim()) return;
-    await onSavePlace({
+    const savedObj = {
       id: editing.id || uid('plc'),
       kind,
       name: editing.name.trim(),
@@ -61,12 +72,16 @@ export default function PlacesManagerModal({
       lng: editing.lng !== '' && editing.lng !== undefined && editing.lng !== null ? Number(editing.lng) : '',
       notes: (editing.notes || '').trim(),
       createdAt: editing.createdAt || new Date().toISOString(),
-    });
+    };
+    await onSavePlace(savedObj);
     setEditing(null);
+    if (pickerMode && onPickPlace) {
+      onPickPlace(savedObj);
+    }
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: pickerMode ? 96 : 85 }} onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2 className="modal-title">
@@ -76,13 +91,14 @@ export default function PlacesManagerModal({
             {!editing && (
               <button
                 type="button"
+                id="places-add-btn"
                 className="btn btn-primary btn-sm"
                 onClick={() =>
-                  setEditing({ name: '', address: '', lat: '', lng: '', notes: '' })
+                  setEditing({ name: query.trim(), address: '', lat: '', lng: '', notes: '' })
                 }
               >
                 <Plus size={15} />
-                <span>{t('addRecord')}</span>
+                <span>{lang === 'en' ? 'Add' : '添加'}</span>
               </button>
             )}
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')}>
@@ -94,6 +110,23 @@ export default function PlacesManagerModal({
         {editing ? (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             <div className="modal-body">
+              {/* Prominent Draggable Map Scan Button (like Drivvo photo!) */}
+              <button
+                type="button"
+                id="open-map-picker-btn"
+                className="btn btn-secondary"
+                style={{
+                  width: '100%',
+                  background: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                  border: '1.5px solid rgba(11, 122, 117, 0.25)',
+                }}
+                onClick={() => setMapPickerOpen(true)}
+              >
+                <MapIcon size={17} />
+                <span>{t('openMapPickerBtn')}</span>
+              </button>
+
               <LocationField
                 label={`${t('placeName')} *`}
                 kind={kind}
@@ -197,7 +230,7 @@ export default function PlacesManagerModal({
             {filtered.length === 0 ? (
               <div className="empty-state" style={{ padding: '28px 16px' }}>
                 <div className="empty-icon">
-                  {isStation ? <Fuel size={24} /> : <MapPin size={24} />}
+                  {isStation ? <StationLogo name="" size={42} /> : <MapPin size={24} />}
                 </div>
                 <div className="empty-title">
                   {isStation ? t('placeEmptyStations') : t('placeEmptyLocations')}
@@ -219,73 +252,117 @@ export default function PlacesManagerModal({
               </div>
             ) : (
               <div className="record-list">
-                {filtered.map((p) => (
-                  <div
-                    key={p.id}
-                    className="record-row"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setEditing({ ...p })}
-                  >
-                    {isStation ? (
-                      <StationLogo name={p.name} size={38} />
-                    ) : (
-                      <span
-                        className="record-icon"
-                        style={{
-                          background: 'var(--accent-soft)',
-                          color: 'var(--accent)',
-                          width: 38,
-                          height: 38,
-                        }}
-                      >
-                        <MapPin size={18} />
-                      </span>
-                    )}
-                    <div className="record-main">
-                      <div className="record-title">
-                        <span>{p.name}</span>
-                        {hasCoords(p) && (
-                          <span className="tag accent" style={{ fontSize: 10 }}>
-                            <Navigation size={9} />
-                            GPS
-                          </span>
+                {filtered.map((p) => {
+                  const isSelected =
+                    pickerMode &&
+                    selectedName &&
+                    p.name.trim().toLowerCase() === selectedName.trim().toLowerCase();
+                  return (
+                    <div
+                      key={p.id}
+                      className="record-row"
+                      style={{
+                        cursor: 'pointer',
+                        background: isSelected ? 'var(--accent-soft)' : undefined,
+                      }}
+                      onClick={() => {
+                        if (pickerMode && onPickPlace) {
+                          onPickPlace(p);
+                        } else {
+                          setEditing({ ...p });
+                        }
+                      }}
+                    >
+                      {isStation ? (
+                        <StationLogo name={p.name} size={38} />
+                      ) : (
+                        <span
+                          className="record-icon"
+                          style={{
+                            background: 'var(--accent-soft)',
+                            color: 'var(--accent)',
+                            width: 38,
+                            height: 38,
+                          }}
+                        >
+                          <MapPin size={18} />
+                        </span>
+                      )}
+                      <div className="record-main">
+                        <div className="record-title">
+                          <span>{p.name}</span>
+                          {hasCoords(p) && (
+                            <span className="tag accent" style={{ fontSize: 10 }}>
+                              <Navigation size={9} />
+                              GPS
+                            </span>
+                          )}
+                        </div>
+                        {(p.address || p.notes) && (
+                          <div
+                            className="record-meta"
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: 'block',
+                            }}
+                          >
+                            {p.address || p.notes}
+                          </div>
                         )}
                       </div>
-                      {(p.address || p.notes) && (
-                        <div className="record-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
-                          {p.address || p.notes}
-                        </div>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        {isSelected && <Check size={16} color="var(--accent)" />}
+                        <MapsLink
+                          query={p.name}
+                          lat={p.lat}
+                          lng={p.lng}
+                          compact
+                          label={t('mapsShort')}
+                          title={t('openInMaps')}
+                        />
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 32, height: 32 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing({ ...p });
+                          }}
+                          aria-label={t('edit')}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      <MapsLink
-                        query={p.name}
-                        lat={p.lat}
-                        lng={p.lng}
-                        compact
-                        label={t('mapsShort')}
-                        title={t('openInMaps')}
-                      />
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        style={{ width: 32, height: 32 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditing({ ...p });
-                        }}
-                        aria-label={t('edit')}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {mapPickerOpen && (
+        <MapPickerModal
+          kind={kind}
+          initialCoords={editing && hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
+          lang={lang}
+          t={t}
+          onSelect={({ name, address, lat, lng }) => {
+            setEditing((prev) => ({
+              ...prev,
+              name,
+              address: address || prev.address,
+              lat,
+              lng,
+            }));
+            setMapPickerOpen(false);
+          }}
+          onClose={() => setMapPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

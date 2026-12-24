@@ -47,6 +47,8 @@ import RecordFormModal from './components/RecordFormModal';
 import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
+import CloudSyncModal from './components/CloudSyncModal';
+import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -65,6 +67,7 @@ export default function App() {
     fuelUnit: 'km_l',
     theme: 'light',
     activeVehicleId: null,
+    cloudConfig: null,
     isSampleData: false,
     initialized: false,
   });
@@ -74,6 +77,7 @@ export default function App() {
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
+  const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -192,6 +196,24 @@ export default function App() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
+  const maybeAutoSyncCloud = useCallback(async (overrideCfg) => {
+    const cfg = normalizeCloudConfig(overrideCfg ?? settings.cloudConfig);
+    if (!cfg.enabled || !cfg.autoSync || !cfg.endpoint?.trim()) return;
+    try {
+      const res = await pushToCloud(cfg);
+      const next = { ...cfg, lastSyncedAt: res.updatedAt };
+      await saveSetting('cloudConfig', next);
+      setSettings((prev) => ({ ...prev, cloudConfig: next }));
+    } catch {
+      // Keep local save successful even if background cloud sync fails offline
+    }
+  }, [settings.cloudConfig]);
+
+  const handleSaveCloudConfig = async (cfg) => {
+    await saveSetting('cloudConfig', cfg);
+    setSettings((prev) => ({ ...prev, cloudConfig: cfg }));
+  };
+
   // Vehicle CRUD
   const handleSelectVehicle = async (id) => {
     await handleUpdateSetting('activeVehicleId', id);
@@ -205,6 +227,7 @@ export default function App() {
     await reloadFromDb();
     setVehicleModal(null);
     showToast(t('savedToast'));
+    maybeAutoSyncCloud();
   };
 
   const handleDeleteVehicle = async (vehicleId) => {
@@ -228,6 +251,7 @@ export default function App() {
     await reloadFromDb();
     setVehicleModal(null);
     showToast(t('deletedToast'));
+    maybeAutoSyncCloud();
   };
 
   // Record CRUD
@@ -241,6 +265,42 @@ export default function App() {
   const handleSaveRecord = async (type, record, { newReceipts = [], removedReceiptIds = [] } = {}) => {
     const store = storeForType(type);
     await putItem(store, record);
+    if (type === 'refuel' && record.station && record.station.trim()) {
+      const stationName = record.station.trim();
+      const existing = places.find(
+        (p) => p.kind === 'station' && p.name.trim().toLowerCase() === stationName.toLowerCase()
+      );
+      const hasCoords = record.lat !== '' && record.lat != null && record.lng !== '' && record.lng != null;
+      const incomingAddress = (record.stationAddress || '').trim();
+      if (existing) {
+        const nextAddress = incomingAddress || existing.address || '';
+        const nextLat = hasCoords ? record.lat : existing.lat ?? '';
+        const nextLng = hasCoords ? record.lng : existing.lng ?? '';
+        if (
+          nextAddress !== (existing.address || '') ||
+          String(nextLat) !== String(existing.lat ?? '') ||
+          String(nextLng) !== String(existing.lng ?? '')
+        ) {
+          await putItem('places', {
+            ...existing,
+            address: nextAddress,
+            lat: nextLat,
+            lng: nextLng,
+          });
+        }
+      } else {
+        await putItem('places', {
+          id: uid('plc'),
+          kind: 'station',
+          name: stationName,
+          address: incomingAddress,
+          lat: hasCoords ? record.lat : '',
+          lng: hasCoords ? record.lng : '',
+          notes: '',
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
     if (newReceipts.length > 0) {
       await putMany('receipts', newReceipts);
     }
@@ -250,6 +310,7 @@ export default function App() {
     await reloadFromDb();
     setFormState(null);
     showToast(t('savedToast'));
+    maybeAutoSyncCloud();
   };
 
   const handleDeleteRecord = async (type, id) => {
@@ -258,6 +319,7 @@ export default function App() {
     await reloadFromDb();
     setFormState(null);
     showToast(t('deletedToast'));
+    maybeAutoSyncCloud();
   };
 
   // Reminder Mark Done (+ optional auto-recurrence & log entry)
@@ -391,12 +453,14 @@ export default function App() {
     await putItem('places', place);
     await reloadFromDb();
     showToast(t('savedToast'));
+    maybeAutoSyncCloud();
   };
 
   const handleDeletePlace = async (id) => {
     await deleteItem('places', id);
     await reloadFromDb();
     showToast(t('deletedToast'));
+    maybeAutoSyncCloud();
   };
 
   const handleSyncHistoryPlaces = async (kind, items) => {
@@ -417,6 +481,7 @@ export default function App() {
     await putMany('places', newPlaces);
     await reloadFromDb();
     showToast(`${t('syncAdded')} ${newPlaces.length}`);
+    maybeAutoSyncCloud();
   };
 
   const handleExportCsv = () => {
@@ -734,6 +799,8 @@ export default function App() {
                 onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
                 onOpenPlaces={(kind) => setPlacesModalKind(kind)}
+                cloudConfig={settings.cloudConfig}
+                onOpenCloudSync={() => setCloudSyncOpen(true)}
                 onUpdateSetting={handleUpdateSetting}
                 onOpenImport={() => setImportOpen(true)}
                 onExportJson={handleExportJson}
@@ -812,11 +879,15 @@ export default function App() {
           lastOdometer={currentOdo}
           allReceipts={receipts}
           places={places}
+          recentRefuels={vRefuels.length > 0 ? vRefuels : refuels}
           settings={settings}
           lang={lang}
           t={t}
           onSave={handleSaveRecord}
           onDelete={handleDeleteRecord}
+          onSavePlace={handleSavePlace}
+          onDeletePlace={handleDeletePlace}
+          onSyncHistoryPlaces={handleSyncHistoryPlaces}
           onClose={() => setFormState(null)}
         />
       )}
@@ -861,6 +932,16 @@ export default function App() {
           t={t}
           onImport={handleDrivvoImport}
           onClose={() => setImportOpen(false)}
+        />
+      )}
+
+      {cloudSyncOpen && (
+        <CloudSyncModal
+          config={normalizeCloudConfig(settings.cloudConfig)}
+          t={t}
+          onSaveConfig={handleSaveCloudConfig}
+          onPulled={reloadFromDb}
+          onClose={() => setCloudSyncOpen(false)}
         />
       )}
 

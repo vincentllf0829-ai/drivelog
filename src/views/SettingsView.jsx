@@ -18,6 +18,7 @@ import {
   Sparkles,
   Smartphone,
   ChevronRight,
+  Cloud,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
 import BrandLogo from '../components/BrandLogo';
@@ -27,12 +28,14 @@ export default function SettingsView({
   activeVehicleId,
   counts,
   placesCount = { stations: 0, locations: 0 },
+  cloudConfig,
   settings,
   t,
   onSelectVehicle,
   onAddVehicle,
   onEditVehicle,
   onOpenPlaces,
+  onOpenCloudSync,
   onUpdateSetting,
   onOpenImport,
   onExportJson,
@@ -246,6 +249,22 @@ export default function SettingsView({
       <div>
         <div className="section-label">{t('dataManagement')}</div>
         <div className="settings-group">
+          <button className="settings-row" id="settings-cloud-sync-btn" onClick={onOpenCloudSync}>
+            <div className="settings-row-left">
+              <div className="settings-icon" style={{ background: 'var(--expense-soft)', color: 'var(--expense)' }}>
+                <Cloud size={18} />
+              </div>
+              <div>
+                <div className="settings-title">{t('cloudSyncTitle')}</div>
+                <div className="settings-sub">{t('cloudSyncSub')}</div>
+              </div>
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {cloudConfig?.enabled && <span className="tag accent">{t('cloudSyncConnected')}</span>}
+              <ChevronRight size={17} color="var(--text-muted)" />
+            </div>
+          </button>
+
           <button className="settings-row" onClick={onOpenImport}>
             <div className="settings-row-left">
               <div className="settings-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
