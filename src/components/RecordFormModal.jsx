@@ -1,8 +1,7 @@
-import { useState, useMemo } from 'react';
-import { X, Trash2, Gauge } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2 } from 'lucide-react';
 import {
   FUEL_TYPES,
-  GAS_STATIONS,
   EXPENSE_CATEGORIES,
   SERVICE_CATEGORIES,
   INCOME_PLATFORMS,
@@ -11,8 +10,33 @@ import {
 } from '../constants';
 import { uid } from '../db';
 import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel } from '../utils/calculations';
+import {
+  buildGoogleMapsUrl,
+  detectCurrentPosition,
+  distanceMeters,
+  findNearbyFuelStations,
+  formatDistance,
+  formatStationDisplayName,
+  hasCoords,
+  reverseGeocode,
+} from '../utils/maps';
 import LocationField from './LocationField';
+import StationLogo from './StationLogo';
+import PlacesManagerModal from './PlacesManagerModal';
 import ReceiptPicker from './ReceiptGallery';
+
+function findLatestRefuel(list = [], fuelTypeFilter = null) {
+  const candidates = fuelTypeFilter
+    ? list.filter((r) => r.fuelType === fuelTypeFilter && Number(r.pricePerLiter) > 0)
+    : list.filter((r) => r.fuelType || Number(r.pricePerLiter) > 0);
+  if (candidates.length === 0) return null;
+  return [...candidates].sort((a, b) => {
+    const ka = `${a.date || ''}T${a.time || '00:00'}`;
+    const kb = `${b.date || ''}T${b.time || '00:00'}`;
+    if (kb !== ka) return kb.localeCompare(ka);
+    return (Number(b.odometer) || 0) - (Number(a.odometer) || 0);
+  })[0];
+}
 
 export default function RecordFormModal({
   recordType,
@@ -21,16 +45,26 @@ export default function RecordFormModal({
   lastOdometer = 0,
   allReceipts = [],
   places = [],
+  recentRefuels = [],
   settings,
   lang,
   t,
   onSave,
   onDelete,
+  onSavePlace,
+  onDeletePlace,
+  onSyncHistoryPlaces,
   onClose,
 }) {
   const isEdit = Boolean(initialRecord?.id);
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
+
+  // Remember last fuel grade & price per liter from previous refuels
+  const lastRefuel = useMemo(
+    () => (recordType === 'refuel' ? findLatestRefuel(recentRefuels) : null),
+    [recordType, recentRefuels]
+  );
 
   // Common fields
   const [date, setDate] = useState(initialRecord?.date || todayIso());
@@ -43,25 +77,115 @@ export default function RecordFormModal({
   const [notes, setNotes] = useState(initialRecord?.notes || '');
 
   // Refuel fields
-  const [liters, setLiters] = useState(initialRecord?.liters ? String(initialRecord.liters) : '');
-  const [pricePerLiter, setPricePerLiter] = useState(
-    initialRecord?.pricePerLiter
-      ? String(initialRecord.pricePerLiter)
-      : recordType === 'refuel'
-      ? '2.05'
-      : ''
+  const [fuelType, setFuelType] = useState(
+    initialRecord?.fuelType || lastRefuel?.fuelType || activeVehicle?.fuelType || 'RON95'
   );
+  const [liters, setLiters] = useState(initialRecord?.liters ? String(initialRecord.liters) : '');
+  const [pricePerLiter, setPricePerLiter] = useState(() => {
+    if (initialRecord?.pricePerLiter) return String(initialRecord.pricePerLiter);
+    if (recordType !== 'refuel') return '';
+    if (lastRefuel?.pricePerLiter && Number(lastRefuel.pricePerLiter) > 0) {
+      return String(lastRefuel.pricePerLiter);
+    }
+    return '2.05';
+  });
   const [totalCost, setTotalCost] = useState(
     initialRecord?.totalCost ? String(initialRecord.totalCost) : ''
   );
-  const [fuelType, setFuelType] = useState(
-    initialRecord?.fuelType || activeVehicle?.fuelType || 'RON95'
-  );
-  const [station, setStation] = useState(initialRecord?.station || 'Petronas');
+  const [station, setStation] = useState(initialRecord?.station || '');
+  const [stationAddress, setStationAddress] = useState(initialRecord?.stationAddress || '');
   const [lat, setLat] = useState(initialRecord?.lat ?? '');
   const [lng, setLng] = useState(initialRecord?.lng ?? '');
   const [fullTank, setFullTank] = useState(initialRecord?.fullTank !== false);
   const [missedPrevious, setMissedPrevious] = useState(Boolean(initialRecord?.missedPrevious));
+  const [stationPickerOpen, setStationPickerOpen] = useState(false);
+  const [autoLocateState, setAutoLocateState] = useState({ status: 'idle', detail: '' });
+
+  // Detect gas station within 100m
+  const detectStationWithin100m = async (strict100m = true) => {
+    setAutoLocateState({ status: 'locating', detail: '' });
+    try {
+      const pos = await detectCurrentPosition(7000);
+      const savedStations = places.filter((p) => p.kind === 'station' && hasCoords(p));
+      const savedNearby = savedStations
+        .map((p) => ({
+          name: p.name,
+          address: p.address || '',
+          lat: Number(p.lat),
+          lng: Number(p.lng),
+          dist: distanceMeters(pos.lat, pos.lng, Number(p.lat), Number(p.lng)),
+          source: 'saved',
+        }))
+        .sort((a, b) => a.dist - b.dist);
+
+      const radius = strict100m ? 100 : 2500;
+      const hitSaved = savedNearby.find((p) => p.dist <= radius);
+      if (hitSaved) {
+        setStation(hitSaved.name);
+        setStationAddress(hitSaved.address);
+        setLat(hitSaved.lat);
+        setLng(hitSaved.lng);
+        setAutoLocateState({ status: 'found', detail: formatDistance(hitSaved.dist) });
+        return;
+      }
+
+      const [rawOsm, addr] = await Promise.all([
+        findNearbyFuelStations(pos.lat, pos.lng, strict100m ? 250 : 2500),
+        reverseGeocode(pos.lat, pos.lng, lang),
+      ]);
+
+      const osmInRange = rawOsm
+        .filter((st) => st.dist <= radius)
+        .map((st) => {
+          const road = st.road || (st.dist <= 600 ? addr.road : '');
+          const fullAddr = st.address || (st.dist <= 600 ? addr.address : '');
+          return {
+            name: formatStationDisplayName(st.rawName || st.name, st.brand, road),
+            address: fullAddr,
+            lat: st.lat,
+            lng: st.lng,
+            dist: st.dist,
+          };
+        });
+
+      if (osmInRange.length > 0) {
+        const best = osmInRange[0];
+        setStation(best.name);
+        setStationAddress(best.address);
+        setLat(best.lat);
+        setLng(best.lng);
+        setAutoLocateState({ status: 'found', detail: formatDistance(best.dist) });
+      } else {
+        setAutoLocateState({ status: 'none', detail: '' });
+      }
+    } catch {
+      setAutoLocateState({ status: 'none', detail: '' });
+    }
+  };
+
+  // Auto-detect gas station within 100m when clicking "Add Refuel"
+  useEffect(() => {
+    if (recordType === 'refuel' && !isEdit && !initialRecord?.station) {
+      detectStationWithin100m(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Remember last price when user switches fuel grade in a new refuel record
+  const handleFuelTypeChange = (nextFuel) => {
+    setFuelType(nextFuel);
+    if (!isEdit) {
+      const matched = findLatestRefuel(recentRefuels, nextFuel);
+      if (matched?.pricePerLiter && Number(matched.pricePerLiter) > 0) {
+        const ppl = Number(matched.pricePerLiter);
+        setPricePerLiter(String(ppl));
+        const l = parseFloat(liters);
+        const tot = parseFloat(totalCost);
+        if (l > 0) setTotalCost((l * ppl).toFixed(2));
+        else if (tot > 0) setLiters((tot / ppl).toFixed(2));
+      }
+    }
+  };
 
   // Expense / Service fields
   const [category, setCategory] = useState(
@@ -197,6 +321,7 @@ export default function RecordFormModal({
         totalCost: Number(tot.toFixed(2)),
         fuelType,
         station: station.trim(),
+        stationAddress: stationAddress.trim(),
         lat: lat !== '' && lat !== null && lat !== undefined ? Number(lat) : '',
         lng: lng !== '' && lng !== null && lng !== undefined ? Number(lng) : '',
         mapsUrl: initialRecord?.mapsUrl || '',
@@ -404,7 +529,7 @@ export default function RecordFormModal({
                 <select
                   className="select"
                   value={fuelType}
-                  onChange={(e) => setFuelType(e.target.value)}
+                  onChange={(e) => handleFuelTypeChange(e.target.value)}
                 >
                   {FUEL_TYPES.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -414,24 +539,87 @@ export default function RecordFormModal({
                 </select>
               </div>
 
-              <LocationField
-                label={t('station')}
-                kind="station"
-                value={station}
-                coords={lat !== '' && lng !== '' ? { lat, lng } : null}
-                mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('stationPlaceholder')}
-                savedPlaces={places}
-                presetOptions={GAS_STATIONS.filter((s) => s !== 'Other')}
-                listId="station-list"
-                t={t}
-                lang={lang}
-                onChange={({ name, lat: nextLat, lng: nextLng }) => {
-                  setStation(name);
-                  setLat(nextLat ?? '');
-                  setLng(nextLng ?? '');
-                }}
-              />
+              <div className="field">
+                <label className="field-label">{t('station')}</label>
+                <div className="input-with-action">
+                  <button
+                    type="button"
+                    id="refuel-station-picker-btn"
+                    className="brand-select-btn"
+                    style={{ flex: 1, minHeight: 44, height: 44, padding: '0 10px' }}
+                    onClick={() => setStationPickerOpen(true)}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                      <StationLogo name={station} size={28} />
+                      <span
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: station ? 700 : 500,
+                          color: station ? 'var(--text)' : 'var(--text-muted)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {station || t('pickStationPh')}
+                      </span>
+                    </span>
+                    <ChevronRight size={17} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="locate-btn"
+                    onClick={() => detectStationWithin100m(false)}
+                    disabled={autoLocateState.status === 'locating'}
+                    title={t('locateMe')}
+                    aria-label={t('locateMe')}
+                  >
+                    {autoLocateState.status === 'locating' ? (
+                      <Loader2 size={17} className="spin" />
+                    ) : (
+                      <LocateFixed size={17} />
+                    )}
+                  </button>
+
+                  <a
+                    href={buildGoogleMapsUrl(station, { lat, lng, mapsUrl: initialRecord?.mapsUrl || '' }) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`maps-action-btn icon-only ${!buildGoogleMapsUrl(station, { lat, lng, mapsUrl: initialRecord?.mapsUrl || '' }) ? 'disabled' : ''}`}
+                    title={t('openInMaps')}
+                    aria-label={t('openInMaps')}
+                  >
+                    <MapPin size={16} />
+                  </a>
+                </div>
+
+                {autoLocateState.status === 'locating' && (
+                  <div className="auto-locate-status">
+                    <Loader2 size={12} className="spin" />
+                    <span>{t('autoLocating100m')}</span>
+                  </div>
+                )}
+                {autoLocateState.status === 'found' && (
+                  <div className="auto-locate-status found">
+                    <LocateFixed size={12} />
+                    <span>
+                      {t('autoLocatedFound')} ({autoLocateState.detail})
+                    </span>
+                  </div>
+                )}
+                {autoLocateState.status === 'none' && !station && (
+                  <div className="auto-locate-status">
+                    <span>{t('autoLocatedNone')}</span>
+                  </div>
+                )}
+                {stationAddress && (
+                  <div className="detected-address-line">
+                    <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent)' }} />
+                    <span>{stationAddress}</span>
+                  </div>
+                )}
+              </div>
 
               <label className="checkbox-row">
                 <input
@@ -759,6 +947,31 @@ export default function RecordFormModal({
           </button>
         </div>
       </form>
+
+      {stationPickerOpen && (
+        <PlacesManagerModal
+          kind="station"
+          places={places}
+          pickerMode
+          selectedName={station}
+          historySuggestions={recentRefuels
+            .filter((r) => r.station && r.station.trim())
+            .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))}
+          lang={lang}
+          t={t}
+          onSavePlace={onSavePlace}
+          onDeletePlace={onDeletePlace}
+          onSyncHistory={onSyncHistoryPlaces}
+          onPickPlace={(p) => {
+            setStation(p.name);
+            setStationAddress(p.address || '');
+            setLat(p.lat ?? '');
+            setLng(p.lng ?? '');
+            setStationPickerOpen(false);
+          }}
+          onClose={() => setStationPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

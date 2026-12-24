@@ -121,6 +121,7 @@ export async function loadAllData() {
       fuelUnit: settingsMap.fuelUnit || 'km_l',
       theme: settingsMap.theme || 'light',
       activeVehicleId: settingsMap.activeVehicleId || null,
+      cloudConfig: settingsMap.cloudConfig || null,
       isSampleData: Boolean(settingsMap.isSampleData),
       initialized: Boolean(settingsMap.initialized),
     },
