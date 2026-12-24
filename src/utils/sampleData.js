@@ -307,11 +307,21 @@ export function buildSampleDataset() {
     },
   ];
 
+  const places = [
+    { id: uid('plc'), kind: 'station', name: 'Petronas', address: 'Petronas Station', lat: '', lng: '', notes: '', createdAt: new Date().toISOString() },
+    { id: uid('plc'), kind: 'station', name: 'Shell', address: 'Shell Station', lat: '', lng: '', notes: '', createdAt: new Date().toISOString() },
+    { id: uid('plc'), kind: 'station', name: 'Petron', address: 'Petron Station', lat: '', lng: '', notes: '', createdAt: new Date().toISOString() },
+    { id: uid('plc'), kind: 'location', name: 'Perodua Service Center', address: 'Authorised SC', lat: '', lng: '', notes: '常规保养', createdAt: new Date().toISOString() },
+    { id: uid('plc'), kind: 'location', name: 'Bridgestone Tyre Shop', address: 'Tyre & Alignment', lat: '', lng: '', notes: '换胎定位', createdAt: new Date().toISOString() },
+    { id: uid('plc'), kind: 'location', name: 'Sparkle Auto Wash', address: 'Car Wash', lat: '', lng: '', notes: '', createdAt: new Date().toISOString() },
+  ];
+
   return {
     vehicles,
     refuels: [...myviRefuels, ...x50Refuels],
     expenses,
     incomes,
     reminders,
+    places,
   };
 }

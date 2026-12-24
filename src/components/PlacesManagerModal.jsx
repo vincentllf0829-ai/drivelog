@@ -1,0 +1,286 @@
+import { useState, useMemo } from 'react';
+import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Fuel, Navigation } from 'lucide-react';
+import { uid } from '../db';
+import { hasCoords } from '../utils/maps';
+import MapsLink from './MapsLink';
+import LocationField from './LocationField';
+
+export default function PlacesManagerModal({
+  kind = 'station', // 'station' | 'location'
+  places = [],
+  historySuggestions = [], // [{ name, lat, lng }]
+  lang,
+  t,
+  onSavePlace,
+  onDeletePlace,
+  onSyncHistory,
+  onClose,
+}) {
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(null); // null | { id?, name, address, lat, lng, notes }
+
+  const isStation = kind === 'station';
+  const title = isStation ? t('gasStations') : t('savedLocations');
+  const addTitle = isStation ? t('addStation') : t('addLocation');
+  const editTitle = isStation ? t('editStation') : t('editLocation');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return places
+      .filter((p) => p.kind === kind)
+      .filter((p) => {
+        if (!q) return true;
+        return `${p.name} ${p.address || ''} ${p.notes || ''}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [places, kind, query]);
+
+  const missingFromSaved = useMemo(() => {
+    const existingSet = new Set(
+      places.filter((p) => p.kind === kind).map((p) => p.name.trim().toLowerCase())
+    );
+    const seen = new Set();
+    return historySuggestions.filter((item) => {
+      const k = (item.name || '').trim().toLowerCase();
+      if (!k || existingSet.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [places, kind, historySuggestions]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!editing?.name?.trim()) return;
+    await onSavePlace({
+      id: editing.id || uid('plc'),
+      kind,
+      name: editing.name.trim(),
+      address: (editing.address || '').trim(),
+      lat: editing.lat !== '' && editing.lat !== undefined && editing.lat !== null ? Number(editing.lat) : '',
+      lng: editing.lng !== '' && editing.lng !== undefined && editing.lng !== null ? Number(editing.lng) : '',
+      notes: (editing.notes || '').trim(),
+      createdAt: editing.createdAt || new Date().toISOString(),
+    });
+    setEditing(null);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2 className="modal-title">
+            {editing ? (editing.id ? editTitle : addTitle) : title}
+          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {!editing && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() =>
+                  setEditing({ name: '', address: '', lat: '', lng: '', notes: '' })
+                }
+              >
+                <Plus size={15} />
+                <span>{t('addRecord')}</span>
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')}>
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        {editing ? (
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <div className="modal-body">
+              <LocationField
+                label={`${t('placeName')} *`}
+                kind={kind}
+                value={editing.name}
+                coords={hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
+                placeholder={isStation ? t('placeNameStationPh') : t('placeNameLocationPh')}
+                savedPlaces={places}
+                listId="place-modal-list"
+                showPills={false}
+                t={t}
+                lang={lang}
+                onChange={({ name, lat, lng, address }) =>
+                  setEditing((prev) => ({
+                    ...prev,
+                    name,
+                    lat,
+                    lng,
+                    address: address ? address : prev.address,
+                  }))
+                }
+              />
+
+              <div className="field">
+                <label className="field-label">{t('placeAddress')}</label>
+                <input
+                  className="input"
+                  value={editing.address}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, address: e.target.value }))}
+                  placeholder={t('placeAddressPh')}
+                />
+              </div>
+
+              <div className="field">
+                <label className="field-label">{t('notes')}</label>
+                <textarea
+                  className="textarea"
+                  value={editing.notes}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, notes: e.target.value }))}
+                  placeholder={t('notesPlaceholder')}
+                />
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              {editing.id && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => {
+                    onDeletePlace(editing.id);
+                    setEditing(null);
+                  }}
+                  aria-label={t('delete')}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => setEditing(null)}
+              >
+                {t('cancel')}
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 1.4 }}>
+                {t('save')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="modal-body">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div className="search-box" style={{ flex: 1, height: 42 }}>
+                <Search size={16} color="var(--text-muted)" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('searchPlacesPh')}
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Clear">
+                    <X size={15} color="var(--text-muted)" />
+                  </button>
+                )}
+              </div>
+              {missingFromSaved.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ height: 42, flexShrink: 0 }}
+                  onClick={() => onSyncHistory(kind, missingFromSaved)}
+                  title={t('syncFromHistory')}
+                >
+                  <RefreshCw size={14} />
+                  <span>{missingFromSaved.length}</span>
+                </button>
+              )}
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="empty-state" style={{ padding: '28px 16px' }}>
+                <div className="empty-icon">
+                  {isStation ? <Fuel size={24} /> : <MapPin size={24} />}
+                </div>
+                <div className="empty-title">
+                  {isStation ? t('placeEmptyStations') : t('placeEmptyLocations')}
+                </div>
+                <div className="empty-sub">{t('placeEmptySub')}</div>
+                {missingFromSaved.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ marginTop: 8 }}
+                    onClick={() => onSyncHistory(kind, missingFromSaved)}
+                  >
+                    <RefreshCw size={14} />
+                    <span>
+                      {t('syncFromHistory')} ({missingFromSaved.length})
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="record-list">
+                {filtered.map((p) => (
+                  <div
+                    key={p.id}
+                    className="record-row"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setEditing({ ...p })}
+                  >
+                    <span
+                      className="record-icon"
+                      style={{
+                        background: isStation ? 'var(--fuel-soft)' : 'var(--accent-soft)',
+                        color: isStation ? 'var(--fuel)' : 'var(--accent)',
+                        width: 38,
+                        height: 38,
+                      }}
+                    >
+                      {isStation ? <Fuel size={18} /> : <MapPin size={18} />}
+                    </span>
+                    <div className="record-main">
+                      <div className="record-title">
+                        <span>{p.name}</span>
+                        {hasCoords(p) && (
+                          <span className="tag accent" style={{ fontSize: 10 }}>
+                            <Navigation size={9} />
+                            GPS
+                          </span>
+                        )}
+                      </div>
+                      {(p.address || p.notes) && (
+                        <div className="record-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
+                          {p.address || p.notes}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      <MapsLink
+                        query={p.name}
+                        lat={p.lat}
+                        lng={p.lng}
+                        compact
+                        label={t('mapsShort')}
+                        title={t('openInMaps')}
+                      />
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ width: 32, height: 32 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditing({ ...p });
+                        }}
+                        aria-label={t('edit')}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

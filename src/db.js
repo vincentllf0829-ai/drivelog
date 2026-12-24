@@ -1,5 +1,5 @@
 const DB_NAME = 'drivelog_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = [
   'vehicles',
@@ -7,6 +7,7 @@ const STORES = [
   'expenses',
   'incomes',
   'reminders',
+  'places',
   'receipts',
   'settings',
 ];
@@ -91,13 +92,14 @@ export async function clearStore(storeName) {
 }
 
 export async function loadAllData() {
-  const [vehicles, refuels, expenses, incomes, reminders, receipts, settingsArr] =
+  const [vehicles, refuels, expenses, incomes, reminders, places, receipts, settingsArr] =
     await Promise.all([
       getAll('vehicles'),
       getAll('refuels'),
       getAll('expenses'),
       getAll('incomes'),
       getAll('reminders'),
+      getAll('places'),
       getAll('receipts'),
       getAll('settings'),
     ]);
@@ -111,6 +113,7 @@ export async function loadAllData() {
     expenses,
     incomes,
     reminders,
+    places,
     receipts,
     settings: {
       lang: settingsMap.lang || 'zh',
@@ -130,7 +133,7 @@ export async function saveSetting(key, value) {
 
 export async function clearAllStores() {
   await Promise.all(
-    ['vehicles', 'refuels', 'expenses', 'incomes', 'reminders', 'receipts'].map((s) =>
+    ['vehicles', 'refuels', 'expenses', 'incomes', 'reminders', 'places', 'receipts'].map((s) =>
       clearStore(s)
     )
   );
@@ -191,13 +194,14 @@ export async function buildBackupJson(includePhotos = true) {
   const data = await loadAllData();
   const payload = {
     app: 'DriveLog',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     vehicles: data.vehicles,
     refuels: data.refuels,
     expenses: data.expenses,
     incomes: data.incomes,
     reminders: data.reminders,
+    places: data.places,
     receipts: includePhotos ? data.receipts : [],
     settings: {
       lang: data.settings.lang,
@@ -223,6 +227,7 @@ export async function restoreFromBackupJson(jsonText, mode = 'merge') {
   if (Array.isArray(parsed.expenses)) await putMany('expenses', parsed.expenses);
   if (Array.isArray(parsed.incomes)) await putMany('incomes', parsed.incomes);
   if (Array.isArray(parsed.reminders)) await putMany('reminders', parsed.reminders);
+  if (Array.isArray(parsed.places)) await putMany('places', parsed.places);
   if (Array.isArray(parsed.receipts) && parsed.receipts.length > 0) {
     await putMany('receipts', parsed.receipts);
   }
@@ -241,7 +246,7 @@ function csvEscape(v) {
   return s;
 }
 
-export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders }) {
+export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders, places = [] }) {
   const vMap = Object.fromEntries(vehicles.map((v) => [v.id, v]));
   const lines = [];
 
@@ -255,9 +260,22 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
     );
   });
 
+  if (places.length > 0) {
+    lines.push('');
+    lines.push('##Place');
+    lines.push('Kind,Name,Address,Lat,Lng,Notes');
+    places.forEach((p) => {
+      lines.push(
+        [p.kind, p.name, p.address || '', p.lat ?? '', p.lng ?? '', p.notes || '']
+          .map(csvEscape)
+          .join(',')
+      );
+    });
+  }
+
   lines.push('');
   lines.push('##Refuelling');
-  lines.push('Vehicle,Date,Time,Odometer,FuelType,Liters,PricePerLiter,TotalCost,FullTank,MissedPrevious,Station,MapsUrl,Notes');
+  lines.push('Vehicle,Date,Time,Odometer,FuelType,Liters,PricePerLiter,TotalCost,FullTank,MissedPrevious,Station,Lat,Lng,Notes');
   refuels.forEach((r) => {
     lines.push(
       [
@@ -272,7 +290,8 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
         r.fullTank ? 1 : 0,
         r.missedPrevious ? 1 : 0,
         r.station || '',
-        r.mapsUrl || '',
+        r.lat ?? '',
+        r.lng ?? '',
         r.notes || '',
       ]
         .map(csvEscape)
@@ -282,7 +301,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Expense');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,MapsUrl,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Payment,Notes');
   expenses
     .filter((e) => e.type !== 'service')
     .forEach((e) => {
@@ -294,7 +313,8 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
           e.category,
           e.amount,
           e.vendor || '',
-          e.mapsUrl || '',
+          e.lat ?? '',
+          e.lng ?? '',
           e.paymentMethod || '',
           e.notes || '',
         ]
@@ -305,7 +325,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Service');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,MapsUrl,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Payment,Notes');
   expenses
     .filter((e) => e.type === 'service')
     .forEach((e) => {
@@ -317,7 +337,8 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
           e.category,
           e.amount,
           e.vendor || '',
-          e.mapsUrl || '',
+          e.lat ?? '',
+          e.lng ?? '',
           e.paymentMethod || '',
           e.notes || '',
         ]
@@ -350,7 +371,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Reminder');
-  lines.push('Vehicle,Title,Type,DueDate,DueOdometer,RepeatKm,RepeatMonths,Vendor,MapsUrl,Completed,Notes');
+  lines.push('Vehicle,Title,Type,DueDate,DueOdometer,RepeatKm,RepeatMonths,Vendor,Lat,Lng,Completed,Notes');
   reminders.forEach((rm) => {
     lines.push(
       [
@@ -362,7 +383,8 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
         rm.repeatKm || '',
         rm.repeatMonths || '',
         rm.vendor || '',
-        rm.mapsUrl || '',
+        rm.lat ?? '',
+        rm.lng ?? '',
         rm.completed ? 1 : 0,
         rm.notes || '',
       ]

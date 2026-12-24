@@ -326,7 +326,7 @@ export default function OverviewView({
                         <span>{r.station || t('typeRefuel')}</span>
                         <span className="tag fuel">{r.fuelType}</span>
                         {r.station && (
-                          <MapsLink query={r.station} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
+                          <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
                         )}
                         {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
                         {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
@@ -382,7 +382,7 @@ export default function OverviewView({
                           <>
                             <span>·</span>
                             <span>{r.vendor}</span>
-                            <MapsLink query={r.vendor} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
+                            <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
                           </>
                         )}
                       </div>

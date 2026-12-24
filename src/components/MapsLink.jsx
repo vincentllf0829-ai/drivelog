@@ -3,18 +3,20 @@ import { buildGoogleMapsUrl } from '../utils/maps';
 
 /**
  * Clickable Google Maps pin link for stations, vendors, and locations.
- * Calls stopPropagation so tapping inside a clickable card/row opens Maps
- * instead of triggering the parent edit modal.
+ * Prioritizes exact GPS coordinates (lat/lng), then legacy mapsUrl, then query text.
+ * Stops click propagation so tapping inside a row/card opens Maps directly.
  */
 export default function MapsLink({
   query,
+  lat,
+  lng,
   mapsUrl,
   label,
   title,
   compact = false,
   className = '',
 }) {
-  const href = buildGoogleMapsUrl(query, mapsUrl);
+  const href = buildGoogleMapsUrl(query, { lat, lng, mapsUrl });
   if (!href) return null;
 
   return (

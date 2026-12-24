@@ -46,6 +46,7 @@ import QuickAddSheet from './components/QuickAddSheet';
 import RecordFormModal from './components/RecordFormModal';
 import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
+import PlacesManagerModal from './components/PlacesManagerModal';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -56,6 +57,7 @@ export default function App() {
   const [expenses, setExpenses] = useState([]);
   const [incomes, setIncomes] = useState([]);
   const [reminders, setReminders] = useState([]);
+  const [places, setPlaces] = useState([]);
   const [receipts, setReceipts] = useState([]);
   const [settings, setSettings] = useState({
     lang: 'zh',
@@ -71,6 +73,7 @@ export default function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
+  const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
   const [importOpen, setImportOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -105,6 +108,7 @@ export default function App() {
     setExpenses(data.expenses);
     setIncomes(data.incomes);
     setReminders(data.reminders);
+    setPlaces(data.places || []);
     setReceipts(data.receipts);
     setSettings(data.settings);
     return data;
@@ -124,6 +128,7 @@ export default function App() {
             putMany('expenses', sample.expenses),
             putMany('incomes', sample.incomes),
             putMany('reminders', sample.reminders),
+            putMany('places', sample.places || []),
             saveSetting('activeVehicleId', sample.vehicles[0].id),
             saveSetting('isSampleData', true),
             saveSetting('initialized', true),
@@ -135,6 +140,7 @@ export default function App() {
           setExpenses(data.expenses);
           setIncomes(data.incomes);
           setReminders(data.reminders);
+          setPlaces(data.places || []);
           setReceipts(data.receipts);
           setSettings(data.settings);
         }
@@ -268,6 +274,8 @@ export default function App() {
         repeatKm: rem.repeatKm || '',
         repeatMonths: rem.repeatMonths || '',
         vendor: rem.vendor || '',
+        lat: rem.lat ?? '',
+        lng: rem.lng ?? '',
         mapsUrl: rem.mapsUrl || '',
         completed: false,
         notes: rem.notes || '',
@@ -285,6 +293,8 @@ export default function App() {
           odometer: currentOdo || '',
           category: isExpenseType ? rem.type : rem.type === 'custom' ? 'general_service' : rem.type,
           vendor: rem.vendor || '',
+          lat: rem.lat ?? '',
+          lng: rem.lng ?? '',
           mapsUrl: rem.mapsUrl || '',
           notes: rem.title,
         },
@@ -377,8 +387,40 @@ export default function App() {
     }
   };
 
+  const handleSavePlace = async (place) => {
+    await putItem('places', place);
+    await reloadFromDb();
+    showToast(t('savedToast'));
+  };
+
+  const handleDeletePlace = async (id) => {
+    await deleteItem('places', id);
+    await reloadFromDb();
+    showToast(t('deletedToast'));
+  };
+
+  const handleSyncHistoryPlaces = async (kind, items) => {
+    if (!items || items.length === 0) {
+      showToast(t('syncNone'));
+      return;
+    }
+    const newPlaces = items.map((item) => ({
+      id: uid('plc'),
+      kind,
+      name: item.name,
+      address: '',
+      lat: item.lat ?? '',
+      lng: item.lng ?? '',
+      notes: '',
+      createdAt: new Date().toISOString(),
+    }));
+    await putMany('places', newPlaces);
+    await reloadFromDb();
+    showToast(`${t('syncAdded')} ${newPlaces.length}`);
+  };
+
   const handleExportCsv = () => {
-    const csv = exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders });
+    const csv = exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders, places });
     triggerDownload(csv, `drivelog-export-${todayIso()}.csv`, 'text/csv;charset=utf-8');
   };
 
@@ -391,6 +433,7 @@ export default function App() {
       putMany('expenses', sample.expenses),
       putMany('incomes', sample.incomes),
       putMany('reminders', sample.reminders),
+      putMany('places', sample.places || []),
       saveSetting('activeVehicleId', sample.vehicles[0].id),
       saveSetting('isSampleData', true),
       saveSetting('initialized', true),
@@ -681,11 +724,16 @@ export default function App() {
                 vehicles={vehicles}
                 activeVehicleId={activeVehicle?.id}
                 counts={{ records: totalRecordCount, receipts: receipts.length }}
+                placesCount={{
+                  stations: places.filter((p) => p.kind === 'station').length,
+                  locations: places.filter((p) => p.kind === 'location').length,
+                }}
                 settings={settings}
                 t={t}
                 onSelectVehicle={handleSelectVehicle}
                 onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
+                onOpenPlaces={(kind) => setPlacesModalKind(kind)}
                 onUpdateSetting={handleUpdateSetting}
                 onOpenImport={() => setImportOpen(true)}
                 onExportJson={handleExportJson}
@@ -763,12 +811,35 @@ export default function App() {
           activeVehicle={activeVehicle}
           lastOdometer={currentOdo}
           allReceipts={receipts}
+          places={places}
           settings={settings}
           lang={lang}
           t={t}
           onSave={handleSaveRecord}
           onDelete={handleDeleteRecord}
           onClose={() => setFormState(null)}
+        />
+      )}
+
+      {placesModalKind && (
+        <PlacesManagerModal
+          kind={placesModalKind}
+          places={places}
+          historySuggestions={
+            placesModalKind === 'station'
+              ? refuels
+                  .filter((r) => r.station && r.station.trim())
+                  .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))
+              : [...expenses, ...reminders]
+                  .filter((e) => e.vendor && e.vendor.trim())
+                  .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
+          }
+          lang={lang}
+          t={t}
+          onSavePlace={handleSavePlace}
+          onDeletePlace={handleDeletePlace}
+          onSyncHistory={handleSyncHistoryPlaces}
+          onClose={() => setPlacesModalKind(null)}
         />
       )}
 

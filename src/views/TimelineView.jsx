@@ -198,7 +198,7 @@ export default function TimelineView({
                             <span>{r.station || t('typeRefuel')}</span>
                             <span className="tag fuel">{r.fuelType}</span>
                             {r.station && (
-                              <MapsLink query={r.station} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                              <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
                             )}
                             {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
                             {r.missedPrevious && <span className="tag warn">{t('missedPrev')}</span>}
@@ -276,7 +276,7 @@ export default function TimelineView({
                               <>
                                 <span>·</span>
                                 <span>{r.vendor}</span>
-                                <MapsLink query={r.vendor} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                                <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
                               </>
                             )}
                           </div>

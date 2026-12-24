@@ -185,11 +185,15 @@ export default function AnalyticsView({
     fRefuels.forEach((r) => {
       const hasName = Boolean(r.station && r.station.trim());
       const st = hasName ? r.station.trim() : (lang === 'en' ? 'Unknown' : '未填写');
-      if (!map.has(st)) map.set(st, { station: st, hasName, mapsUrl: '', spend: 0, liters: 0, count: 0 });
+      if (!map.has(st)) map.set(st, { station: st, hasName, lat: '', lng: '', mapsUrl: '', spend: 0, liters: 0, count: 0 });
       const s = map.get(st);
       s.spend += Number(r.totalCost) || 0;
       s.liters += Number(r.liters) || 0;
       s.count += 1;
+      if (r.lat !== '' && r.lat !== undefined && r.lat !== null && r.lng !== '' && r.lng !== undefined && r.lng !== null) {
+        s.lat = r.lat;
+        s.lng = r.lng;
+      }
       if (r.mapsUrl && r.mapsUrl.trim()) s.mapsUrl = r.mapsUrl.trim();
     });
     return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
@@ -473,9 +477,11 @@ export default function AnalyticsView({
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</span>
-                      {(s.hasName || s.mapsUrl) && (
+                      {(s.hasName || s.mapsUrl || (s.lat !== '' && s.lat !== undefined)) && (
                         <MapsLink
                           query={s.hasName ? s.station : ''}
+                          lat={s.lat}
+                          lng={s.lng}
                           mapsUrl={s.mapsUrl}
                           compact
                           label={t('mapsShort')}
