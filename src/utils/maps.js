@@ -120,6 +120,17 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
   }
 }
 
+export function formatStationDisplayName(name = '', brand = '', roadOrSuburb = '') {
+  const base = String(name || brand || '').trim();
+  const road = String(roadOrSuburb || '').trim();
+  if (!base) return road;
+  if (!road) return base;
+  const baseLow = base.toLowerCase();
+  const roadLow = road.toLowerCase();
+  if (baseLow.includes(roadLow) || roadLow.includes(baseLow)) return base;
+  return `${base} - ${road}`;
+}
+
 /**
  * Reverse geocode coordinates using OpenStreetMap Nominatim (no API key required).
  */
@@ -131,28 +142,17 @@ export async function reverseGeocode(lat, lng, lang = 'en') {
       headers: { 'Accept-Language': acceptLang },
     });
     const addr = data.address || {};
-    const primary =
-      data.name ||
-      addr.amenity ||
-      addr.shop ||
-      addr.road ||
-      addr.suburb ||
-      addr.neighbourhood ||
-      addr.city_district ||
-      addr.town ||
-      addr.city ||
-      '';
-    const secondary = [
-      addr.road && addr.road !== primary ? addr.road : '',
-      addr.suburb || addr.neighbourhood || '',
-      addr.city || addr.town || addr.state || '',
-    ]
+    const road = addr.road || addr.pedestrian || addr.residential || '';
+    const area = addr.suburb || addr.neighbourhood || addr.city_district || addr.town || addr.city || '';
+    const primary = data.name || addr.amenity || addr.shop || road || area || '';
+    const secondary = [road && road !== primary ? road : '', area, addr.state || '']
       .filter(Boolean)
       .filter((v, idx, arr) => arr.indexOf(v) === idx)
       .join(', ');
 
     return {
       name: primary || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      road: road || area || '',
       address: secondary || data.display_name || '',
       lat,
       lng,
@@ -160,6 +160,7 @@ export async function reverseGeocode(lat, lng, lang = 'en') {
   } catch {
     return {
       name: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      road: '',
       address: '',
       lat,
       lng,
@@ -187,8 +188,11 @@ export async function findNearbyFuelStations(lat, lng, radius = 2500) {
       const tags = el.tags || {};
       const brand = tags.brand || tags.operator || '';
       const rawName = tags.name || brand || 'Fuel Station';
-      const street = [tags['addr:street'], tags['addr:suburb'] || tags['addr:city']]
+      const road = tags['addr:street'] || tags['addr:suburb'] || tags['addr:neighbourhood'] || '';
+      const area = tags['addr:suburb'] || tags['addr:city'] || tags['addr:town'] || '';
+      const street = [tags['addr:street'], area]
         .filter(Boolean)
+        .filter((v, idx, arr) => arr.indexOf(v) === idx)
         .join(', ');
       const dist = distanceMeters(lat, lng, eLat, eLng);
       const dedupeKey = `${rawName.toLowerCase()}_${Math.round(eLat * 1000)}_${Math.round(eLng * 1000)}`;
@@ -196,8 +200,10 @@ export async function findNearbyFuelStations(lat, lng, radius = 2500) {
       seen.add(dedupeKey);
       results.push({
         id: `osm_${el.type}_${el.id}`,
-        name: rawName,
+        rawName,
+        name: formatStationDisplayName(rawName, brand, road),
         brand,
+        road,
         address: street,
         lat: Number(eLat.toFixed(6)),
         lng: Number(eLng.toFixed(6)),

@@ -18,6 +18,7 @@ import {
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
 import MapsLink from '../components/MapsLink';
+import StationLogo from '../components/StationLogo';
 
 export default function TimelineView({
   refuels,
@@ -190,9 +191,7 @@ export default function TimelineView({
                         onClick={() => onEditRecord('refuel', r)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
                       >
-                        <span className="record-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
-                          <Fuel size={19} />
-                        </span>
+                        <StationLogo name={r.station} size={40} />
                         <div className="record-main">
                           <div className="record-title">
                             <span>{r.station || t('typeRefuel')}</span>

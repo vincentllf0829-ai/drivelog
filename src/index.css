@@ -1630,6 +1630,24 @@ input[type='time']::-webkit-datetime-edit {
   text-overflow: ellipsis;
 }
 
+.station-logo-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.detected-address-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  padding: 2px 2px 0;
+  line-height: 1.4;
+}
+
 .maps-action-btn.disabled {
   opacity: 0.42;
   pointer-events: none;
