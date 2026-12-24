@@ -25,6 +25,7 @@ import {
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
 import MapsLink from '../components/MapsLink';
+import StationLogo from '../components/StationLogo';
 
 const CHART_COLORS = [
   '#D97706',
@@ -474,23 +475,26 @@ export default function AnalyticsView({
             <div>
               {stationStats.map((s) => (
                 <div key={s.station} className="stat-row">
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</span>
-                      {(s.hasName || s.mapsUrl || (s.lat !== '' && s.lat !== undefined)) && (
-                        <MapsLink
-                          query={s.hasName ? s.station : ''}
-                          lat={s.lat}
-                          lng={s.lng}
-                          mapsUrl={s.mapsUrl}
-                          compact
-                          label={t('mapsShort')}
-                          title={t('openInMaps')}
-                        />
-                      )}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }} className="num">
-                      {s.count}x · {s.liters.toFixed(1)} L
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                    <StationLogo name={s.station} size={34} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</span>
+                        {(s.hasName || s.mapsUrl || (s.lat !== '' && s.lat !== undefined)) && (
+                          <MapsLink
+                            query={s.hasName ? s.station : ''}
+                            lat={s.lat}
+                            lng={s.lng}
+                            mapsUrl={s.mapsUrl}
+                            compact
+                            label={t('mapsShort')}
+                            title={t('openInMaps')}
+                          />
+                        )}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }} className="num">
+                        {s.count}x · {s.liters.toFixed(1)} L
+                      </div>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }} className="num">

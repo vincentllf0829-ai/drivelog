@@ -6,9 +6,12 @@ import {
   distanceMeters,
   findNearbyFuelStations,
   formatDistance,
+  formatStationDisplayName,
   hasCoords,
   reverseGeocode,
 } from '../utils/maps';
+import { isGenericStationName } from '../data/fuelStations';
+import StationLogo from './StationLogo';
 
 export default function LocationField({
   label,
@@ -25,9 +28,11 @@ export default function LocationField({
   lang = 'zh',
   onChange, // ({ name, lat, lng, address })
 }) {
+  const isStation = kind === 'station';
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
+  const [detectedAddress, setDetectedAddress] = useState('');
 
   const matchingSaved = useMemo(
     () => savedPlaces.filter((p) => p.kind === kind),
@@ -97,10 +102,24 @@ export default function LocationField({
         .slice(0, 5);
 
       // 2. Query nearby OSM fuel stations (for station mode) + reverse geocode current spot in parallel
-      const [osmStations, currentAddr] = await Promise.all([
-        kind === 'station' ? findNearbyFuelStations(pos.lat, pos.lng, 2500) : Promise.resolve([]),
+      const [rawOsmStations, currentAddr] = await Promise.all([
+        isStation ? findNearbyFuelStations(pos.lat, pos.lng, 2500) : Promise.resolve([]),
         reverseGeocode(pos.lat, pos.lng, lang),
       ]);
+
+      // Enrich nearby OSM stations that lack addr:street with the detected road name
+      // so e.g. bare "Shell" displays as "Shell - Jalan Persisiran Perling"
+      const osmStations = rawOsmStations.map((st) => {
+        const road = st.road || (st.dist <= 600 ? currentAddr.road : '');
+        const address = st.address || (st.dist <= 600 ? currentAddr.address : '');
+        const displayName = formatStationDisplayName(st.rawName || st.name, st.brand, road);
+        return {
+          ...st,
+          road,
+          name: displayName,
+          address,
+        };
+      });
 
       const merged = [
         ...savedNearby,
@@ -118,36 +137,44 @@ export default function LocationField({
 
       setCandidates(merged);
 
-      // If user has not typed anything yet, or if a saved station is super close (< 250m), highlight cleanly;
-      // always attach current coordinates if field is empty.
-      const closestSaved = savedNearby.find((p) => p.dist <= 250);
+      // Auto-select closest station/address when empty or holding a generic default brand (e.g. "Petronas")
+      const genericOrEmpty = isStation ? isGenericStationName(value) : !value.trim();
+      const closestSaved = savedNearby.find((p) => p.dist <= 300);
+      const closestOsm = osmStations[0];
+
       if (closestSaved) {
+        setDetectedAddress(closestSaved.address || currentAddr.address || '');
         onChange({
           name: closestSaved.name,
           lat: closestSaved.lat,
           lng: closestSaved.lng,
-          address: closestSaved.address,
+          address: closestSaved.address || currentAddr.address || '',
         });
-      } else if (!value.trim() && osmStations[0] && osmStations[0].dist <= 300) {
+      } else if (closestOsm && (closestOsm.dist <= 350 || genericOrEmpty)) {
+        setDetectedAddress(closestOsm.address || currentAddr.address || '');
         onChange({
-          name: osmStations[0].name,
-          lat: osmStations[0].lat,
-          lng: osmStations[0].lng,
-          address: osmStations[0].address,
+          name: closestOsm.name,
+          lat: closestOsm.lat,
+          lng: closestOsm.lng,
+          address: closestOsm.address || currentAddr.address || '',
         });
-      } else if (!value.trim()) {
+      } else if (genericOrEmpty) {
+        setDetectedAddress(currentAddr.address || '');
         onChange({
-          name: currentAddr.name,
+          name: isStation && currentAddr.road && value.trim()
+            ? formatStationDisplayName(value.trim(), '', currentAddr.road)
+            : currentAddr.name,
           lat: pos.lat,
           lng: pos.lng,
-          address: currentAddr.address,
+          address: currentAddr.address || '',
         });
       } else if (!pinned) {
+        setDetectedAddress(currentAddr.address || '');
         onChange({
           name: value,
           lat: pos.lat,
           lng: pos.lng,
-          address: currentAddr.address,
+          address: currentAddr.address || '',
         });
       }
     } catch (err) {
@@ -161,6 +188,7 @@ export default function LocationField({
   };
 
   const handleSelectCandidate = (cand) => {
+    setDetectedAddress(cand.address || '');
     onChange({
       name: cand.name,
       lat: cand.lat,
@@ -172,6 +200,7 @@ export default function LocationField({
   };
 
   const handlePickPill = (pill) => {
+    setDetectedAddress(pill.address || '');
     onChange({
       name: pill.name,
       lat: hasCoords(pill) ? Number(pill.lat) : '',
@@ -183,11 +212,11 @@ export default function LocationField({
 
   const handleInputChange = (e) => {
     const nextName = e.target.value;
-    // Match exact saved place if user selects from datalist
     const matched = matchingSaved.find(
       (p) => p.name.trim().toLowerCase() === nextName.trim().toLowerCase()
     );
     if (matched && hasCoords(matched)) {
+      setDetectedAddress(matched.address || '');
       onChange({
         name: matched.name,
         lat: Number(matched.lat),
@@ -216,7 +245,10 @@ export default function LocationField({
             </span>
             <button
               type="button"
-              onClick={() => onChange({ name: value, lat: '', lng: '', address: '' })}
+              onClick={() => {
+                setDetectedAddress('');
+                onChange({ name: value, lat: '', lng: '', address: '' });
+              }}
               aria-label={t('clearCoords')}
               style={{ display: 'inline-flex', alignItems: 'center', color: 'inherit', marginLeft: 2 }}
             >
@@ -227,6 +259,7 @@ export default function LocationField({
       </div>
 
       <div className="input-with-action">
+        {isStation && <StationLogo name={value} size={36} />}
         <input
           className="input"
           list={listId}
@@ -256,20 +289,25 @@ export default function LocationField({
         </a>
       </div>
 
+      {detectedAddress && (
+        <div className="detected-address-line">
+          <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent)' }} />
+          <span>{detectedAddress}</span>
+        </div>
+      )}
+
       <datalist id={listId}>
         {quickPills.map((p) => (
           <option key={p.key} value={p.name} />
         ))}
       </datalist>
 
-      {geoError && (
-        <div className="geo-error">{geoError}</div>
-      )}
+      {geoError && <div className="geo-error">{geoError}</div>}
 
       {candidates && (
         <div className="nearby-panel">
           <div className="nearby-header">
-            <span>{kind === 'station' ? t('nearbyStations') : t('nearbyResults')}</span>
+            <span>{isStation ? t('nearbyStations') : t('nearbyResults')}</span>
             <button
               type="button"
               onClick={() => setCandidates(null)}
@@ -292,6 +330,22 @@ export default function LocationField({
                   className="nearby-item"
                   onClick={() => handleSelectCandidate(cand)}
                 >
+                  {isStation ? (
+                    <StationLogo name={cand.name} size={32} />
+                  ) : (
+                    <span
+                      className="station-logo-box"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 9,
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <MapPin size={15} />
+                    </span>
+                  )}
                   <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="nearby-name">{cand.name}</span>
@@ -329,9 +383,18 @@ export default function LocationField({
               type="button"
               className={`choice-pill ${value === pill.name ? 'active' : ''}`}
               onClick={() => handlePickPill(pill)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                paddingLeft: isStation ? 6 : 12,
+              }}
             >
-              {pill.isSaved && <MapPin size={11} />}
+              {isStation ? (
+                <StationLogo name={pill.name} size={20} />
+              ) : pill.isSaved ? (
+                <MapPin size={11} />
+              ) : null}
               <span>{pill.name}</span>
             </button>
           ))}

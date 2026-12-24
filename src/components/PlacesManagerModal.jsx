@@ -4,6 +4,7 @@ import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
 import MapsLink from './MapsLink';
 import LocationField from './LocationField';
+import StationLogo from './StationLogo';
 
 export default function PlacesManagerModal({
   kind = 'station', // 'station' | 'location'
@@ -225,17 +226,21 @@ export default function PlacesManagerModal({
                     style={{ cursor: 'pointer' }}
                     onClick={() => setEditing({ ...p })}
                   >
-                    <span
-                      className="record-icon"
-                      style={{
-                        background: isStation ? 'var(--fuel-soft)' : 'var(--accent-soft)',
-                        color: isStation ? 'var(--fuel)' : 'var(--accent)',
-                        width: 38,
-                        height: 38,
-                      }}
-                    >
-                      {isStation ? <Fuel size={18} /> : <MapPin size={18} />}
-                    </span>
+                    {isStation ? (
+                      <StationLogo name={p.name} size={38} />
+                    ) : (
+                      <span
+                        className="record-icon"
+                        style={{
+                          background: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                          width: 38,
+                          height: 38,
+                        }}
+                      >
+                        <MapPin size={18} />
+                      </span>
+                    )}
                     <div className="record-main">
                       <div className="record-title">
                         <span>{p.name}</span>
