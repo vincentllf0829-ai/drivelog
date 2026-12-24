@@ -175,8 +175,20 @@ export async function reverseGeocode(lat, lng, lang = 'en') {
 export async function findNearbyFuelStations(lat, lng, radius = 2500) {
   try {
     const query = `[out:json][timeout:6];(node["amenity"="fuel"](around:${radius},${lat},${lng});way["amenity"="fuel"](around:${radius},${lat},${lng}););out center 15;`;
-    const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
-    const data = await fetchWithTimeout(url, {}, 6000);
+    const encoded = encodeURIComponent(query);
+    const mirrors = [
+      `https://overpass-api.de/api/interpreter?data=${encoded}`,
+      `https://overpass.kumi.systems/api/interpreter?data=${encoded}`,
+    ];
+    let data = null;
+    for (const url of mirrors) {
+      try {
+        data = await fetchWithTimeout(url, {}, 5500);
+        if (Array.isArray(data?.elements)) break;
+      } catch {
+        // try next mirror
+      }
+    }
     const elements = Array.isArray(data?.elements) ? data.elements : [];
     const seen = new Set();
     const results = [];

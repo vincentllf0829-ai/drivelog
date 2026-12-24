@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Search, LocateFixed, MapPin, Loader2, Car } from 'lucide-react';
+import { X, Search, LocateFixed, MapPin, Loader2, Car, Layers, RefreshCw } from 'lucide-react';
 import {
   detectCurrentPosition,
   findNearbyFuelStations,
@@ -13,36 +13,136 @@ import { detectStationBrand } from '../data/fuelStations';
 import StationLogo from './StationLogo';
 
 const DEFAULT_CENTER = { lat: 1.4927, lng: 103.7414 }; // Johor Bahru default fallback
-const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+
+const LEAFLET_CDNS = [
+  {
+    js: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+    css: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
+  },
+  {
+    js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  },
+  {
+    js: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js',
+    css: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css',
+  },
+];
+
+// Free HTTPS tile servers with no API key required; Esri uses {z}/{y}/{x} order
+const TILE_PROVIDERS = [
+  {
+    id: 'carto',
+    label: 'Carto',
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+    options: { maxZoom: 19, subdomains: 'abcd' },
+  },
+  {
+    id: 'esri',
+    label: 'Esri',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    options: { maxZoom: 19 },
+  },
+  {
+    id: 'osm',
+    label: 'OSM',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: { maxZoom: 19 },
+  },
+];
+
+function loadCssWithTimeout(href, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    const existing = document.querySelector(`link[href="${href}"]`);
+    if (existing) {
+      resolve(true);
+      return;
+    }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    link.onload = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    link.onerror = () => {
+      clearTimeout(timer);
+      link.remove();
+      resolve(false);
+    };
+    document.head.appendChild(link);
+  });
+}
+
+function loadScriptWithTimeout(src, timeoutMs = 5500) {
+  return new Promise((resolve, reject) => {
+    if (typeof window !== 'undefined' && window.L) {
+      resolve(window.L);
+      return;
+    }
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      const timer = setTimeout(() => reject(new Error('SCRIPT_TIMEOUT')), timeoutMs);
+      existing.addEventListener(
+        'load',
+        () => {
+          clearTimeout(timer);
+          if (window.L) resolve(window.L);
+          else reject(new Error('LEAFLET_MISSING'));
+        },
+        { once: true }
+      );
+      existing.addEventListener(
+        'error',
+        () => {
+          clearTimeout(timer);
+          reject(new Error('SCRIPT_ERROR'));
+        },
+        { once: true }
+      );
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    const timer = setTimeout(() => {
+      script.remove();
+      reject(new Error('SCRIPT_TIMEOUT'));
+    }, timeoutMs);
+    script.onload = () => {
+      clearTimeout(timer);
+      if (window.L) resolve(window.L);
+      else reject(new Error('LEAFLET_MISSING'));
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error('SCRIPT_ERROR'));
+    };
+    document.head.appendChild(script);
+  });
+}
 
 let leafletPromise = null;
 function loadLeaflet() {
   if (typeof window !== 'undefined' && window.L) return Promise.resolve(window.L);
   if (leafletPromise) return leafletPromise;
-  leafletPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector(`link[href="${LEAFLET_CSS}"]`)) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = LEAFLET_CSS;
-      document.head.appendChild(link);
+  leafletPromise = (async () => {
+    for (const cdn of LEAFLET_CDNS) {
+      try {
+        const [, L] = await Promise.all([
+          loadCssWithTimeout(cdn.css, 4000),
+          loadScriptWithTimeout(cdn.js, 5500),
+        ]);
+        if (L) return L;
+      } catch {
+        // try next CDN mirror
+      }
     }
-    const existing = document.querySelector(`script[src="${LEAFLET_JS}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.L));
-      existing.addEventListener('error', () => reject(new Error('MAP_LOAD_FAILED')));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = LEAFLET_JS;
-    script.async = true;
-    script.onload = () => resolve(window.L);
-    script.onerror = () => {
-      leafletPromise = null;
-      reject(new Error('MAP_LOAD_FAILED'));
-    };
-    document.head.appendChild(script);
-  });
+    leafletPromise = null;
+    throw new Error('MAP_LOAD_FAILED');
+  })();
   return leafletPromise;
 }
 
@@ -57,11 +157,18 @@ export default function MapPickerModal({
   const isStation = kind === 'station';
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
+  const tileLayerRef = useRef(null);
   const markersLayerRef = useRef(null);
   const scanTimerRef = useRef(null);
+  const tileWatchTimerRef = useRef(null);
+  const userMovedRef = useRef(false);
+  const noticeTimerRef = useRef(null);
 
+  const [reloadTick, setReloadTick] = useState(0);
+  const [providerIdx, setProviderIdx] = useState(0);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
+  const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -75,6 +182,78 @@ export default function MapPickerModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
+
+  const showNotice = useCallback((msg, duration = 2600) => {
+    clearTimeout(noticeTimerRef.current);
+    setNotice(msg);
+    if (duration > 0) {
+      noticeTimerRef.current = setTimeout(() => setNotice(''), duration);
+    }
+  }, []);
+
+  const attachTileLayer = useCallback(
+    (idx, allowAutoFallback = true) => {
+      const L = window.L;
+      const map = mapRef.current;
+      if (!L || !map) return;
+
+      clearTimeout(tileWatchTimerRef.current);
+      if (tileLayerRef.current) {
+        map.removeLayer(tileLayerRef.current);
+        tileLayerRef.current = null;
+      }
+
+      const provider = TILE_PROVIDERS[idx % TILE_PROVIDERS.length];
+      let loadedCount = 0;
+      let errorCount = 0;
+      let fellBack = false;
+
+      const triggerFallback = () => {
+        if (fellBack || !allowAutoFallback) return;
+        const nextIdx = idx + 1;
+        if (nextIdx >= TILE_PROVIDERS.length) {
+          showNotice(
+            lang === 'en' ? 'Map tiles blocked or slow — try switching layer' : '地图底图加载较慢，可点右侧切换图源',
+            4000
+          );
+          return;
+        }
+        fellBack = true;
+        showNotice(
+          lang === 'en'
+            ? `Switching map to ${TILE_PROVIDERS[nextIdx].label}...`
+            : `正在切换备用地图 (${TILE_PROVIDERS[nextIdx].label})...`,
+          2200
+        );
+        setProviderIdx(nextIdx);
+        attachTileLayer(nextIdx, true);
+      };
+
+      const layer = L.tileLayer(provider.url, provider.options);
+      layer.on('tileload', () => {
+        loadedCount += 1;
+        clearTimeout(tileWatchTimerRef.current);
+      });
+      layer.on('tileerror', () => {
+        errorCount += 1;
+        if (loadedCount === 0 && errorCount >= 2) {
+          triggerFallback();
+        }
+      });
+      layer.addTo(map);
+      tileLayerRef.current = layer;
+
+      // If no tile loads within 4.5s, automatically try the next free tile provider
+      if (allowAutoFallback && idx < TILE_PROVIDERS.length - 1) {
+        tileWatchTimerRef.current = setTimeout(() => {
+          if (loadedCount === 0 && mapRef.current === map) {
+            triggerFallback();
+          }
+        }, 4500);
+      }
+    },
+    [lang, showNotice]
+  );
 
   const scanAtCenter = useCallback(
     async (lat, lng) => {
@@ -133,27 +312,41 @@ export default function MapPickerModal({
     [isStation, lang, onSelect]
   );
 
-  // Initialize draggable Leaflet map
+  // Initialize draggable Leaflet map immediately while GPS resolves in parallel
   useEffect(() => {
     let cancelled = false;
+    let resizeObs = null;
+    const timers = [];
+    userMovedRef.current = false;
+    setMapError('');
+    setMapReady(false);
+
+    const startCenter = hasCoords(initialCoords)
+      ? { lat: Number(initialCoords.lat), lng: Number(initialCoords.lng) }
+      : DEFAULT_CENTER;
+
+    setCenterCoords(startCenter);
+
+    // Kick off GPS in parallel so it never delays map rendering
+    if (!hasCoords(initialCoords)) {
+      detectCurrentPosition(8000)
+        .then((pos) => {
+          if (cancelled || userMovedRef.current) return;
+          const next = { lat: pos.lat, lng: pos.lng };
+          setCenterCoords(next);
+          if (mapRef.current) {
+            mapRef.current.setView([next.lat, next.lng], 17, { animate: false });
+            mapRef.current.invalidateSize();
+          } else {
+            scanAtCenter(next.lat, next.lng);
+          }
+        })
+        .catch(() => {
+          // keep default center quietly
+        });
+    }
+
     (async () => {
-      let startCenter = hasCoords(initialCoords)
-        ? { lat: Number(initialCoords.lat), lng: Number(initialCoords.lng) }
-        : DEFAULT_CENTER;
-
-      // Try centering on device GPS if no initial pin was given
-      if (!hasCoords(initialCoords)) {
-        try {
-          const pos = await detectCurrentPosition(5000);
-          if (!cancelled) startCenter = { lat: pos.lat, lng: pos.lng };
-        } catch {
-          // keep default center
-        }
-      }
-
-      if (cancelled) return;
-      setCenterCoords(startCenter);
-
       try {
         const L = await loadLeaflet();
         if (cancelled || !mapElRef.current) return;
@@ -165,19 +358,30 @@ export default function MapPickerModal({
           attributionControl: false,
         });
 
-        // Clean light street map tiles (Voyager matches Google Maps visual clarity)
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19,
-          subdomains: 'abcd',
-        }).addTo(map);
-
         const layer = L.layerGroup().addTo(map);
         mapRef.current = map;
         markersLayerRef.current = layer;
+
+        attachTileLayer(0, true);
         setMapReady(true);
+
+        // Force Leaflet to recompute container size after sheet slide-up animation
+        timers.push(setTimeout(() => mapRef.current?.invalidateSize(), 60));
+        timers.push(setTimeout(() => mapRef.current?.invalidateSize(), 260));
+        timers.push(setTimeout(() => mapRef.current?.invalidateSize(), 600));
+
+        if (typeof ResizeObserver !== 'undefined' && mapElRef.current) {
+          resizeObs = new ResizeObserver(() => {
+            mapRef.current?.invalidateSize();
+          });
+          resizeObs.observe(mapElRef.current);
+        }
 
         map.on('movestart', () => {
           setDragging(true);
+        });
+        map.on('dragstart', () => {
+          userMovedRef.current = true;
         });
         map.on('moveend', () => {
           setDragging(false);
@@ -203,19 +407,38 @@ export default function MapPickerModal({
 
     return () => {
       cancelled = true;
+      timers.forEach(clearTimeout);
       clearTimeout(scanTimerRef.current);
+      clearTimeout(tileWatchTimerRef.current);
+      clearTimeout(noticeTimerRef.current);
+      if (resizeObs) resizeObs.disconnect();
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
       }
+      tileLayerRef.current = null;
+      markersLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reloadTick]);
+
+  const handleCycleLayer = () => {
+    const nextIdx = (providerIdx + 1) % TILE_PROVIDERS.length;
+    setProviderIdx(nextIdx);
+    attachTileLayer(nextIdx, false);
+    showNotice(
+      lang === 'en'
+        ? `Map layer: ${TILE_PROVIDERS[nextIdx].label}`
+        : `已切换图源：${TILE_PROVIDERS[nextIdx].label}`,
+      1800
+    );
+  };
 
   const handleRecenterGps = async () => {
     setLocating(true);
     try {
       const pos = await detectCurrentPosition(8000);
+      userMovedRef.current = true;
       setCenterCoords({ lat: pos.lat, lng: pos.lng });
       if (mapRef.current) {
         mapRef.current.setView([pos.lat, pos.lng], 17, { animate: true });
@@ -223,8 +446,9 @@ export default function MapPickerModal({
         scanAtCenter(pos.lat, pos.lng);
       }
     } catch (err) {
-      setMapError(
-        err.message === 'PERMISSION_DENIED' ? t('geoPermissionDenied') : t('geoUnavailable')
+      showNotice(
+        err.message === 'PERMISSION_DENIED' ? t('geoPermissionDenied') : t('geoUnavailable'),
+        3000
       );
     } finally {
       setLocating(false);
@@ -243,6 +467,7 @@ export default function MapPickerModal({
       const results = await searchPlacesOnline(q, centerCoords, lang);
       setSearchResults(results);
       if (results.length > 0 && mapRef.current) {
+        userMovedRef.current = true;
         mapRef.current.setView([results[0].lat, results[0].lng], 16, { animate: true });
       }
     } finally {
@@ -251,6 +476,7 @@ export default function MapPickerModal({
   };
 
   const handleJumpSearchResult = (res) => {
+    userMovedRef.current = true;
     setSearchResults(null);
     setCenterCoords({ lat: res.lat, lng: res.lng });
     if (mapRef.current) {
@@ -268,6 +494,8 @@ export default function MapPickerModal({
       lng: centerCoords.lng,
     });
   };
+
+  const currentProvider = TILE_PROVIDERS[providerIdx % TILE_PROVIDERS.length];
 
   return (
     <div className="modal-backdrop" style={{ zIndex: 105 }} onClick={onClose}>
@@ -306,6 +534,8 @@ export default function MapPickerModal({
             ) : null}
           </form>
 
+          {notice && <div className="map-notice-chip">{notice}</div>}
+
           {searchResults && searchResults.length > 0 && (
             <div className="map-search-dropdown">
               {searchResults.map((res) => (
@@ -336,6 +566,19 @@ export default function MapPickerModal({
                   <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {centerCoords.lat.toFixed(5)}, {centerCoords.lng.toFixed(5)}
                   </div>
+                  <button
+                    type="button"
+                    id="map-retry-btn"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      leafletPromise = null;
+                      setProviderIdx(0);
+                      setReloadTick((n) => n + 1);
+                    }}
+                  >
+                    <RefreshCw size={14} />
+                    <span>{lang === 'en' ? 'Retry' : '重试加载地图'}</span>
+                  </button>
                 </>
               ) : (
                 <>
@@ -355,6 +598,20 @@ export default function MapPickerModal({
               <div className="map-pin-stem" />
               <div className="map-pin-shadow" />
             </div>
+          )}
+
+          {/* Floating Tile Layer Switcher */}
+          {mapReady && (
+            <button
+              type="button"
+              id="map-layer-switch-btn"
+              className="map-layer-float"
+              onClick={handleCycleLayer}
+              title={lang === 'en' ? 'Switch map tiles' : '切换图源'}
+            >
+              <Layers size={13} />
+              <span>{currentProvider.label}</span>
+            </button>
           )}
 
           {/* Floating GPS Recenter Button */}
