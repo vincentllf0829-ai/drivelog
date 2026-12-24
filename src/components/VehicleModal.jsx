@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { X, Trash2 } from 'lucide-react';
+import { X, Trash2, ChevronRight } from 'lucide-react';
 import { FUEL_TYPES, VEHICLE_COLORS } from '../constants';
 import { uid } from '../db';
+import BrandLogo from './BrandLogo';
+import BrandPickerModal from './BrandPickerModal';
+import ColorPicker256 from './ColorPicker256';
 
 export default function VehicleModal({
   vehicle,
@@ -20,6 +23,7 @@ export default function VehicleModal({
   const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
   const [color, setColor] = useState(vehicle?.color || VEHICLE_COLORS[0]);
+  const [brandPickerOpen, setBrandPickerOpen] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -42,7 +46,7 @@ export default function VehicleModal({
       <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="modal-header">
           <h2 className="modal-title">{isEdit ? t('editVehicle') : t('addVehicle')}</h2>
-          <button type="button" className="icon-btn" onClick={onClose}>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')}>
             <X size={20} />
           </button>
         </div>
@@ -59,6 +63,32 @@ export default function VehicleModal({
             />
           </div>
 
+          <div className="field">
+            <label className="field-label">{t('brand')}</label>
+            <button
+              type="button"
+              id="vehicle-brand-picker-btn"
+              className="brand-select-btn"
+              onClick={() => setBrandPickerOpen(true)}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <BrandLogo brand={brand} size={32} />
+                <span
+                  style={{
+                    fontWeight: brand ? 700 : 500,
+                    color: brand ? 'var(--text)' : 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {brand || t('selectBrandPh')}
+                </span>
+              </span>
+              <ChevronRight size={18} color="var(--text-muted)" />
+            </button>
+          </div>
+
           <div className="field-grid-2">
             <div className="field">
               <label className="field-label">{t('plateNumber')}</label>
@@ -70,18 +100,6 @@ export default function VehicleModal({
               />
             </div>
             <div className="field">
-              <label className="field-label">{t('brand')}</label>
-              <input
-                className="input"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                placeholder="Perodua / Proton"
-              />
-            </div>
-          </div>
-
-          <div className="field-grid-3">
-            <div className="field">
               <label className="field-label">{t('year')}</label>
               <input
                 type="number"
@@ -90,6 +108,9 @@ export default function VehicleModal({
                 onChange={(e) => setYear(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="field-grid-2">
             <div className="field">
               <label className="field-label">{t('tankCapacity')}</label>
               <input
@@ -126,20 +147,7 @@ export default function VehicleModal({
             />
           </div>
 
-          <div className="field">
-            <label className="field-label">{t('vehicleColor')}</label>
-            <div className="swatch-row">
-              {VEHICLE_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`color-swatch ${color === c ? 'active' : ''}`}
-                  style={{ background: c }}
-                  onClick={() => setColor(c)}
-                />
-              ))}
-            </div>
-          </div>
+          <ColorPicker256 value={color} onChange={setColor} t={t} />
         </div>
 
         <div className="modal-footer">
@@ -162,6 +170,18 @@ export default function VehicleModal({
           </button>
         </div>
       </form>
+
+      {brandPickerOpen && (
+        <BrandPickerModal
+          value={brand}
+          t={t}
+          onSelect={(selected) => {
+            setBrand(selected);
+            setBrandPickerOpen(false);
+          }}
+          onClose={() => setBrandPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

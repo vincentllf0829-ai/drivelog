@@ -20,6 +20,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
+import BrandLogo from '../components/BrandLogo';
 
 export default function SettingsView({
   vehicles,
@@ -79,8 +80,16 @@ export default function SettingsView({
                 onClick={() => onSelectVehicle(v.id)}
                 style={{ cursor: 'pointer' }}
               >
-                <div className="vehicle-swatch" style={{ background: v.color || '#0B7A75' }}>
-                  <Car size={20} />
+                <div
+                  style={{
+                    padding: 2.5,
+                    borderRadius: 13,
+                    background: v.color || '#0B7A75',
+                    display: 'inline-flex',
+                    flexShrink: 0,
+                  }}
+                >
+                  <BrandLogo brand={v.brand || v.name} size={40} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
