@@ -464,7 +464,7 @@ export default function RecordFormModal({
                   className="input num"
                   value={odometer}
                   onChange={(e) => setOdometer(e.target.value)}
-                  placeholder={lastOdometer ? `> ${lastOdometer}` : '43800'}
+                  placeholder={lastOdometer > 0 ? String(lastOdometer) : '0'}
                 />
               </div>
 
