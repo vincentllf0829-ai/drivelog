@@ -2017,16 +2017,33 @@ input[type='time']::-webkit-datetime-edit {
 
 .station-brand-trigger {
   height: 44px;
-  padding: 0 7px 0 4px;
+  padding: 0 8px 0 5px;
   border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--surface);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  color: var(--text-muted);
+  gap: 5px;
+  color: var(--text);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.station-brand-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-brand-trigger.placeholder .station-brand-label {
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .station-brand-trigger.open,
@@ -2034,6 +2051,59 @@ input[type='time']::-webkit-datetime-edit {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
   color: var(--accent);
+}
+
+/* Inline Form Validation (Red Border + Hint) */
+.input.input-error,
+.select.input-error,
+.textarea.input-error,
+.brand-select-btn.input-error,
+.station-brand-trigger.input-error {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+  background-color: rgba(254, 242, 242, 0.6);
+}
+
+[data-theme='dark'] .input.input-error,
+[data-theme='dark'] .select.input-error,
+[data-theme='dark'] .textarea.input-error,
+[data-theme='dark'] .brand-select-btn.input-error,
+[data-theme='dark'] .station-brand-trigger.input-error {
+  background-color: rgba(127, 29, 29, 0.22);
+}
+
+.field-error-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #DC2626;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.form-error-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #DC2626;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.map-station-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.map-station-row:active {
+  background: var(--bg-subtle);
 }
 
 .station-brand-dropdown {

@@ -6,6 +6,7 @@ import MapsLink from './MapsLink';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
 import MapPickerModal from './MapPickerModal';
+import { splitStationBrandAndArea } from '../data/fuelStations';
 
 export default function PlacesManagerModal({
   kind = 'station', // 'station' | 'location'
@@ -24,6 +25,7 @@ export default function PlacesManagerModal({
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // null | { id?, name, address, lat, lng, notes }
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
+  const [nameError, setNameError] = useState('');
 
   const isStation = kind === 'station';
   const title = pickerMode
@@ -62,11 +64,24 @@ export default function PlacesManagerModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!editing?.name?.trim()) return;
+    const rawName = (editing?.name || '').trim();
+    if (!rawName || (isStation && !splitStationBrandAndArea(rawName).area)) {
+      setNameError(
+        isStation
+          ? lang === 'en'
+            ? 'Please enter the station area name'
+            : '请输入油站区域名称'
+          : lang === 'en'
+          ? 'Please enter a place name'
+          : '请填写地点名称'
+      );
+      return;
+    }
+    setNameError('');
     const savedObj = {
       id: editing.id || uid('plc'),
       kind,
-      name: editing.name.trim(),
+      name: rawName,
       address: (editing.address || '').trim(),
       lat: editing.lat !== '' && editing.lat !== undefined && editing.lat !== null ? Number(editing.lat) : '',
       lng: editing.lng !== '' && editing.lng !== undefined && editing.lng !== null ? Number(editing.lng) : '',
@@ -93,9 +108,10 @@ export default function PlacesManagerModal({
                 type="button"
                 id="places-add-btn"
                 className="btn btn-primary btn-sm"
-                onClick={() =>
-                  setEditing({ name: query.trim(), address: '', lat: '', lng: '', notes: '' })
-                }
+                onClick={() => {
+                  setNameError('');
+                  setEditing({ name: query.trim(), address: '', lat: '', lng: '', notes: '' });
+                }}
               >
                 <Plus size={15} />
                 <span>{lang === 'en' ? 'Add' : '添加'}</span>
@@ -108,8 +124,10 @@ export default function PlacesManagerModal({
         </div>
 
         {editing ? (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             <div className="modal-body">
+              {nameError && <div className="form-error-banner">{nameError}</div>}
+
               {/* Prominent Draggable Map Scan Button (like Drivvo photo!) */}
               <button
                 type="button"
@@ -137,17 +155,20 @@ export default function PlacesManagerModal({
                 listId="place-modal-list"
                 showPills={false}
                 hideMapsBtn={isStation}
+                hasError={Boolean(nameError)}
+                errorMessage={nameError}
                 t={t}
                 lang={lang}
-                onChange={({ name, lat, lng, address }) =>
+                onChange={({ name, lat, lng, address }) => {
+                  if (name && name.trim()) setNameError('');
                   setEditing((prev) => ({
                     ...prev,
                     name,
                     lat,
                     lng,
                     address: address ? address : prev.address,
-                  }))
-                }
+                  }));
+                }}
               />
 
               <div className="field">
