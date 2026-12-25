@@ -566,6 +566,124 @@ button {
   box-shadow: var(--shadow-md);
 }
 
+.hero-carousel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 0 4px;
+}
+
+.hero-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-carousel-slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.vehicle-hero-add {
+  border-radius: var(--radius-xl);
+  padding: 22px 20px;
+  min-height: 184px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(11, 122, 117, 0.1) 0%, rgba(11, 122, 117, 0.04) 100%);
+  border: 1.5px dashed rgba(11, 122, 117, 0.42);
+  color: var(--accent);
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+[data-theme='dark'] .vehicle-hero-add {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.14) 0%, rgba(15, 23, 42, 0.5) 100%);
+  border-color: rgba(20, 184, 166, 0.4);
+}
+
+.vehicle-hero-add:active {
+  transform: scale(0.99);
+}
+
+.vehicle-hero-add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.vehicle-hero-add-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vehicle-hero-add-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.vehicle-hero-add-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hero-carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: width 0.18s ease, background 0.18s ease, color 0.18s ease;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-dot.active {
+  width: 18px;
+  background: var(--accent);
+}
+
+.hero-dot.add {
+  width: 14px;
+  height: 14px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.hero-dot.add.active {
+  background: var(--accent);
+  color: #fff;
+  width: 16px;
+  height: 16px;
+}
+
 .vehicle-hero::after {
   content: '';
   position: absolute;
@@ -2250,21 +2368,84 @@ input[type='time']::-webkit-datetime-edit {
 }
 
 /* Topbar Reminder Red Badge */
+/* Topbar Search & Enlarged Reminder Bell */
+.topbar-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 10px 0 11px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.topbar-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.topbar-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 13.5px;
+  color: var(--text);
+  padding: 0;
+  -webkit-appearance: none;
+}
+
+.topbar-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.topbar-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.topbar-search-clear {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+.topbar-search-clear:hover {
+  color: var(--text);
+}
+
 .topbar-rem-btn {
   position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
 }
 
 .topbar-rem-badge {
   position: absolute;
   top: 4px;
   right: 4px;
-  min-width: 15px;
-  height: 15px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
   border-radius: 999px;
   background: #DC2626;
   color: #FFFFFF;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -2275,10 +2456,10 @@ input[type='time']::-webkit-datetime-edit {
 
 .topbar-rem-dot {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 8px;
-  height: 8px;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
   background: #D97706;
   border: 1.5px solid var(--surface);

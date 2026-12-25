@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useEffect, useState, useCallback } from 'react';
 import {
   Fuel,
   Receipt,
@@ -9,7 +9,7 @@ import {
   Gauge,
   Wallet,
   Paperclip,
-  ArrowRightLeft,
+  Plus,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -28,6 +28,7 @@ import StationLogo from '../components/StationLogo';
 export default function OverviewView({
   activeVehicle,
   vehicles,
+  vehicleStatsMap = {},
   refuels,
   refuelStats,
   expenses,
@@ -41,12 +42,83 @@ export default function OverviewView({
   onNavigate,
   onQuickAdd,
   onEditRecord,
-  onOpenVehicleSwitcher,
+  onSelectVehicle,
+  onAddVehicle,
   onClearSample,
 }) {
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
   const unitLabel = getEconomyUnitLabel(fuelUnit);
+
+  const carouselRef = useRef(null);
+  const scrollTimerRef = useRef(null);
+  const programmaticUntilRef = useRef(0);
+
+  const activeIdx = Math.max(
+    0,
+    vehicles.findIndex((v) => v.id === activeVehicle?.id)
+  );
+  const [visibleSlideIdx, setVisibleSlideIdx] = useState(activeIdx);
+
+  const scrollToSlide = useCallback((idx, behavior = 'smooth') => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.hero-carousel-slide');
+    const target = slides[idx];
+    if (!target) return;
+    programmaticUntilRef.current = Date.now() + (behavior === 'smooth' ? 500 : 120);
+    el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior });
+    setVisibleSlideIdx(idx);
+  }, []);
+
+  // Keep carousel synced whenever activeVehicle changes externally
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.hero-carousel-slide');
+    const target = slides[activeIdx];
+    if (!target) return;
+    const targetLeft = target.offsetLeft - el.offsetLeft;
+    if (Math.abs(el.scrollLeft - targetLeft) > 8) {
+      programmaticUntilRef.current = Date.now() + 350;
+      el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
+    setVisibleSlideIdx(activeIdx);
+  }, [activeIdx, vehicles.length]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
+
+  const handleCarouselScroll = () => {
+    const el = carouselRef.current;
+    if (!el) return;
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      if (Date.now() < programmaticUntilRef.current) return;
+      const slides = Array.from(el.querySelectorAll('.hero-carousel-slide'));
+      if (!slides.length) return;
+      const currentLeft = el.scrollLeft;
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      slides.forEach((s, i) => {
+        const dist = Math.abs((s.offsetLeft - el.offsetLeft) - currentLeft);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = i;
+        }
+      });
+      setVisibleSlideIdx(nearestIdx);
+      if (nearestIdx < vehicles.length) {
+        const targetVeh = vehicles[nearestIdx];
+        if (targetVeh && targetVeh.id !== activeVehicle?.id && onSelectVehicle) {
+          onSelectVehicle(targetVeh.id);
+        }
+      }
+    }, 110);
+  };
 
   const curMonth = useMemo(() => {
     const d = new Date();
@@ -157,53 +229,7 @@ export default function OverviewView({
         </div>
       )}
 
-      {/* Active Vehicle Hero Card (unified clean theme color) */}
-      <div
-        className="vehicle-hero"
-        style={{
-          background: 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)',
-        }}
-      >
-        <div className="vehicle-hero-top">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
-            <BrandLogo brand={activeVehicle?.brand || activeVehicle?.name} size={46} />
-            <div style={{ minWidth: 0 }}>
-              {activeVehicle?.plate && <div className="plate-badge">{activeVehicle.plate}</div>}
-              <h1 className="hero-vehicle-name">{activeVehicle?.name || 'My Vehicle'}</h1>
-              <div className="hero-vehicle-meta">
-                {[activeVehicle?.brand, activeVehicle?.year, activeVehicle?.fuelType]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </div>
-            </div>
-          </div>
-          {vehicles.length > 1 && (
-            <button className="hero-switch-btn" onClick={onOpenVehicleSwitcher}>
-              <ArrowRightLeft size={14} />
-              <span>{vehicles.length}</span>
-            </button>
-          )}
-        </div>
-        <div className="hero-odo-box">
-          <div>
-            <div className="hero-odo-label">{t('currentOdo')}</div>
-            <div className="hero-odo-val num">
-              {formatNumber(currentOdo)}
-              <span className="hero-odo-unit">km</span>
-            </div>
-          </div>
-          {refuelStats.avgFuelCostPerKm && (
-            <div style={{ textAlign: 'right' }}>
-              <div className="hero-odo-label">{t('costPerKm')}</div>
-              <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
-                {formatMoney(refuelStats.avgFuelCostPerKm, currency, 2)}/km
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Overdue / Due Soon Marquee Banner (Current Vehicle, below Hero Card) */}
+      {/* Overdue / Due Soon Marquee Banner (Current Vehicle, above Hero Card) */}
       {reminderAlert.items.length > 0 && (
         <button
           type="button"
@@ -226,6 +252,104 @@ export default function OverviewView({
           <ChevronRight size={16} className="rem-marquee-arrow" />
         </button>
       )}
+
+      {/* Swipeable Vehicle Hero Carousel + Add Vehicle tail card */}
+      <div className="hero-carousel-wrap">
+        <div
+          className="hero-carousel"
+          id="hero-vehicle-carousel"
+          ref={carouselRef}
+          onScroll={handleCarouselScroll}
+        >
+          {vehicles.map((v) => {
+            const vStats = vehicleStatsMap[v.id] || {};
+            const vOdo = vStats.odo ?? v.initialOdometer ?? 0;
+            const vCostPerKm = vStats.avgFuelCostPerKm ?? null;
+            return (
+              <div
+                key={v.id}
+                className="hero-carousel-slide vehicle-hero"
+                data-vehicle-id={v.id}
+                style={{
+                  background: 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)',
+                }}
+              >
+                <div className="vehicle-hero-top">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
+                    <BrandLogo brand={v.brand || v.name} size={46} />
+                    <div style={{ minWidth: 0 }}>
+                      {v.plate && <div className="plate-badge">{v.plate}</div>}
+                      <h1 className="hero-vehicle-name">{v.name || 'My Vehicle'}</h1>
+                      <div className="hero-vehicle-meta">
+                        {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="hero-odo-box">
+                  <div>
+                    <div className="hero-odo-label">{t('currentOdo')}</div>
+                    <div className="hero-odo-val num">
+                      {formatNumber(vOdo)}
+                      <span className="hero-odo-unit">km</span>
+                    </div>
+                  </div>
+                  {vCostPerKm && (
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="hero-odo-label">{t('costPerKm')}</div>
+                      <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
+                        {formatMoney(vCostPerKm, currency, 2)}/km
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Add Vehicle tail card */}
+          <button
+            type="button"
+            id="hero-add-vehicle-card"
+            className="hero-carousel-slide vehicle-hero-add"
+            onClick={onAddVehicle}
+          >
+            <div className="vehicle-hero-add-icon">
+              <Plus size={24} strokeWidth={2.4} />
+            </div>
+            <div className="vehicle-hero-add-title">{t('addVehicle')}</div>
+            <div className="vehicle-hero-add-sub">{t('addVehicleCardSub')}</div>
+          </button>
+        </div>
+
+        {/* Pagination dots */}
+        <div className="hero-carousel-dots" role="tablist" aria-label={t('switchVehicle')}>
+          {vehicles.map((v, i) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={visibleSlideIdx === i}
+              aria-label={v.name}
+              className={`hero-dot ${visibleSlideIdx === i ? 'active' : ''}`}
+              onClick={() => {
+                scrollToSlide(i, 'smooth');
+                if (v.id !== activeVehicle?.id && onSelectVehicle) onSelectVehicle(v.id);
+              }}
+            />
+          ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={visibleSlideIdx === vehicles.length}
+            aria-label={t('addVehicle')}
+            className={`hero-dot add ${visibleSlideIdx === vehicles.length ? 'active' : ''}`}
+            onClick={() => scrollToSlide(vehicles.length, 'smooth')}
+          >
+            <Plus size={9} strokeWidth={3} />
+          </button>
+        </div>
+      </div>
 
       {/* 4 Key KPI Cards */}
       <div className="kpi-grid">
