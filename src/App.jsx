@@ -5,10 +5,10 @@ import {
   Plus,
   BarChart3,
   User,
-  ChevronDown,
-  Check,
   Car,
   Bell,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   loadAllData,
@@ -46,7 +46,6 @@ import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
-import BrandLogo from './components/BrandLogo';
 import RemindersPopover from './components/RemindersPopover';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 
@@ -79,7 +78,7 @@ export default function App() {
   const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -104,7 +103,6 @@ export default function App() {
   // Reset scroll position and popovers when navigating between tabs
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setSwitcherOpen(false);
     setRemindersOpen(false);
   }, [tab]);
 
@@ -213,6 +211,19 @@ export default function App() {
     return map;
   }, [vehicles, refuels, expenses, incomes]);
 
+  const vehicleCardStatsMap = useMemo(() => {
+    const map = {};
+    vehicles.forEach((v) => {
+      const vRefs = refuels.filter((r) => r.vehicleId === v.id);
+      const vStats = computeRefuelStats(vRefs);
+      map[v.id] = {
+        odo: allVehicleOdoMap[v.id] ?? v.initialOdometer ?? 0,
+        avgFuelCostPerKm: vStats.avgFuelCostPerKm ?? null,
+      };
+    });
+    return map;
+  }, [vehicles, refuels, allVehicleOdoMap]);
+
   const allActiveReminders = useMemo(() => {
     const vNameMap = Object.fromEntries(vehicles.map((v) => [v.id, v.name]));
     const order = { overdue: 0, soon: 1, upcoming: 2 };
@@ -274,7 +285,6 @@ export default function App() {
   // Vehicle CRUD
   const handleSelectVehicle = async (id) => {
     await handleUpdateSetting('activeVehicleId', id);
-    setSwitcherOpen(false);
   };
 
   const handleSaveVehicle = async (vehicle, expiryDates = {}) => {
@@ -694,93 +704,58 @@ export default function App() {
       <div className="main-area">
         {/* Sticky Top Bar */}
         <header className="topbar">
-          <div className="topbar-left" style={{ position: 'relative' }}>
+          <div className="topbar-left" style={{ gap: 10 }}>
             <div className="brand-mark">
               <img src="./icons/icon-192.png" alt="DriveLog" />
             </div>
 
-            {activeVehicle ? (
-              <button
-                className="vehicle-pill"
-                onClick={() => {
-                  setRemindersOpen(false);
-                  setSwitcherOpen((v) => !v);
+            <div className="topbar-search">
+              <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+              <input
+                id="topbar-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchQuery(val);
+                  if (val.trim() && tab !== 'log') {
+                    setRemindersOpen(false);
+                    setTab('log');
+                  }
                 }}
-                id="vehicle-switcher-btn"
-              >
-                <BrandLogo brand={activeVehicle.brand || activeVehicle.name} size={22} />
-                <span className="vehicle-pill-name">{activeVehicle.name}</span>
-                <ChevronDown size={15} color="var(--text-muted)" />
-              </button>
-            ) : (
-              <span style={{ fontWeight: 800, fontSize: 15 }}>{t('appShort')}</span>
-            )}
-
-            {switcherOpen && (
-              <>
-                <div
-                  style={{ position: 'fixed', inset: 0, zIndex: 55 }}
-                  onClick={() => setSwitcherOpen(false)}
-                />
-                <div className="drop-menu" style={{ left: 0 }}>
-                  {vehicles.map((v) => (
-                    <button
-                      key={v.id}
-                      className={`drop-menu-item ${v.id === activeVehicle?.id ? 'active' : ''}`}
-                      onClick={() => handleSelectVehicle(v.id)}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                        <BrandLogo brand={v.brand || v.name} size={26} />
-                        <span>
-                          <div>{v.name}</div>
-                          {v.plate && (
-                            <div className="num" style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 500 }}>
-                              {v.plate}
-                            </div>
-                          )}
-                        </span>
-                      </span>
-                      {v.id === activeVehicle?.id && <Check size={16} />}
-                    </button>
-                  ))}
-                  <div style={{ borderTop: '1px solid var(--border)', margin: '5px 0' }} />
-                  <button
-                    className="drop-menu-item"
-                    onClick={() => {
-                      setSwitcherOpen(false);
-                      setVehicleModal({ vehicle: null });
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--accent)' }}>
-                      <Plus size={16} />
-                      {t('addVehicle')}
-                    </span>
-                  </button>
-                </div>
-              </>
-            )}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && tab !== 'log') {
+                    setRemindersOpen(false);
+                    setTab('log');
+                  }
+                }}
+                placeholder={t('searchPlaceholder')}
+                aria-label={t('searchPlaceholder')}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  id="topbar-search-clear-btn"
+                  className="topbar-search-clear"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="topbar-actions" style={{ position: 'relative' }}>
             <button
-              className="lang-chip"
-              onClick={() => handleUpdateSetting('lang', lang === 'zh' ? 'en' : 'zh')}
-              aria-label="Toggle language"
-            >
-              {lang === 'zh' ? 'EN' : '中文'}
-            </button>
-            <button
               id="topbar-reminders-btn"
               className="icon-btn topbar-rem-btn"
-              onClick={() => {
-                setSwitcherOpen(false);
-                setRemindersOpen((v) => !v);
-              }}
+              onClick={() => setRemindersOpen((v) => !v)}
               aria-label={t('navReminders')}
               aria-expanded={remindersOpen}
               title={t('navReminders')}
             >
-              <Bell size={19} />
+              <Bell size={23} />
               {allOverdueCount > 0 ? (
                 <span className="topbar-rem-badge num">{allOverdueCount}</span>
               ) : allSoonCount > 0 ? (
@@ -844,6 +819,7 @@ export default function App() {
               <OverviewView
                 activeVehicle={activeVehicle}
                 vehicles={vehicles}
+                vehicleStatsMap={vehicleCardStatsMap}
                 refuels={vRefuels}
                 refuelStats={refuelStats}
                 expenses={vExpenses}
@@ -857,7 +833,8 @@ export default function App() {
                 onNavigate={setTab}
                 onQuickAdd={(type) => setFormState({ type, record: null })}
                 onEditRecord={(type, record) => setFormState({ type, record })}
-                onOpenVehicleSwitcher={() => setSwitcherOpen(true)}
+                onSelectVehicle={handleSelectVehicle}
+                onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onClearSample={handleClearSampleOrAll}
               />
             )}
@@ -869,6 +846,7 @@ export default function App() {
                 expenses={vExpenses}
                 incomes={vIncomes}
                 receipts={receipts}
+                query={searchQuery}
                 settings={settings}
                 lang={lang}
                 t={t}

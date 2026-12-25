@@ -224,6 +224,7 @@ const dict = {
     // Vehicles
     vehicles: '我的车辆',
     addVehicle: '添加车辆',
+    addVehicleCardSub: '记录新车油耗、费用与到期提醒',
     editVehicle: '编辑车辆',
     vehicleName: '车辆昵称 / 型号',
     vehicleNamePlaceholder: '如 Myvi 1.5 AV',
@@ -543,6 +544,7 @@ const dict = {
     // Vehicles
     vehicles: 'Vehicles',
     addVehicle: 'Add Vehicle',
+    addVehicleCardSub: 'Track fuel, expenses & expiry alerts',
     editVehicle: 'Edit Vehicle',
     vehicleName: 'Vehicle Name / Model',
     vehicleNamePlaceholder: 'e.g. Myvi 1.5 AV',

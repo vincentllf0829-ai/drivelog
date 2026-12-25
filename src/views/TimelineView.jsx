@@ -6,7 +6,6 @@ import {
   Wrench,
   TrendingUp,
   Paperclip,
-  X,
 } from 'lucide-react';
 import {
   formatEconomy,
@@ -26,13 +25,13 @@ export default function TimelineView({
   expenses,
   incomes,
   receipts,
+  query = '',
   settings,
   lang,
   t,
   onEditRecord,
 }) {
   const [filter, setFilter] = useState('all');
-  const [query, setQuery] = useState('');
 
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
@@ -120,20 +119,6 @@ export default function TimelineView({
 
   return (
     <div className="page-content">
-      <div className="search-box">
-        <Search size={18} color="var(--text-muted)" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')}
-        />
-        {query && (
-          <button onClick={() => setQuery('')} aria-label="Clear search">
-            <X size={16} color="var(--text-muted)" />
-          </button>
-        )}
-      </div>
-
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <div className="chip-row" style={{ flex: 1 }}>
           {filters.map((f) => (
