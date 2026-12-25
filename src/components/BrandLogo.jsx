@@ -11,8 +11,9 @@ const loadedLogoCache = new Set();
  * - Instant offline inline SVG emblems for brands often missing from CDNs (Fuso, GAC, Aion, etc.).
  * - Open CDN datasets with in-memory loadedLogoCache for all other global brands.
  * - Clean minimalist neutral car icon while loading (zero colored monogram letters).
+ * - Supports `watermark` mode (frameless oversized translucent white silhouette for Hero Card background).
  */
-export default function BrandLogo({ brand, size = 36, className = '' }) {
+export default function BrandLogo({ brand, size = 36, className = '', watermark = false }) {
   const entry = useMemo(
     () => (typeof brand === 'string' ? findBrandByName(brand) : brand),
     [brand]
@@ -46,6 +47,61 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
 
   const activeUrl = !useInlineSvg && srcIdx < sources.length ? sources[srcIdx] : null;
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
+  const isJpegUrl = Boolean(activeUrl && /\.jpe?g(\?|$)/i.test(activeUrl));
+
+  if (watermark) {
+    if (!useInlineSvg && !activeUrl) return null;
+    return (
+      <span
+        className={`hero-brand-watermark ${className}`.trim()}
+        aria-hidden="true"
+        style={{
+          width: size,
+          height: size,
+        }}
+      >
+        {useInlineSvg ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              height: '100%',
+              filter: 'brightness(0) invert(1)',
+            }}
+          >
+            <CustomBrandSvg slug={entry.slug} size={size} />
+          </span>
+        ) : (
+          <img
+            src={activeUrl}
+            alt=""
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => {
+              loadedLogoCache.add(activeUrl);
+              setLoaded(true);
+            }}
+            onError={() => {
+              setLoaded(false);
+              setSrcIdx((i) => i + 1);
+            }}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              display: 'block',
+              opacity: loaded ? (isJpegUrl ? 0.65 : 1) : 0,
+              filter: isJpegUrl ? 'grayscale(1) contrast(1.15)' : 'brightness(0) invert(1)',
+              mixBlendMode: isJpegUrl ? 'luminosity' : 'normal',
+              transition: 'opacity 0.2s ease',
+            }}
+          />
+        )}
+      </span>
+    );
+  }
 
   return (
     <span

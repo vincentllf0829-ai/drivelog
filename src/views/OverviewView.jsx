@@ -273,15 +273,13 @@ export default function OverviewView({
                   background: 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)',
                 }}
               >
+                <BrandLogo brand={v.brand || v.name} size={152} watermark />
                 <div className="vehicle-hero-top">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
-                    <BrandLogo brand={v.brand || v.name} size={46} />
-                    <div style={{ minWidth: 0 }}>
-                      {v.plate && <div className="plate-badge">{v.plate}</div>}
-                      <h1 className="hero-vehicle-name">{v.name || 'My Vehicle'}</h1>
-                      <div className="hero-vehicle-meta">
-                        {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
-                      </div>
+                  <div style={{ minWidth: 0 }}>
+                    {v.plate && <div className="plate-badge">{v.plate}</div>}
+                    <h1 className="hero-vehicle-name">{v.name || 'My Vehicle'}</h1>
+                    <div className="hero-vehicle-meta">
+                      {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 </div>

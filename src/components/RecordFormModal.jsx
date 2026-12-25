@@ -47,6 +47,7 @@ export default function RecordFormModal({
   allReceipts = [],
   places = [],
   recentRefuels = [],
+  vehicleRefuels = [],
   settings,
   lang,
   t,
@@ -238,7 +239,16 @@ export default function RecordFormModal({
   const [stagedReceipts, setStagedReceipts] = useState(existingReceiptObjs);
   const [removedReceiptIds, setRemovedReceiptIds] = useState([]);
   const [errors, setErrors] = useState({});
+  const [shaking, setShaking] = useState(false);
   const modalBodyRef = useRef(null);
+
+  const triggerShake = () => {
+    setShaking(false);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(60); } catch {}
+    }
+    requestAnimationFrame(() => setShaking(true));
+  };
 
   const clearErrors = (...keys) => {
     setErrors((prev) => {
@@ -351,6 +361,29 @@ export default function RecordFormModal({
 
       if (odoTrim === '' || Number(odoTrim) < 0 || !isFinite(Number(odoTrim))) {
         nextErrors.odometer = isEn ? 'Enter odometer reading' : '请填写里程表读数';
+      } else {
+        const enteredOdo = Number(odoTrim);
+        const entryKey = `${date || ''}T${time || '00:00'}`;
+        const otherRefuels = vehicleRefuels
+          .filter((r) => r.id !== initialRecord?.id && r.odometer !== '' && r.odometer != null && isFinite(Number(r.odometer)))
+          .map((r) => ({ odo: Number(r.odometer), key: `${r.date || ''}T${r.time || '00:00'}` }))
+          .sort((a, b) => (a.key !== b.key ? a.key.localeCompare(b.key) : a.odo - b.odo));
+
+        let prevRef = null;
+        let nextRef = null;
+        for (const r of otherRefuels) {
+          if (r.key <= entryKey) prevRef = r;
+          else if (!nextRef) nextRef = r;
+        }
+        if (prevRef && enteredOdo <= prevRef.odo) {
+          nextErrors.odometer = isEn
+            ? `Must exceed previous odometer (${prevRef.odo.toLocaleString()} km)`
+            : `必须大于上次里程 (${prevRef.odo.toLocaleString()} km)`;
+        } else if (nextRef && enteredOdo >= nextRef.odo) {
+          nextErrors.odometer = isEn
+            ? `Must be below next odometer (${nextRef.odo.toLocaleString()} km)`
+            : `须小于后续记录里程 (${nextRef.odo.toLocaleString()} km)`;
+        }
       }
       if (!(tot > 0) && !(l > 0)) {
         nextErrors.totalCost = isEn ? 'Enter total cost' : '请填写总金额';
@@ -394,6 +427,7 @@ export default function RecordFormModal({
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
+      triggerShake();
       return;
     }
 
@@ -492,7 +526,13 @@ export default function RecordFormModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit} noValidate>
+      <form
+        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
+        onAnimationEnd={() => setShaking(false)}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <div className="modal-header">
           <h2 className="modal-title">
             {isEdit ? `${t('edit')} · ` : ''}
@@ -507,8 +547,8 @@ export default function RecordFormModal({
           {errorList.length > 0 && (
             <div className="form-error-banner" id="form-error-banner">
               {lang === 'en'
-                ? `Please fill in the highlighted fields: ${errorList.join(', ')}`
-                : `请先填写红框标注的必填项：${errorList.join('、')}`}
+                ? `Please check the highlighted fields: ${errorList.join(', ')}`
+                : `请检查红框标注的内容：${errorList.join('、')}`}
             </div>
           )}
 

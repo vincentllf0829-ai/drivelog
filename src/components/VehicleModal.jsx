@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { X, Trash2, ChevronRight, Calendar } from 'lucide-react';
 import { FUEL_TYPES } from '../constants';
 import { findBrandByName } from '../data/carBrands';
@@ -38,10 +38,51 @@ export default function VehicleModal({
   const [insuranceDate, setInsuranceDate] = useState(() => findDueDate('insurance'));
   const [inspectionDate, setInspectionDate] = useState(() => findDueDate('inspection'));
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [shaking, setShaking] = useState(false);
+  const modalBodyRef = useRef(null);
+
+  const isEn = t('save') === 'Save';
+
+  const triggerShake = () => {
+    setShaking(false);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(60); } catch {}
+    }
+    requestAnimationFrame(() => setShaking(true));
+  };
+
+  const clearError = (key) => {
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const nextErrors = {};
+    if (!name.trim()) {
+      nextErrors.name = isEn ? 'Enter vehicle model / name' : '请填写车辆型号';
+    }
+    if (String(year).trim() !== '' && (Number(year) < 1900 || Number(year) > 2100)) {
+      nextErrors.year = isEn ? 'Invalid year' : '年份无效';
+    }
+    if (Number(initialOdometer) < 0 || !isFinite(Number(initialOdometer))) {
+      nextErrors.initialOdometer = isEn ? 'Invalid odometer' : '里程数无效';
+    }
+    if (Number(tankCapacity) <= 0 || !isFinite(Number(tankCapacity))) {
+      nextErrors.tankCapacity = isEn ? 'Invalid tank capacity' : '油箱容量须大于 0';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
+      triggerShake();
+      return;
+    }
+    setErrors({});
     onSave(
       {
         id: vehicle?.id || uid('veh'),
@@ -62,9 +103,17 @@ export default function VehicleModal({
     );
   };
 
+  const errorList = Object.values(errors);
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form
+        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
+        onAnimationEnd={() => setShaking(false)}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <div className="modal-header">
           <h2 className="modal-title">{isEdit ? t('editVehicle') : t('addVehicle')}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')}>
@@ -72,7 +121,15 @@ export default function VehicleModal({
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body" ref={modalBodyRef}>
+          {errorList.length > 0 && (
+            <div className="form-error-banner" id="vehicle-form-error-banner">
+              {isEn
+                ? `Please check the highlighted fields: ${errorList.join(', ')}`
+                : `请检查红框标注的内容：${errorList.join('、')}`}
+            </div>
+          )}
+
           {/* Brand (left) & Model/Name (right) on the same row */}
           <div className="field-grid-brand-model">
             <div className="field">
@@ -107,13 +164,16 @@ export default function VehicleModal({
             <div className="field">
               <label className="field-label">{t('vehicleName')} *</label>
               <input
-                className="input"
+                className={`input ${errors.name ? 'input-error' : ''}`}
                 id="vehicle-name-input"
-                required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  clearError('name');
+                }}
                 placeholder={t('vehicleNamePlaceholder')}
               />
+              {errors.name && <span className="field-error-text">{errors.name}</span>}
             </div>
           </div>
 
@@ -144,10 +204,14 @@ export default function VehicleModal({
               <label className="field-label">{t('year')}</label>
               <input
                 type="number"
-                className="input num"
+                className={`input num ${errors.year ? 'input-error' : ''}`}
                 value={year}
-                onChange={(e) => setYear(e.target.value)}
+                onChange={(e) => {
+                  setYear(e.target.value);
+                  clearError('year');
+                }}
               />
+              {errors.year && <span className="field-error-text">{errors.year}</span>}
             </div>
           </div>
 
@@ -157,10 +221,14 @@ export default function VehicleModal({
               <input
                 type="number"
                 step="1"
-                className="input num"
+                className={`input num ${errors.tankCapacity ? 'input-error' : ''}`}
                 value={tankCapacity}
-                onChange={(e) => setTankCapacity(e.target.value)}
+                onChange={(e) => {
+                  setTankCapacity(e.target.value);
+                  clearError('tankCapacity');
+                }}
               />
+              {errors.tankCapacity && <span className="field-error-text">{errors.tankCapacity}</span>}
             </div>
             <div className="field">
               <label className="field-label">{t('defaultFuel')}</label>
@@ -177,10 +245,14 @@ export default function VehicleModal({
             <label className="field-label">{t('initialOdo')}</label>
             <input
               type="number"
-              className="input num"
+              className={`input num ${errors.initialOdometer ? 'input-error' : ''}`}
               value={initialOdometer}
-              onChange={(e) => setInitialOdometer(e.target.value)}
+              onChange={(e) => {
+                setInitialOdometer(e.target.value);
+                clearError('initialOdometer');
+              }}
             />
+            {errors.initialOdometer && <span className="field-error-text">{errors.initialOdometer}</span>}
           </div>
 
           {/* Optional Renewal Dates (auto-create/sync annual reminders) */}

@@ -659,7 +659,15 @@ export default function App() {
     <div className="app-shell">
       {/* Desktop Sidebar */}
       <aside className="sidebar">
-        <div className="sidebar-brand">
+        <button
+          type="button"
+          className="sidebar-brand"
+          id="sidebar-logo-refresh-btn"
+          onClick={() => window.location.reload()}
+          aria-label="Refresh"
+          title="Refresh"
+          style={{ textAlign: 'left', width: '100%' }}
+        >
           <div className="brand-mark">
             <img src="./icons/icon-192.png" alt="DriveLog" />
           </div>
@@ -667,7 +675,7 @@ export default function App() {
             <div className="sidebar-brand-title">{t('appShort')}</div>
             <div className="sidebar-brand-sub">{t('appSubtitle')}</div>
           </div>
-        </div>
+        </button>
 
         <button className="sidebar-add-btn" onClick={() => setQuickAddOpen(true)} disabled={!activeVehicle}>
           <Plus size={18} strokeWidth={2.5} />
@@ -705,9 +713,16 @@ export default function App() {
         {/* Sticky Top Bar */}
         <header className="topbar">
           <div className="topbar-left" style={{ gap: 10 }}>
-            <div className="brand-mark">
+            <button
+              type="button"
+              id="topbar-logo-refresh-btn"
+              className="brand-mark"
+              onClick={() => window.location.reload()}
+              aria-label="Refresh"
+              title="Refresh"
+            >
               <img src="./icons/icon-192.png" alt="DriveLog" />
-            </div>
+            </button>
 
             <div className="topbar-search">
               <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
@@ -978,6 +993,7 @@ export default function App() {
           allReceipts={receipts}
           places={places}
           recentRefuels={vRefuels.length > 0 ? vRefuels : refuels}
+          vehicleRefuels={vRefuels}
           settings={settings}
           lang={lang}
           t={t}
