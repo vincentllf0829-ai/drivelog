@@ -17,7 +17,7 @@ import {
   monthKey,
   formatMonthLabel,
 } from '../utils/calculations';
-import { getCategoryMeta, getPlatformMeta } from '../constants';
+import { getCategoryMeta, getIncomeRecordTitle, getIncomeBreakdownEntries, isNonTripIncomePlatform } from '../constants';
 import StationLogo from '../components/StationLogo';
 
 const DEFAULT_FILTER = {
@@ -133,7 +133,10 @@ export default function TimelineView({
         };
       }),
       ...incomes.map((i) => {
-        const plat = getPlatformMeta(i.platform, lang, customCategories, i.customLabel);
+        const title = getIncomeRecordTitle(i, lang, customCategories);
+        const breakdownText = getIncomeBreakdownEntries(i, lang, customCategories)
+          .map((e) => `${e.displayLabel} ${e.label || ''}`)
+          .join(' ');
         return {
           kind: 'income',
           id: i.id,
@@ -141,7 +144,7 @@ export default function TimelineView({
           sortKey: `${i.date}T23:00`,
           spend: 0,
           income: Number(i.netAmount) || 0,
-          searchText: `${plat.label} ${i.customLabel || ''} ${i.notes || ''} ${i.netAmount} ${i.grossAmount}`.toLowerCase(),
+          searchText: `${title} ${breakdownText} ${i.customLabel || ''} ${i.notes || ''} ${i.netAmount} ${i.grossAmount}`.toLowerCase(),
           raw: i,
         };
       }),
@@ -465,8 +468,10 @@ export default function TimelineView({
                     );
                   }
 
-                  const plat = getPlatformMeta(r.platform, lang, customCategories, r.customLabel);
-                  const isNonTrip = r.platform === 'bonus' || r.platform === 'other_income';
+                  const incomeTitle = getIncomeRecordTitle(r, lang, customCategories);
+                  const breakdownEntries = getIncomeBreakdownEntries(r, lang, customCategories);
+                  const isCombined = breakdownEntries.length > 1;
+                  const isNonTrip = !isCombined && isNonTripIncomePlatform(r.platform);
                   const hasTrips = !isNonTrip && Number(r.trips) > 0;
                   const hasHours = !isNonTrip && Number(r.hours) > 0;
                   return (
@@ -485,16 +490,47 @@ export default function TimelineView({
                       <div className="record-body">
                         <div className="record-line-top">
                           <div className="record-title-inline">
-                            <span className="record-name-text">{plat.label}</span>
-                            {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
-                            {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
+                            <span className="record-name-text">{incomeTitle}</span>
                           </div>
                         </div>
 
                         <div className="record-line-mid">
-                          <span className="record-note-text">{r.notes || ''}</span>
+                          <span className="record-income-meta">
+                            {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
+                            {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
+                          </span>
                           <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
                         </div>
+
+                        {(isCombined || r.notes || thumbs.length > 0) && (
+                          <div className="record-line-bot">
+                            <span className="record-bot-left" style={{ flexWrap: 'wrap' }}>
+                              {isCombined && (
+                                <span className="record-income-breakdown num">
+                                  {breakdownEntries.map((b, idx) => (
+                                    <span key={`${b.platform}-${idx}`} className="income-mini-chip">
+                                      {b.displayLabel} {Number(b.amount).toFixed(0)}
+                                    </span>
+                                  ))}
+                                </span>
+                              )}
+                              {r.notes && <span className="record-note-text">{r.notes}</span>}
+                            </span>
+                            {thumbs.length > 0 && (
+                              <span className="record-thumb-strip">
+                                <Paperclip size={11} color="var(--text-muted)" />
+                                {thumbs.slice(0, 3).map((ph) => (
+                                  <img
+                                    key={ph.id}
+                                    src={ph.thumbUrl || ph.dataUrl}
+                                    alt=""
+                                    className="record-thumb"
+                                  />
+                                ))}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </button>
                   );

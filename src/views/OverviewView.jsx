@@ -21,7 +21,7 @@ import {
   monthKey,
   evaluateReminder,
 } from '../utils/calculations';
-import { getCategoryMeta, getPlatformMeta } from '../constants';
+import { getCategoryMeta, getIncomeRecordTitle, getIncomeBreakdownEntries } from '../constants';
 import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
 import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
@@ -632,7 +632,8 @@ export default function OverviewView({
                 );
               }
 
-              const plat = getPlatformMeta(r.platform, lang, settings.categories, r.customLabel);
+              const incomeTitle = getIncomeRecordTitle(r, lang, settings.categories);
+              const breakdownCount = getIncomeBreakdownEntries(r, lang, settings.categories).length;
               return (
                 <button
                   key={item.id}
@@ -647,26 +648,30 @@ export default function OverviewView({
                   </span>
                   <div className="record-main">
                     <div className="record-title">
-                      <span>{plat.label}</span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{incomeTitle}</span>
+                      {breakdownCount > 1 && (
+                        <span className="tag income compact-tag">{breakdownCount}</span>
+                      )}
                       {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
                     </div>
                     <div className="record-meta num">
                       <span>{r.date}</span>
-                      {r.trips ? (
+                      {Number(r.trips) > 0 ? (
                         <>
                           <span>·</span>
                           <span>{r.trips} trips</span>
+                        </>
+                      ) : null}
+                      {Number(r.hours) > 0 ? (
+                        <>
+                          <span>·</span>
+                          <span>{r.hours}h</span>
                         </>
                       ) : null}
                     </div>
                   </div>
                   <div className="record-right">
                     <div className="record-amount income num">+{formatMoney(r.netAmount, currency)}</div>
-                    {r.platformFee > 0 && (
-                      <div className="record-sub num">
-                        Gross {formatMoney(r.grossAmount, currency, 0)}
-                      </div>
-                    )}
                   </div>
                 </button>
               );
