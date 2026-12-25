@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
 import BrandLogo from '../components/BrandLogo';
-import CustomSelect from '../components/CustomSelect';
 
 export default function SettingsView({
   vehicles,
@@ -202,14 +201,18 @@ export default function SettingsView({
               <div className="settings-icon"><Coins size={18} /></div>
               <div className="settings-title">{t('currency')}</div>
             </div>
-            <CustomSelect
-              compact
-              value={settings.currency}
-              title={t('currency')}
-              options={CURRENCIES.map((c) => ({ value: c.code, label: c.code, sublabel: c.name }))}
-              onChange={(val) => onUpdateSetting('currency', val)}
-              style={{ minWidth: 96 }}
-            />
+            <div className="segmented" id="settings-currency-segmented">
+              {CURRENCIES.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  className={`seg-btn ${settings.currency === c.code ? 'active' : ''}`}
+                  onClick={() => onUpdateSetting('currency', c.code)}
+                >
+                  {c.code}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="settings-row">
@@ -217,14 +220,18 @@ export default function SettingsView({
               <div className="settings-icon"><Gauge size={18} /></div>
               <div className="settings-title">{t('fuelUnit')}</div>
             </div>
-            <CustomSelect
-              compact
-              value={settings.fuelUnit}
-              title={t('fuelUnit')}
-              options={CONSUMPTION_UNITS.map((u) => ({ value: u.id, label: u.label }))}
-              onChange={(val) => onUpdateSetting('fuelUnit', val)}
-              style={{ minWidth: 118 }}
-            />
+            <div className="segmented" id="settings-fuelunit-segmented">
+              {CONSUMPTION_UNITS.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  className={`seg-btn ${settings.fuelUnit === u.id ? 'active' : ''}`}
+                  onClick={() => onUpdateSetting('fuelUnit', u.id)}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="settings-row">

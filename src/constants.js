@@ -85,15 +85,11 @@ export const VEHICLE_COLORS = [
 export const CURRENCIES = [
   { code: 'RM', symbol: 'RM', name: 'Malaysian Ringgit (MYR)' },
   { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar (SGD)' },
-  { code: 'CNY', symbol: '¥', name: 'Chinese Yuan (CNY)' },
-  { code: 'USD', symbol: '$', name: 'US Dollar (USD)' },
 ];
 
 export const CONSUMPTION_UNITS = [
   { id: 'km_l', label: 'km/L' },
   { id: 'l_100km', label: 'L/100km' },
-  { id: 'mpg_uk', label: 'MPG (UK)' },
-  { id: 'mpg_us', label: 'MPG (US)' },
 ];
 
 export function getCategoryMeta(id, type = 'expense', lang = 'zh') {
