@@ -10,7 +10,16 @@ export default function BrandPickerModal({ value, t, onSelect, onSelectOther, on
   const filtered = useMemo(() => {
     const q = trimmed.toLowerCase();
     if (!q) return CAR_BRANDS;
-    return CAR_BRANDS.filter((b) => b.name.toLowerCase().includes(q));
+    const prefixMatches = CAR_BRANDS.filter((b) => b.name.toLowerCase().startsWith(q));
+    if (q.length <= 2) {
+      return prefixMatches.length > 0
+        ? prefixMatches
+        : CAR_BRANDS.filter((b) => b.name.toLowerCase().includes(q));
+    }
+    const subMatches = CAR_BRANDS.filter(
+      (b) => !b.name.toLowerCase().startsWith(q) && b.name.toLowerCase().includes(q)
+    );
+    return [...prefixMatches, ...subMatches];
   }, [trimmed]);
 
   const exactMatch = useMemo(

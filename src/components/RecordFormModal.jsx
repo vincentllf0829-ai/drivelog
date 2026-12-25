@@ -22,6 +22,7 @@ import {
 } from '../utils/maps';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
+import CustomSelect from './CustomSelect';
 import PlacesManagerModal from './PlacesManagerModal';
 import ReceiptPicker from './ReceiptGallery';
 
@@ -659,17 +660,16 @@ export default function RecordFormModal({
 
               <div className="field">
                 <label className="field-label">{t('fuelType')}</label>
-                <select
-                  className="select"
+                <CustomSelect
+                  id="refuel-fuel-type-select"
                   value={fuelType}
-                  onChange={(e) => handleFuelTypeChange(e.target.value)}
-                >
-                  {FUEL_TYPES.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {lang === 'en' ? f.en : f.zh}
-                    </option>
-                  ))}
-                </select>
+                  title={t('fuelType')}
+                  options={FUEL_TYPES.map((f) => ({
+                    value: f.id,
+                    label: lang === 'en' ? f.en : f.zh,
+                  }))}
+                  onChange={handleFuelTypeChange}
+                />
               </div>
 
               <div className="field">
@@ -837,17 +837,16 @@ export default function RecordFormModal({
                 </div>
                 <div className="field">
                   <label className="field-label">{t('paymentMethod')}</label>
-                  <select
-                    className="select"
+                  <CustomSelect
+                    id="expense-payment-select"
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                  >
-                    {PAYMENT_METHODS.map((pm) => (
-                      <option key={pm.id} value={pm.id}>
-                        {lang === 'en' ? pm.en : pm.zh}
-                      </option>
-                    ))}
-                  </select>
+                    title={t('paymentMethod')}
+                    options={PAYMENT_METHODS.map((pm) => ({
+                      value: pm.id,
+                      label: lang === 'en' ? pm.en : pm.zh,
+                    }))}
+                    onChange={setPaymentMethod}
+                  />
                 </div>
               </div>
 

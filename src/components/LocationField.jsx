@@ -40,6 +40,7 @@ export default function LocationField({
   const inputRef = useRef(null);
   const brandPickerRef = useRef(null);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
@@ -102,6 +103,16 @@ export default function LocationField({
     });
     return list;
   }, [matchingSaved, presetOptions]);
+
+  const filteredSuggestions = useMemo(() => {
+    const q = (isStation ? parsedStation.area : value || '').trim().toLowerCase();
+    if (!q) return quickPills.slice(0, 6);
+    const starts = quickPills.filter((p) => p.name.toLowerCase().startsWith(q));
+    const includes = quickPills.filter(
+      (p) => !p.name.toLowerCase().startsWith(q) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
+    );
+    return [...starts, ...includes].slice(0, 8);
+  }, [quickPills, isStation, parsedStation.area, value]);
 
   const mapsHref = buildGoogleMapsUrl(value, {
     lat: coords?.lat,
@@ -392,10 +403,12 @@ export default function LocationField({
         <input
           ref={inputRef}
           className={`input ${hasError ? 'input-error' : ''}`}
-          list={listId}
           value={isStation ? parsedStation.area : value}
           onChange={handleInputChange}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setTimeout(() => setInputFocused(false), 160)}
           placeholder={placeholder}
+          autoComplete="off"
         />
         <button
           type="button"
@@ -430,11 +443,33 @@ export default function LocationField({
         </div>
       )}
 
-      <datalist id={listId}>
-        {quickPills.map((p) => (
-          <option key={p.key} value={p.name} />
-        ))}
-      </datalist>
+      {inputFocused && !candidates && filteredSuggestions.length > 0 && (
+        <div className="location-suggest-box" role="listbox">
+          {filteredSuggestions.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              role="option"
+              className="nearby-item"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handlePickPill(p);
+                setInputFocused(false);
+              }}
+            >
+              {isStation ? (
+                <StationLogo name={p.name} size={28} />
+              ) : (
+                <MapPin size={15} color="var(--accent)" style={{ flexShrink: 0 }} />
+              )}
+              <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                <div className="nearby-name">{p.name}</div>
+                {p.address && <div className="nearby-addr">{p.address}</div>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
 
       {geoError && <div className="geo-error">{geoError}</div>}
 

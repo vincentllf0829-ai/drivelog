@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
 import BrandLogo from '../components/BrandLogo';
+import CustomSelect from '../components/CustomSelect';
 
 export default function SettingsView({
   vehicles,
@@ -201,18 +202,14 @@ export default function SettingsView({
               <div className="settings-icon"><Coins size={18} /></div>
               <div className="settings-title">{t('currency')}</div>
             </div>
-            <select
-              className="select"
-              style={{ width: 'auto', minWidth: 100, padding: '7px 10px', fontSize: 13 }}
+            <CustomSelect
+              compact
               value={settings.currency}
-              onChange={(e) => onUpdateSetting('currency', e.target.value)}
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code}
-                </option>
-              ))}
-            </select>
+              title={t('currency')}
+              options={CURRENCIES.map((c) => ({ value: c.code, label: c.code, sublabel: c.name }))}
+              onChange={(val) => onUpdateSetting('currency', val)}
+              style={{ minWidth: 96 }}
+            />
           </div>
 
           <div className="settings-row">
@@ -220,18 +217,14 @@ export default function SettingsView({
               <div className="settings-icon"><Gauge size={18} /></div>
               <div className="settings-title">{t('fuelUnit')}</div>
             </div>
-            <select
-              className="select"
-              style={{ width: 'auto', minWidth: 120, padding: '7px 10px', fontSize: 13 }}
+            <CustomSelect
+              compact
               value={settings.fuelUnit}
-              onChange={(e) => onUpdateSetting('fuelUnit', e.target.value)}
-            >
-              {CONSUMPTION_UNITS.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
+              title={t('fuelUnit')}
+              options={CONSUMPTION_UNITS.map((u) => ({ value: u.id, label: u.label }))}
+              onChange={(val) => onUpdateSetting('fuelUnit', val)}
+              style={{ minWidth: 118 }}
+            />
           </div>
 
           <div className="settings-row">
