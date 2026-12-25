@@ -23,7 +23,7 @@ import {
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
-import { getCategoryMeta, getPlatformMeta } from '../constants';
+import { getCategoryMeta, getIncomeBreakdownEntries } from '../constants';
 import MapsLink from '../components/MapsLink';
 import StationLogo from '../components/StationLogo';
 
@@ -163,20 +163,30 @@ export default function AnalyticsView({
       .sort((a, b) => b.value - a.value);
   }, [summary.fuelSpend, fExpenses, lang, t, settings.categories]);
 
-  // Platform income breakdown (Grab, inDrive, AirAsia Ride)
+  // Platform income breakdown (supports both single and combined multi-platform records)
   const platformStats = useMemo(() => {
     const map = new Map();
     fIncomes.forEach((i) => {
-      const plat = getPlatformMeta(i.platform, lang, settings.categories, i.customLabel);
-      const key = i.customLabel ? `${i.platform}_${i.customLabel}` : i.platform;
-      if (!map.has(key)) {
-        map.set(key, { id: key, label: plat.label, color: plat.color, net: 0, gross: 0, trips: 0, hours: 0 });
-      }
-      const p = map.get(key);
-      p.net += Number(i.netAmount) || 0;
-      p.gross += Number(i.grossAmount) || 0;
-      p.trips += Number(i.trips) || 0;
-      p.hours += Number(i.hours) || 0;
+      const entries = getIncomeBreakdownEntries(i, lang, settings.categories);
+      entries.forEach((entry) => {
+        const key = entry.label ? `${entry.platform}_${entry.label}` : entry.platform;
+        if (!map.has(key)) {
+          map.set(key, {
+            id: key,
+            label: entry.displayLabel,
+            color: entry.color,
+            net: 0,
+            gross: 0,
+            trips: 0,
+            hours: 0,
+          });
+        }
+        const p = map.get(key);
+        p.net += Number(entry.amount) || 0;
+        p.gross += Number(entry.amount) || 0;
+        p.trips += Number(entry.trips) || 0;
+        p.hours += Number(entry.hours) || 0;
+      });
     });
     return Array.from(map.values()).sort((a, b) => b.net - a.net);
   }, [fIncomes, lang, settings.categories]);

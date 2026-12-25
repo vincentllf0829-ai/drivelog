@@ -5,6 +5,11 @@ export const FUEL_STATION_BRANDS = [
     match: /petronas|mesra|setel/i,
     color: '#00A19C',
     bg: '#E6F6F5',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Petronas_Logo.svg/250px-Petronas_Logo.svg.png',
+      'https://images.seeklogo.com/logo-png/22/2/petronas-logo-png_seeklogo-221020.png',
+      'https://images.seeklogo.com/logo-png/47/1/petronas-logo-png_seeklogo-474701.png',
+    ],
   },
   {
     id: 'shell',
@@ -12,6 +17,11 @@ export const FUEL_STATION_BRANDS = [
     match: /\bshell\b|helix|v-?power/i,
     color: '#DD1D21',
     bg: '#FFF8DB',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/en/thumb/e/e8/Shell_logo.svg/250px-Shell_logo.svg.png',
+      'https://images.seeklogo.com/logo-png/19/2/shell-logo-png_seeklogo-196150.png',
+      'https://images.seeklogo.com/logo-png/18/1/shell-logo-png_seeklogo-184167.png',
+    ],
   },
   {
     id: 'petron',
@@ -19,6 +29,11 @@ export const FUEL_STATION_BRANDS = [
     match: /\bpetron\b|blaze/i,
     color: '#003A8F',
     bg: '#EAF0FA',
+    logoUrls: [
+      'https://upload.wikimedia.org/wikipedia/ms/5/5c/Petron.png',
+      'https://images.seeklogo.com/logo-png/10/2/petron-logo-png_seeklogo-108078.png',
+      'https://images.seeklogo.com/logo-png/10/1/petron-logo-png_seeklogo-108079.png',
+    ],
   },
   {
     id: 'caltex',
@@ -26,6 +41,11 @@ export const FUEL_STATION_BRANDS = [
     match: /\bcaltex\b|techron/i,
     color: '#E31937',
     bg: '#FCEBEC',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Caltex_brand_logo.svg/330px-Caltex_brand_logo.svg.png',
+      'https://images.seeklogo.com/logo-png/2/2/caltex-logo-png_seeklogo-25055.png',
+      'https://images.seeklogo.com/logo-png/2/1/caltex-logo-png_seeklogo-25051.png',
+    ],
   },
   {
     id: 'bhpetrol',
@@ -33,20 +53,45 @@ export const FUEL_STATION_BRANDS = [
     match: /bhpetrol|\bbhp\b|infiniti/i,
     color: '#F36F21',
     bg: '#FEF0E6',
+    logoUrls: [
+      'https://images.seeklogo.com/logo-png/23/1/bhp-petrol-logo-png_seeklogo-238851.png',
+      'https://images.seeklogo.com/logo-png/1/2/bhpetrol-logo-png_seeklogo-19045.png',
+      'https://images.seeklogo.com/logo-png/1/1/bhpetrol-logo-png_seeklogo-19046.png',
+    ],
   },
   {
     id: 'five',
     name: 'Five',
-    match: /\bfive\b/i,
+    match: /\bfive\b|5petrol/i,
     color: '#D71920',
     bg: '#FDECEC',
+    logoUrls: [
+      'https://www.google.com/s2/favicons?domain=5petrol.com&sz=128',
+    ],
+  },
+  {
+    id: 'esso',
+    name: 'Esso',
+    match: /\besso\b/i,
+    color: '#D71920',
+    bg: '#FDECEC',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Esso_textlogo.svg/250px-Esso_textlogo.svg.png',
+      'https://images.seeklogo.com/logo-png/4/2/esso-logo-png_seeklogo-49464.png',
+      'https://images.seeklogo.com/logo-png/4/1/esso-logo-png_seeklogo-49467.png',
+    ],
   },
   {
     id: 'mobil',
     name: 'Mobil',
-    match: /\bmobil\b|\besso\b/i,
+    match: /\bmobil\b/i,
     color: '#D71920',
     bg: '#FDECEC',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Mobil_logo.svg/330px-Mobil_logo.svg.png',
+      'https://images.seeklogo.com/logo-png/9/2/mobil-logo-png_seeklogo-93861.png',
+      'https://images.seeklogo.com/logo-png/9/1/mobil-logo-png_seeklogo-93864.png',
+    ],
   },
   {
     id: 'total',
@@ -54,6 +99,11 @@ export const FUEL_STATION_BRANDS = [
     match: /\btotal\b|totalenergies/i,
     color: '#ED1C24',
     bg: '#FDECEC',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/en/thumb/5/54/TotalEnergies_logo.svg/250px-TotalEnergies_logo.svg.png',
+      'https://images.seeklogo.com/logo-png/40/2/totalenergies-logo-png_seeklogo-405344.png',
+      'https://images.seeklogo.com/logo-png/40/1/totalenergies-logo-png_seeklogo-405344.png',
+    ],
   },
 ];
 

@@ -161,6 +161,59 @@ export function getPlatformMeta(id, lang = 'zh', customCategories = null, custom
   };
 }
 
+export function isNonTripIncomePlatform(id) {
+  return id === 'bonus' || id === 'other_income';
+}
+
+export function getIncomeBreakdownEntries(record, lang = 'zh', customCategories = null) {
+  if (!record) return [];
+  if (Array.isArray(record.breakdown) && record.breakdown.length > 0) {
+    return record.breakdown
+      .filter((item) => item && Number(item.amount) > 0)
+      .map((item) => {
+        const meta = getPlatformMeta(item.platform, lang, customCategories, item.label || '');
+        return {
+          platform: item.platform,
+          label: item.label || '',
+          displayLabel: meta.label,
+          color: meta.color,
+          bg: meta.bg,
+          amount: Number(item.amount) || 0,
+          trips: Number(item.trips) || 0,
+          hours: Number(item.hours) || 0,
+        };
+      });
+  }
+  const net = Number(record.netAmount) || 0;
+  if (net <= 0 && !record.platform) return [];
+  const meta = getPlatformMeta(record.platform, lang, customCategories, record.customLabel || '');
+  return [
+    {
+      platform: record.platform,
+      label: record.customLabel || '',
+      displayLabel: meta.label,
+      color: meta.color,
+      bg: meta.bg,
+      amount: net,
+      trips: Number(record.trips) || 0,
+      hours: Number(record.hours) || 0,
+    },
+  ];
+}
+
+export function getIncomeRecordTitle(record, lang = 'zh', customCategories = null) {
+  if (!record) return lang === 'en' ? 'Income' : '收入';
+  const entries = getIncomeBreakdownEntries(record, lang, customCategories);
+  if (entries.length === 1) return entries[0].displayLabel;
+  if (entries.length > 1) {
+    return entries.map((e) => e.displayLabel).join(' · ');
+  }
+  if (record.platform === 'combined') {
+    return lang === 'en' ? 'Daily Income' : '当日收入汇总';
+  }
+  return getPlatformMeta(record.platform, lang, customCategories, record.customLabel).label;
+}
+
 export function getReminderTypeLabel(id, lang = 'zh') {
   const found = REMINDER_TYPES.find((r) => r.id === id);
   return found ? (lang === 'en' ? found.en : found.zh) : id;

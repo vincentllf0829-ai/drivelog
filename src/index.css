@@ -4320,3 +4320,175 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Combined Multi-Platform Income Form */
+.income-batch-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.income-platform-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.income-platform-card {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.income-platform-card.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.income-platform-card.has-error {
+  border-color: var(--danger);
+}
+
+.income-platform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.income-platform-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.income-platform-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.income-platform-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.income-platform-inputs {
+  display: grid;
+  grid-template-columns: 1.25fr 0.78fr 0.85fr;
+  gap: 7px;
+}
+
+.income-platform-card .field {
+  gap: 4px;
+}
+
+.income-platform-card .field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.input-compact {
+  height: 38px;
+  padding: 0 9px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+
+.income-summary-card {
+  border-radius: 14px;
+  padding: 12px 13px;
+  background: var(--income-soft);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.income-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.income-summary-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.income-summary-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.income-summary-total {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--income);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.income-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.income-summary-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* Timeline Income Row Layout */
+.record-income-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.record-income-breakdown {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.income-mini-chip {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+

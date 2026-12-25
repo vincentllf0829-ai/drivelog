@@ -6,6 +6,7 @@ import {
   REMINDER_TYPES,
   getCategoryList,
   getOtherCategoryId,
+  isNonTripIncomePlatform,
 } from '../constants';
 import { uid } from '../db';
 import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel, getCurrencySymbol } from '../utils/calculations';
@@ -230,14 +231,88 @@ export default function RecordFormModal({
   const [customLabel, setCustomLabel] = useState(initialRecord?.customLabel || '');
   const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
 
-  // Income fields
-  const [platform, setPlatform] = useState(initialRecord?.platform || 'grab');
-  const [netAmount, setNetAmount] = useState(() => {
-    const val = initialRecord?.netAmount ?? initialRecord?.grossAmount;
-    return val ? String(val) : '';
+  // Income fields (multi-platform combined into ONE record)
+  const incomePlatforms = useMemo(
+    () => getCategoryList('income', customCategories),
+    [customCategories]
+  );
+
+  const [incomeEntries, setIncomeEntries] = useState(() => {
+    const map = {};
+    const list = getCategoryList('income', customCategories);
+    list.forEach((p) => {
+      map[p.id] = { amount: '', trips: '', hours: '', label: '' };
+    });
+    if (recordType === 'income' && initialRecord) {
+      if (Array.isArray(initialRecord.breakdown) && initialRecord.breakdown.length > 0) {
+        initialRecord.breakdown.forEach((item) => {
+          if (!item?.platform) return;
+          map[item.platform] = {
+            amount: item.amount ? String(item.amount) : '',
+            trips: item.trips ? String(item.trips) : '',
+            hours: item.hours ? String(item.hours) : '',
+            label: item.label || '',
+          };
+        });
+      } else if (initialRecord.platform && initialRecord.platform !== 'combined') {
+        const val = initialRecord.netAmount ?? initialRecord.grossAmount;
+        map[initialRecord.platform] = {
+          amount: val ? String(val) : '',
+          trips: initialRecord.trips ? String(initialRecord.trips) : '',
+          hours: initialRecord.hours ? String(initialRecord.hours) : '',
+          label: initialRecord.customLabel || '',
+        };
+      }
+    }
+    return map;
   });
-  const [trips, setTrips] = useState(initialRecord?.trips ? String(initialRecord.trips) : '');
-  const [hours, setHours] = useState(initialRecord?.hours ? String(initialRecord.hours) : '');
+
+  const updateIncomeEntry = (platId, patch) => {
+    setIncomeEntries((prev) => ({
+      ...prev,
+      [platId]: {
+        ...(prev[platId] || { amount: '', trips: '', hours: '', label: '' }),
+        ...patch,
+      },
+    }));
+  };
+
+  const incomeSummary = useMemo(() => {
+    let totalAmount = 0;
+    let totalTrips = 0;
+    let totalHours = 0;
+    const filled = [];
+    incomePlatforms.forEach((p) => {
+      const e = incomeEntries[p.id];
+      const amt = parseFloat(e?.amount) || 0;
+      if (amt > 0) {
+        const isNonTrip = isNonTripIncomePlatform(p.id);
+        const tr = isNonTrip ? 0 : (parseInt(e?.trips, 10) || 0);
+        const hr = isNonTrip ? 0 : (parseFloat(e?.hours) || 0);
+        totalAmount += amt;
+        totalTrips += tr;
+        totalHours += hr;
+        const baseName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+        const customName = p.id === getOtherCategoryId('income') ? String(e?.label || '').trim() : '';
+        filled.push({
+          platform: p.id,
+          label: customName,
+          displayLabel: customName || baseName,
+          color: p.color,
+          bg: p.bg,
+          amount: Number(amt.toFixed(2)),
+          trips: tr,
+          hours: hr,
+        });
+      }
+    });
+    return {
+      totalAmount: Number(totalAmount.toFixed(2)),
+      totalTrips,
+      totalHours: Number(totalHours.toFixed(2)),
+      filled,
+    };
+  }, [incomePlatforms, incomeEntries, lang]);
 
   // Reminder fields
   const [remTitle, setRemTitle] = useState(initialRecord?.title || '');
@@ -448,16 +523,16 @@ export default function RecordFormModal({
         nextErrors.amount = isEn ? 'Enter amount' : '请填写金额';
       }
     } else if (recordType === 'income') {
-      const n = parseFloat(netAmount) || 0;
-      if (!(n > 0)) {
-        nextErrors.netAmount = isEn ? 'Enter net income' : '请填写净收入金额';
-      }
-      const isNonTrip = platform === 'bonus' || platform === 'other_income';
-      if (!isNonTrip) {
-        const tr = parseInt(trips, 10);
-        if (!String(trips ?? '').trim() || !isFinite(tr) || tr <= 0) {
-          nextErrors.trips = isEn ? 'Enter completed trips' : '请填写完成单数';
-        }
+      if (incomeSummary.filled.length === 0 || incomeSummary.totalAmount <= 0) {
+        nextErrors.incomeAny = t('enterAtLeastOneIncome');
+      } else {
+        incomeSummary.filled.forEach((item) => {
+          if (!isNonTripIncomePlatform(item.platform) && item.trips <= 0) {
+            nextErrors[`trips_${item.platform}`] = isEn
+              ? `Enter trips for ${item.displayLabel}`
+              : `请填写 ${item.displayLabel} 完成单数`;
+          }
+        });
       }
     } else if (recordType === 'reminder') {
       if (!remTitle.trim() && !remType) {
@@ -529,23 +604,32 @@ export default function RecordFormModal({
         receiptIds,
       };
     } else if (recordType === 'income') {
-      const n = parseFloat(netAmount) || 0;
-      const isOther = platform === getOtherCategoryId('income');
-      const isNonTrip = platform === 'bonus' || platform === 'other_income';
+      const filled = incomeSummary.filled;
+      const isSingle = filled.length === 1;
+      const first = filled[0];
+      const totalAmt = Number(incomeSummary.totalAmount.toFixed(2));
+      const cleanBreakdown = filled.map((item) => ({
+        platform: item.platform,
+        label: item.label || '',
+        amount: Number(item.amount.toFixed(2)),
+        trips: item.trips || 0,
+        hours: item.hours || 0,
+      }));
       record = {
         id: initialRecord?.id || uid('inc'),
         vehicleId,
         date,
-        platform,
-        customLabel: isOther ? customLabel.trim() : '',
-        grossAmount: Number(n.toFixed(2)),
+        platform: isSingle ? first.platform : 'combined',
+        customLabel: isSingle ? (first.label || '') : '',
+        grossAmount: totalAmt,
         platformFee: 0,
-        netAmount: Number(n.toFixed(2)),
-        trips: isNonTrip ? '' : (trips ? Number(trips) : ''),
-        hours: isNonTrip ? '' : (hours ? Number(hours) : ''),
+        netAmount: totalAmt,
+        trips: incomeSummary.totalTrips > 0 ? incomeSummary.totalTrips : '',
+        hours: incomeSummary.totalHours > 0 ? incomeSummary.totalHours : '',
         odometer: odometer ? parseFloat(odometer) : '',
         notes: notes.trim(),
         receiptIds,
+        breakdown: cleanBreakdown,
       };
     } else if (recordType === 'reminder') {
       const typeLabel =
@@ -968,99 +1052,188 @@ export default function RecordFormModal({
             </>
           )}
 
-          {/* INCOME FORM */}
+          {/* INCOME FORM (All platforms + tips + other combined into ONE record) */}
           {recordType === 'income' && (
             <>
-              <div className="field">
-                <label className="field-label">{t('platform')}</label>
-                <div className="pill-grid">
-                  {getCategoryList('income', customCategories).map((p) => (
-                    <button
+              <div className="income-batch-hint">{t('incomeBatchHint')}</div>
+              {errors.incomeAny && (
+                <div className="field-error-text" id="income-any-error" style={{ marginTop: -4 }}>
+                  {errors.incomeAny}
+                </div>
+              )}
+
+              <div className="income-platform-stack" id="income-platform-stack">
+                {incomePlatforms.map((p) => {
+                  const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
+                  const isNonTrip = isNonTripIncomePlatform(p.id);
+                  const isOther = p.id === getOtherCategoryId('income');
+                  const amtNum = parseFloat(row.amount) || 0;
+                  const active = amtNum > 0;
+                  const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+                  const tripErrKey = `trips_${p.id}`;
+                  const hasTripErr = Boolean(errors[tripErrKey]);
+
+                  return (
+                    <div
                       key={p.id}
-                      type="button"
-                      className={`choice-pill ${platform === p.id ? 'active' : ''}`}
-                      style={
-                        platform === p.id
-                          ? { borderColor: p.color, background: p.bg || 'var(--accent-soft)', color: p.color }
-                          : undefined
-                      }
-                      onClick={() => {
-                        setPlatform(p.id);
-                        if (p.id === 'bonus' || p.id === 'other_income') clearErrors('trips');
-                      }}
+                      id={`income-row-${p.id}`}
+                      className={`income-platform-card ${active ? 'active' : ''} ${hasTripErr ? 'has-error' : ''}`}
+                      style={active ? { borderColor: p.color } : undefined}
                     >
-                      {lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name)}
-                    </button>
-                  ))}
-                </div>
+                      <div className="income-platform-head">
+                        <span className="income-platform-label">
+                          <span
+                            className="income-platform-dot"
+                            style={{ background: p.color || 'var(--accent)' }}
+                          />
+                          <span>{platName}</span>
+                        </span>
+                        {active && (
+                          <span
+                            className="income-platform-badge num"
+                            style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                          >
+                            +{currency} {amtNum.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+
+                      {isNonTrip ? (
+                        <div className={isOther ? 'field-grid-2' : ''}>
+                          {isOther && (
+                            <div className="field">
+                              <label className="field-label">{t('customOtherName')}</label>
+                              <input
+                                id={`income-label-${p.id}`}
+                                className="input input-compact"
+                                value={row.label}
+                                onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
+                                placeholder={t('customOtherNamePh')}
+                              />
+                            </div>
+                          )}
+                          <div className="field">
+                            <label className="field-label">
+                              {t('netAmount')} ({currency})
+                            </label>
+                            <input
+                              id={`income-amt-${p.id}`}
+                              type="number"
+                              step="0.01"
+                              inputMode="decimal"
+                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
+                              value={row.amount}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { amount: e.target.value });
+                                clearErrors('incomeAny');
+                              }}
+                              placeholder="0.00"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="income-platform-inputs">
+                          <div className="field">
+                            <label className="field-label">
+                              {t('netAmount')} ({currency})
+                            </label>
+                            <input
+                              id={`income-amt-${p.id}`}
+                              type="number"
+                              step="0.01"
+                              inputMode="decimal"
+                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
+                              value={row.amount}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { amount: e.target.value });
+                                clearErrors('incomeAny', tripErrKey);
+                              }}
+                              placeholder="0.00"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="field-label">
+                              trips {active ? '*' : ''}
+                            </label>
+                            <input
+                              id={`income-trips-${p.id}`}
+                              type="number"
+                              inputMode="numeric"
+                              className={`input input-compact num ${hasTripErr ? 'input-error' : ''}`}
+                              value={row.trips}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { trips: e.target.value });
+                                clearErrors(tripErrKey);
+                              }}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="field-label">{t('hoursShort')}</label>
+                            <input
+                              id={`income-hours-${p.id}`}
+                              type="number"
+                              step="0.5"
+                              inputMode="decimal"
+                              className="input input-compact num"
+                              value={row.hours}
+                              onChange={(e) => updateIncomeEntry(p.id, { hours: e.target.value })}
+                              placeholder="0"
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {hasTripErr && (
+                        <div className="field-error-text">{errors[tripErrKey]}</div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              {platform === getOtherCategoryId('income') && (
-                <div className="field">
-                  <label className="field-label">{t('customOtherName')}</label>
-                  <input
-                    id="record-custom-income-input"
-                    className="input"
-                    value={customLabel}
-                    onChange={(e) => setCustomLabel(e.target.value)}
-                    placeholder={t('customOtherNamePh')}
-                  />
+              {/* Live Income Summary Card */}
+              <div className="income-summary-card" id="income-summary-card">
+                <div className="income-summary-top">
+                  <div>
+                    <div className="income-summary-title">{t('incomeSummaryTitle')}</div>
+                    <div className="income-summary-meta num">
+                      <span>{incomeSummary.filled.length} {t('incomeItemsCount')}</span>
+                      {incomeSummary.totalTrips > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{incomeSummary.totalTrips} trips</span>
+                        </>
+                      )}
+                      {incomeSummary.totalHours > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{incomeSummary.totalHours}h</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="income-summary-total num" id="income-summary-total">
+                    +{currency} {incomeSummary.totalAmount.toFixed(2)}
+                  </div>
                 </div>
-              )}
-
-              <div className="field">
-                <label className="field-label">
-                  {t('netAmount')} ({currency}) *
-                </label>
-                <input
-                  id="income-net-amount-input"
-                  type="number"
-                  step="0.01"
-                  inputMode="decimal"
-                  className={`input num ${errors.netAmount ? 'input-error' : ''}`}
-                  value={netAmount}
-                  onChange={(e) => {
-                    setNetAmount(e.target.value);
-                    clearErrors('netAmount');
-                  }}
-                  placeholder="250.00"
-                />
-                {errors.netAmount && <div className="field-error-text">{errors.netAmount}</div>}
+                {incomeSummary.filled.length > 0 && (
+                  <div className="income-summary-chips">
+                    {incomeSummary.filled.map((item) => (
+                      <span
+                        key={item.platform}
+                        className="income-summary-chip num"
+                        style={{
+                          color: item.color || 'var(--text)',
+                          background: item.bg || 'var(--surface-2)',
+                          borderColor: item.color ? `${item.color}33` : 'var(--border)',
+                        }}
+                      >
+                        {item.displayLabel} {currency} {item.amount.toFixed(2)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-
-              {platform !== 'bonus' && platform !== 'other_income' && (
-                <div className="field-grid-2">
-                  <div className="field">
-                    <label className="field-label">{t('trips')} *</label>
-                    <input
-                      id="income-trips-input"
-                      type="number"
-                      inputMode="numeric"
-                      className={`input num ${errors.trips ? 'input-error' : ''}`}
-                      value={trips}
-                      onChange={(e) => {
-                        setTrips(e.target.value);
-                        clearErrors('trips');
-                      }}
-                      placeholder="12"
-                    />
-                    {errors.trips && <div className="field-error-text">{errors.trips}</div>}
-                  </div>
-                  <div className="field">
-                    <label className="field-label">{t('hours')}</label>
-                    <input
-                      id="income-hours-input"
-                      type="number"
-                      step="0.5"
-                      inputMode="decimal"
-                      className="input num"
-                      value={hours}
-                      onChange={(e) => setHours(e.target.value)}
-                      placeholder="6.5"
-                    />
-                  </div>
-                </div>
-              )}
             </>
           )}
 

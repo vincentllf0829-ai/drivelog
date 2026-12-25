@@ -352,11 +352,18 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
   lines.push('##Income');
   lines.push('Vehicle,Date,Platform,GrossAmount,PlatformFee,NetAmount,Trips,Hours,Odometer,Notes');
   incomes.forEach((i) => {
+    const platformCol =
+      Array.isArray(i.breakdown) && i.breakdown.length > 1
+        ? i.breakdown
+            .filter((b) => Number(b.amount) > 0)
+            .map((b) => `${b.label || b.platform}:${Number(b.amount).toFixed(2)}`)
+            .join(' | ')
+        : i.platform;
     lines.push(
       [
         vMap[i.vehicleId]?.name || '',
         i.date,
-        i.platform,
+        platformCol,
         i.grossAmount,
         i.platformFee || 0,
         i.netAmount,
