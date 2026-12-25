@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Bell, CheckCircle2, ChevronRight, Calendar, Gauge } from 'lucide-react';
 import { formatNumber } from '../utils/calculations';
 
@@ -25,16 +25,29 @@ export default function RemindersPopover({
   soonCount,
   showVehicleName,
   t,
-  onMarkDone,
+  onSelectItem,
   onManage,
   onClose,
 }) {
+  const bodyRef = useRef(null);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
+    const onScroll = (e) => {
+      // Allow scrolling inside the popover list itself; collapse on any page scroll
+      if (bodyRef.current && e.target instanceof Node && bodyRef.current.contains(e.target)) {
+        return;
+      }
+      onClose();
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, { capture: true });
+    };
   }, [onClose]);
 
   const urgentItems = items.filter((x) => x.eval.status === 'overdue' || x.eval.status === 'soon');
@@ -78,15 +91,19 @@ export default function RemindersPopover({
           </div>
         </div>
 
-        <div className="rem-popover-body">
+        <div className="rem-popover-body" ref={bodyRef}>
           {displayItems.length === 0 ? (
-            <div className="rem-popover-empty">
+            <button
+              type="button"
+              className="rem-popover-empty rem-popover-empty-btn"
+              onClick={onManage}
+            >
               <div className="rem-popover-empty-icon">
                 <CheckCircle2 size={20} />
               </div>
               <div className="rem-popover-empty-title">{t('remAllClear')}</div>
               <div className="rem-popover-empty-sub">{t('remAllClearSub')}</div>
-            </div>
+            </button>
           ) : (
             <div className="rem-popover-list">
               {displayItems.map((item) => {
@@ -100,7 +117,12 @@ export default function RemindersPopover({
                     : 'upcoming';
 
                 return (
-                  <div key={item.id} className="rem-popover-item">
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="rem-popover-item rem-popover-item-btn"
+                    onClick={() => onSelectItem(item)}
+                  >
                     <span className={`rem-status-dot ${statusClass}`} aria-hidden="true" />
                     <div className="rem-popover-item-main">
                       <div className="rem-popover-item-top">
@@ -120,22 +142,18 @@ export default function RemindersPopover({
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="rem-popover-done-btn"
-                      onClick={() => onMarkDone(item)}
-                      title={t('remMarkDone')}
-                      aria-label={`${t('remMarkDone')} ${item.title}`}
-                    >
-                      <CheckCircle2 size={17} />
-                    </button>
-                  </div>
+                    <ChevronRight size={15} className="rem-popover-item-arrow" />
+                  </button>
                 );
               })}
               {hasMore && (
-                <div className="rem-popover-more">
+                <button
+                  type="button"
+                  className="rem-popover-more rem-popover-more-btn"
+                  onClick={onManage}
+                >
                   +{(urgentItems.length > 0 ? urgentItems.length : items.length) - displayItems.length} {t('remMoreItems')}
-                </div>
+                </button>
               )}
             </div>
           )}

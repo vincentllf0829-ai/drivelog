@@ -138,32 +138,32 @@ export default function SettingsView({
         <div className="section-label">{t('placesSection')}</div>
         <div className="settings-group">
           <button className="settings-row" id="settings-stations-btn" onClick={() => onOpenPlaces('station')}>
-            <div className="settings-row-left">
+            <div className="settings-row-left" style={{ minWidth: 0, flex: 1 }}>
               <div className="settings-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
                 <Fuel size={18} />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div className="settings-title">{t('gasStations')}</div>
                 <div className="settings-sub">{t('gasStationsSub')}</div>
               </div>
             </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: 12.5, fontWeight: 600 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="num">{placesCount.stations} {t('placeCountUnit')}</span>
               <ChevronRight size={17} />
             </div>
           </button>
 
           <button className="settings-row" id="settings-locations-btn" onClick={() => onOpenPlaces('location')}>
-            <div className="settings-row-left">
+            <div className="settings-row-left" style={{ minWidth: 0, flex: 1 }}>
               <div className="settings-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                 <MapPin size={18} />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div className="settings-title">{t('savedLocations')}</div>
                 <div className="settings-sub">{t('savedLocationsSub')}</div>
               </div>
             </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: 12.5, fontWeight: 600 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span className="num">{placesCount.locations} {t('placeCountUnit')}</span>
               <ChevronRight size={17} />
             </div>

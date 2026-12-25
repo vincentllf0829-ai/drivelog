@@ -70,13 +70,44 @@ export default function OverviewView({
   const reminderAlert = useMemo(() => {
     let overdue = 0;
     let soon = 0;
+    const order = { overdue: 0, soon: 1 };
+    const items = [];
     reminders.forEach((r) => {
       const ev = evaluateReminder(r, currentOdo);
-      if (ev.status === 'overdue') overdue++;
-      else if (ev.status === 'soon') soon++;
+      if (ev.status === 'overdue') {
+        overdue++;
+        items.push({ ...r, eval: ev });
+      } else if (ev.status === 'soon') {
+        soon++;
+        items.push({ ...r, eval: ev });
+      }
     });
-    return { overdue, soon };
-  }, [reminders, currentOdo]);
+    items.sort((a, b) => {
+      const d = (order[a.eval.status] ?? 9) - (order[b.eval.status] ?? 9);
+      if (d !== 0) return d;
+      if (a.eval.daysLeft !== null && b.eval.daysLeft !== null && a.eval.daysLeft !== b.eval.daysLeft) {
+        return a.eval.daysLeft - b.eval.daysLeft;
+      }
+      return (a.eval.kmLeft ?? 999999) - (b.eval.kmLeft ?? 999999);
+    });
+    const parts = items.map((r) => {
+      const ev = r.eval;
+      const prefix = ev.status === 'overdue' ? `[${t('remStatusOverdue')}]` : `[${t('remStatusSoon')}]`;
+      const due = [];
+      if (ev.daysLeft !== null) {
+        if (ev.daysLeft === 0) due.push(t('remDueToday'));
+        else if (ev.daysLeft > 0) due.push(`${ev.daysLeft} ${t('remDaysLeft')}`);
+        else due.push(`${Math.abs(ev.daysLeft)} ${t('remDaysOver')}`);
+      }
+      if (ev.kmLeft !== null) {
+        if (ev.kmLeft >= 0) due.push(`${formatNumber(ev.kmLeft)} ${t('remKmLeft')}`);
+        else due.push(`${formatNumber(Math.abs(ev.kmLeft))} ${t('remKmOver')}`);
+      }
+      return due.length > 0 ? `${prefix} ${r.title} (${due.join(' · ')})` : `${prefix} ${r.title}`;
+    });
+    const marqueeText = parts.join('   ·   ');
+    return { overdue, soon, items, marqueeText, textLen: marqueeText.length };
+  }, [reminders, currentOdo, t]);
 
   const recentFeed = useMemo(() => {
     const all = [
@@ -172,21 +203,27 @@ export default function OverviewView({
         </div>
       </div>
 
-      {/* Overdue / Due Soon Alert Banner */}
-      {(reminderAlert.overdue > 0 || reminderAlert.soon > 0) && (
+      {/* Overdue / Due Soon Marquee Banner (Current Vehicle, below Hero Card) */}
+      {reminderAlert.items.length > 0 && (
         <button
-          className={`alert-banner ${reminderAlert.overdue > 0 ? 'overdue' : 'soon'}`}
+          type="button"
+          id="hero-reminder-marquee"
+          className={`rem-marquee-banner ${reminderAlert.overdue > 0 ? 'overdue' : 'soon'}`}
           onClick={() => onNavigate('reminders')}
+          aria-label={t('navReminders')}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-            <AlertTriangle size={18} />
-            <span>
-              {reminderAlert.overdue > 0
-                ? `${reminderAlert.overdue} ${t('overdueAlerts')}`
-                : `${reminderAlert.soon} ${t('dueSoonAlerts')}`}
-            </span>
+          <span className="rem-marquee-icon">
+            <AlertTriangle size={16} />
           </span>
-          <ChevronRight size={18} />
+          <div className="rem-marquee-viewport">
+            <div className="rem-marquee-track" style={{ animationDuration: `${Math.max(12, reminderAlert.textLen * 0.24)}s` }}>
+              <span className="rem-marquee-segment">{reminderAlert.marqueeText}</span>
+              <span className="rem-marquee-sep" aria-hidden="true">•</span>
+              <span className="rem-marquee-segment" aria-hidden="true">{reminderAlert.marqueeText}</span>
+              <span className="rem-marquee-sep" aria-hidden="true">•</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="rem-marquee-arrow" />
         </button>
       )}
 

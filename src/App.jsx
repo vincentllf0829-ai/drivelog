@@ -277,8 +277,43 @@ export default function App() {
     setSwitcherOpen(false);
   };
 
-  const handleSaveVehicle = async (vehicle) => {
+  const handleSaveVehicle = async (vehicle, expiryDates = {}) => {
     await putItem('vehicles', vehicle);
+    const autoSpecs = [
+      { type: 'road_tax', date: expiryDates.roadTaxDate, title: t('remRoadTaxTitle') },
+      { type: 'insurance', date: expiryDates.insuranceDate, title: t('remInsuranceTitle') },
+      { type: 'inspection', date: expiryDates.inspectionDate, title: t('remInspectionTitle') },
+    ];
+    for (const spec of autoSpecs) {
+      if (!spec.date) continue;
+      const existing = reminders.find(
+        (r) => r.vehicleId === vehicle.id && !r.completed && r.type === spec.type
+      );
+      if (existing) {
+        await putItem('reminders', {
+          ...existing,
+          dueDate: spec.date,
+          repeatMonths: existing.repeatMonths || 12,
+        });
+      } else {
+        await putItem('reminders', {
+          id: uid('rem'),
+          vehicleId: vehicle.id,
+          title: spec.title,
+          type: spec.type,
+          dueDate: spec.date,
+          dueOdometer: '',
+          repeatKm: '',
+          repeatMonths: 12,
+          vendor: '',
+          lat: '',
+          lng: '',
+          mapsUrl: '',
+          completed: false,
+          notes: '',
+        });
+      }
+    }
     await saveSetting('activeVehicleId', vehicle.id);
     await saveSetting('initialized', true);
     await reloadFromDb();
@@ -759,7 +794,13 @@ export default function App() {
                 soonCount={allSoonCount}
                 showVehicleName={vehicles.length > 1}
                 t={t}
-                onMarkDone={(item) => handleMarkReminderDone(item, false)}
+                onSelectItem={(item) => {
+                  if (item?.vehicleId && item.vehicleId !== activeVehicle?.id) {
+                    handleUpdateSetting('activeVehicleId', item.vehicleId);
+                  }
+                  setRemindersOpen(false);
+                  setTab('reminders');
+                }}
                 onManage={() => {
                   setRemindersOpen(false);
                   setTab('reminders');
@@ -996,6 +1037,11 @@ export default function App() {
       {vehicleModal && (
         <VehicleModal
           vehicle={vehicleModal.vehicle}
+          existingReminders={
+            vehicleModal.vehicle
+              ? reminders.filter((r) => r.vehicleId === vehicleModal.vehicle.id && !r.completed)
+              : []
+          }
           canDelete={vehicles.length > 1}
           t={t}
           onSave={handleSaveVehicle}

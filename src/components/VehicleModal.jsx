@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Trash2, ChevronRight } from 'lucide-react';
+import { X, Trash2, ChevronRight, Calendar } from 'lucide-react';
 import { FUEL_TYPES } from '../constants';
 import { findBrandByName } from '../data/carBrands';
 import { uid } from '../db';
@@ -9,6 +9,7 @@ import CustomSelect from './CustomSelect';
 
 export default function VehicleModal({
   vehicle,
+  existingReminders = [],
   canDelete,
   t,
   onSave,
@@ -17,6 +18,12 @@ export default function VehicleModal({
 }) {
   const isEdit = Boolean(vehicle?.id);
   const initialBrand = vehicle?.brand || '';
+
+  const findDueDate = (type) => {
+    const match = existingReminders.find((r) => !r.completed && r.type === type && r.dueDate);
+    return match?.dueDate || '';
+  };
+
   const [name, setName] = useState(vehicle?.name || '');
   const [plate, setPlate] = useState(vehicle?.plate || '');
   const [brand, setBrand] = useState(initialBrand);
@@ -27,22 +34,32 @@ export default function VehicleModal({
   const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
   const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
+  const [roadTaxDate, setRoadTaxDate] = useState(() => findDueDate('road_tax'));
+  const [insuranceDate, setInsuranceDate] = useState(() => findDueDate('insurance'));
+  const [inspectionDate, setInspectionDate] = useState(() => findDueDate('inspection'));
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSave({
-      id: vehicle?.id || uid('veh'),
-      name: name.trim(),
-      plate: plate.trim().toUpperCase(),
-      brand: brand.trim(),
-      year: Number(year) || new Date().getFullYear(),
-      initialOdometer: Number(initialOdometer) || 0,
-      tankCapacity: Number(tankCapacity) || 40,
-      fuelType,
-      color: vehicle?.color || '',
-    });
+    onSave(
+      {
+        id: vehicle?.id || uid('veh'),
+        name: name.trim(),
+        plate: plate.trim().toUpperCase(),
+        brand: brand.trim(),
+        year: Number(year) || new Date().getFullYear(),
+        initialOdometer: Number(initialOdometer) || 0,
+        tankCapacity: Number(tankCapacity) || 40,
+        fuelType,
+        color: vehicle?.color || '',
+      },
+      {
+        roadTaxDate: roadTaxDate.trim(),
+        insuranceDate: insuranceDate.trim(),
+        inspectionDate: inspectionDate.trim(),
+      }
+    );
   };
 
   return (
@@ -56,43 +73,52 @@ export default function VehicleModal({
         </div>
 
         <div className="modal-body">
-          <div className="field">
-            <label className="field-label">{t('vehicleName')} *</label>
-            <input
-              className="input"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t('vehicleNamePlaceholder')}
-            />
+          {/* Brand (left) & Model/Name (right) on the same row */}
+          <div className="field-grid-brand-model">
+            <div className="field">
+              <label className="field-label">{t('brand')}</label>
+              <button
+                type="button"
+                id="vehicle-brand-picker-btn"
+                className="brand-select-btn compact"
+                onClick={() => setBrandPickerOpen(true)}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                  <BrandLogo brand={isCustomBrand ? '' : brand} size={26} />
+                  <span
+                    style={{
+                      fontWeight: brand || isCustomBrand ? 700 : 500,
+                      fontSize: 13.5,
+                      color: brand || isCustomBrand ? 'var(--text)' : 'var(--text-muted)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {isCustomBrand
+                      ? brand || t('otherBrand')
+                      : brand || t('selectBrandShort')}
+                  </span>
+                </span>
+                <ChevronRight size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+              </button>
+            </div>
+
+            <div className="field">
+              <label className="field-label">{t('vehicleName')} *</label>
+              <input
+                className="input"
+                id="vehicle-name-input"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('vehicleNamePlaceholder')}
+              />
+            </div>
           </div>
 
-          <div className="field">
-            <label className="field-label">{t('brand')}</label>
-            <button
-              type="button"
-              id="vehicle-brand-picker-btn"
-              className="brand-select-btn"
-              onClick={() => setBrandPickerOpen(true)}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <BrandLogo brand={isCustomBrand ? '' : brand} size={32} />
-                <span
-                  style={{
-                    fontWeight: brand || isCustomBrand ? 700 : 500,
-                    color: brand || isCustomBrand ? 'var(--text)' : 'var(--text-muted)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {isCustomBrand ? `${t('otherBrand')}${brand ? ` · ${brand}` : ''}` : brand || t('selectBrandPh')}
-                </span>
-              </span>
-              <ChevronRight size={18} color="var(--text-muted)" />
-            </button>
-
-            {isCustomBrand && (
+          {isCustomBrand && (
+            <div className="field" style={{ marginTop: -4 }}>
               <input
                 id="vehicle-custom-brand-input"
                 className="input"
@@ -100,10 +126,9 @@ export default function VehicleModal({
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder={t('customBrandPlaceholder')}
-                style={{ marginTop: 4 }}
               />
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="field-grid-2">
             <div className="field">
@@ -156,6 +181,47 @@ export default function VehicleModal({
               value={initialOdometer}
               onChange={(e) => setInitialOdometer(e.target.value)}
             />
+          </div>
+
+          {/* Optional Renewal Dates (auto-create/sync annual reminders) */}
+          <div className="vehicle-dates-box">
+            <div className="vehicle-dates-header">
+              <Calendar size={14} color="var(--accent)" />
+              <span>{t('vehicleDatesSection')}</span>
+            </div>
+            <div className="vehicle-dates-grid">
+              <div className="field">
+                <label className="field-label">{t('roadTaxExpiry')}</label>
+                <input
+                  type="date"
+                  id="vehicle-roadtax-date"
+                  className="input num"
+                  value={roadTaxDate}
+                  onChange={(e) => setRoadTaxDate(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">{t('insuranceExpiry')}</label>
+                <input
+                  type="date"
+                  id="vehicle-insurance-date"
+                  className="input num"
+                  value={insuranceDate}
+                  onChange={(e) => setInsuranceDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="field" style={{ marginTop: 8 }}>
+              <label className="field-label">{t('inspectionDate')}</label>
+              <input
+                type="date"
+                id="vehicle-inspection-date"
+                className="input num"
+                value={inspectionDate}
+                onChange={(e) => setInspectionDate(e.target.value)}
+              />
+            </div>
+            <div className="vehicle-dates-hint">{t('vehicleDatesHint')}</div>
           </div>
         </div>
 

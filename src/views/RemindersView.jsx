@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Bell, Plus, CheckCircle2, Calendar, Gauge, Repeat, Wrench, ChevronLeft } from 'lucide-react';
+import { Bell, Plus, Calendar, Gauge, Repeat, Wrench, ChevronLeft } from 'lucide-react';
 import { evaluateReminder, formatNumber } from '../utils/calculations';
 import { getReminderTypeLabel } from '../constants';
 import MapsLink from '../components/MapsLink';
@@ -182,14 +182,6 @@ export default function RemindersView({
                     style={{ display: 'flex', gap: 8, marginTop: 13 }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      style={{ flex: 1 }}
-                      onClick={() => onMarkDone(r, false)}
-                    >
-                      <CheckCircle2 size={15} />
-                      {t('remMarkDone')}
-                    </button>
                     <button
                       className="btn btn-primary btn-sm"
                       style={{ flex: 1 }}

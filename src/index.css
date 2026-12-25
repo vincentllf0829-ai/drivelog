@@ -760,6 +760,88 @@ button {
   color: var(--warn);
 }
 
+/* Reminder Marquee Banner (below Hero Card) */
+.rem-marquee-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  font-weight: 700;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease;
+}
+
+.rem-marquee-banner:active {
+  transform: scale(0.99);
+}
+
+.rem-marquee-banner.overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(220, 38, 38, 0.16);
+}
+
+.rem-marquee-banner.soon {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: rgba(217, 119, 6, 0.18);
+}
+
+.rem-marquee-icon,
+.rem-marquee-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rem-marquee-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+}
+
+.rem-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: remMarquee 16s linear infinite;
+}
+
+.rem-marquee-banner:hover .rem-marquee-track,
+.rem-marquee-banner:active .rem-marquee-track {
+  animation-play-state: paused;
+}
+
+.rem-marquee-segment {
+  display: inline-block;
+  padding-right: 18px;
+}
+
+.rem-marquee-sep {
+  display: inline-block;
+  padding-right: 18px;
+  opacity: 0.5;
+}
+
+@keyframes remMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
 /* Quick Action Row */
 .quick-strip {
   display: grid;
@@ -1931,6 +2013,62 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--surface);
 }
 
+.field-grid-brand-model {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.brand-select-btn.compact {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 12px;
+  gap: 6px;
+}
+
+.field-grid-brand-model .input {
+  height: 44px;
+}
+
+.vehicle-dates-box {
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.vehicle-dates-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.vehicle-dates-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.vehicle-dates-box .input[type='date'] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+}
+
+.vehicle-dates-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
 .brand-picker-sheet {
   height: 82vh;
   max-height: 760px;
@@ -2347,20 +2485,40 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--accent);
 }
 
-.rem-popover-done-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  transition: background 0.14s ease, color 0.14s ease;
+.rem-popover-item-btn {
+  width: 100%;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
-.rem-popover-done-btn:hover {
-  background: var(--accent-soft);
+.rem-popover-item-btn:hover,
+.rem-popover-item-btn:active {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.rem-popover-item-arrow {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.rem-popover-empty-btn {
+  width: 100%;
+  border-radius: 12px;
+  transition: background 0.14s ease;
+}
+
+.rem-popover-empty-btn:hover {
+  background: var(--surface-hover);
+}
+
+.rem-popover-more-btn {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.rem-popover-more-btn:hover {
+  background: var(--surface-hover);
   color: var(--accent);
 }
 
