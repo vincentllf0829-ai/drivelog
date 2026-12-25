@@ -48,6 +48,7 @@ import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
 import VehiclesManagerModal from './components/VehiclesManagerModal';
 import RemindersPopover from './components/RemindersPopover';
+import CategoriesManagerModal from './components/CategoriesManagerModal';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
 
@@ -79,6 +80,7 @@ export default function App() {
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [vehiclesManagerOpen, setVehiclesManagerOpen] = useState(false);
   const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
+  const [categoriesManagerOpen, setCategoriesManagerOpen] = useState(false);
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -880,6 +882,7 @@ export default function App() {
                 onQuickAdd={(type) => setFormState({ type, record: null })}
                 onEditRecord={(type, record) => setFormState({ type, record })}
                 onSelectVehicle={handleSelectVehicle}
+                onEditVehicle={(v) => setVehicleModal({ vehicle: v })}
                 onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onClearSample={handleClearSampleOrAll}
               />
@@ -941,6 +944,7 @@ export default function App() {
                 onOpenVehicles={() => setVehiclesManagerOpen(true)}
                 onOpenReminders={() => setTab('reminders')}
                 onOpenPlaces={(kind) => setPlacesModalKind(kind)}
+                onOpenCategories={() => setCategoriesManagerOpen(true)}
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => setCloudSyncOpen(true)}
                 onUpdateSetting={handleUpdateSetting}
@@ -962,14 +966,14 @@ export default function App() {
           className={`nav-item ${tab === 'home' ? 'active' : ''}`}
           onClick={() => setTab('home')}
         >
-          <Home size={21} />
+          <Home size={21} strokeWidth={tab === 'home' ? 2.5 : 1.85} />
           <span>{t('navHome')}</span>
         </button>
         <button
           className={`nav-item ${tab === 'log' ? 'active' : ''}`}
           onClick={() => setTab('log')}
         >
-          <List size={21} />
+          <List size={21} strokeWidth={tab === 'log' ? 2.5 : 1.85} />
           <span>{t('navLog')}</span>
         </button>
 
@@ -988,7 +992,7 @@ export default function App() {
           className={`nav-item ${tab === 'stats' ? 'active' : ''}`}
           onClick={() => setTab('stats')}
         >
-          <BarChart3 size={21} />
+          <BarChart3 size={21} strokeWidth={tab === 'stats' ? 2.5 : 1.85} />
           <span>{t('navStats')}</span>
         </button>
         <button
@@ -996,7 +1000,7 @@ export default function App() {
           className={`nav-item ${tab === 'settings' || tab === 'reminders' ? 'active' : ''}`}
           onClick={() => setTab('settings')}
         >
-          <User size={21} />
+          <User size={21} strokeWidth={tab === 'settings' || tab === 'reminders' ? 2.5 : 1.85} />
           <span>{t('navProfile')}</span>
           {overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}
         </button>
@@ -1055,6 +1059,16 @@ export default function App() {
           onDeletePlace={handleDeletePlace}
           onSyncHistory={handleSyncHistoryPlaces}
           onClose={() => setPlacesModalKind(null)}
+        />
+      )}
+
+      {categoriesManagerOpen && (
+        <CategoriesManagerModal
+          customCategories={settings.categories || null}
+          lang={lang}
+          t={t}
+          onSaveCategories={(nextCategories) => handleUpdateSetting('categories', nextCategories)}
+          onClose={() => setCategoriesManagerOpen(false)}
         />
       )}
 

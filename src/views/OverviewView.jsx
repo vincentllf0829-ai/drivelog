@@ -11,6 +11,7 @@ import {
   Paperclip,
   Plus,
   Sparkles,
+  Pencil,
 } from 'lucide-react';
 import {
   formatEconomy,
@@ -45,6 +46,7 @@ export default function OverviewView({
   onQuickAdd,
   onEditRecord,
   onSelectVehicle,
+  onEditVehicle,
   onAddVehicle,
   onClearSample,
 }) {
@@ -273,16 +275,32 @@ export default function OverviewView({
             return (
               <div
                 key={v.id}
-                className="hero-carousel-slide vehicle-hero"
+                role="button"
+                tabIndex={0}
+                className="hero-carousel-slide vehicle-hero hero-clickable"
                 data-vehicle-id={v.id}
+                aria-label={`${t('editVehicle')}: ${formatVehicleDisplayName(v)}`}
+                onClick={() => onEditVehicle?.(v)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onEditVehicle?.(v);
+                  }
+                }}
                 style={{
                   background: getBrandHeroGradient(v.brand || v.name),
+                  cursor: 'pointer',
                 }}
               >
                 <BrandLogo brand={v.brand || v.name} size={84} heroIcon />
                 <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
-                    {v.plate && <div className="plate-badge">{v.plate}</div>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {v.plate && <div className="plate-badge">{v.plate}</div>}
+                      <span className="hero-edit-hint" aria-hidden="true">
+                        <Pencil size={11} />
+                      </span>
+                    </div>
                     <h1 className="hero-vehicle-name">{formatVehicleDisplayName(v)}</h1>
                     <div className="hero-vehicle-meta">
                       {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
@@ -410,11 +428,13 @@ export default function OverviewView({
           </div>
           <div className="kpi-sub kpi-sub-minmax num">
             <span className="kpi-eco-min">
-              {t('minEconomy')} {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
+              {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}{' '}
+              {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
             </span>
             <span className="kpi-eco-sep">·</span>
             <span className="kpi-eco-max">
-              {t('maxEconomy')} {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
+              {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}{' '}
+              {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
             </span>
           </div>
         </button>
@@ -571,7 +591,7 @@ export default function OverviewView({
 
               if (item.kind === 'expense' || item.kind === 'service') {
                 const isSrv = item.kind === 'service';
-                const cat = getCategoryMeta(r.category, item.kind, lang);
+                const cat = getCategoryMeta(r.category, item.kind, lang, settings.categories, r.customLabel);
                 return (
                   <div
                     key={item.id}
@@ -617,7 +637,7 @@ export default function OverviewView({
                 );
               }
 
-              const plat = getPlatformMeta(r.platform, lang);
+              const plat = getPlatformMeta(r.platform, lang, settings.categories, r.customLabel);
               return (
                 <button
                   key={item.id}

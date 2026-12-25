@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation, ChevronDown, Check } from 'lucide-react';
+import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation, ChevronDown, Check, Map as MapIcon } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
@@ -30,6 +30,7 @@ export default function LocationField({
   listId = 'place-suggestions',
   showPills = true,
   hideMapsBtn = false,
+  onOpenMapPicker = null,
   hasError = false,
   errorMessage = '',
   t,
@@ -419,6 +420,17 @@ export default function LocationField({
           placeholder={placeholder}
           autoComplete="off"
         />
+        {onOpenMapPicker && (
+          <button
+            type="button"
+            className="locate-btn"
+            onClick={onOpenMapPicker}
+            title={t('pickOnMapBtn')}
+            aria-label={t('pickOnMapBtn')}
+          >
+            <MapIcon size={17} />
+          </button>
+        )}
         <button
           type="button"
           className="locate-btn"
