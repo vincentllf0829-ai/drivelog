@@ -189,6 +189,11 @@ const dict = {
     remKmLeft: 'km 后',
     remKmOver: 'km 超期',
     remDueToday: '今天到期',
+    remAllClear: '一切正常',
+    remAllClearSub: '所有车辆暂无待办提醒',
+    remAllGoodBadge: '正常',
+    remManageLink: '管理提醒',
+    remMoreItems: '项待办提醒',
 
     // Analytics
     range1M: '近1月',
@@ -494,6 +499,11 @@ const dict = {
     remKmLeft: 'km left',
     remKmOver: 'km overdue',
     remDueToday: 'Due today',
+    remAllClear: 'All clear',
+    remAllClearSub: 'No pending reminders across your vehicles',
+    remAllGoodBadge: 'OK',
+    remManageLink: 'Manage reminders',
+    remMoreItems: 'more active',
 
     // Analytics
     range1M: '1M',

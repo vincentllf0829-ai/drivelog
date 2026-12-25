@@ -47,6 +47,7 @@ import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
 import BrandLogo from './components/BrandLogo';
+import RemindersPopover from './components/RemindersPopover';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 
 export default function App() {
@@ -79,6 +80,7 @@ export default function App() {
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const [toast, setToast] = useState('');
 
   const lang = settings.lang || 'zh';
@@ -99,10 +101,18 @@ export default function App() {
     document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light';
   }, [settings.theme]);
 
-  // Reset scroll position when navigating between tabs
+  // Reset scroll position and popovers when navigating between tabs
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    setSwitcherOpen(false);
+    setRemindersOpen(false);
   }, [tab]);
+
+  const normalizeSettings = (s = {}) => ({
+    ...s,
+    currency: s.currency === 'SGD' ? 'SGD' : 'RM',
+    fuelUnit: s.fuelUnit === 'l_100km' ? 'l_100km' : 'km_l',
+  });
 
   const reloadFromDb = useCallback(async () => {
     const data = await loadAllData();
@@ -113,7 +123,7 @@ export default function App() {
     setReminders(data.reminders);
     setPlaces(data.places || []);
     setReceipts(data.receipts);
-    setSettings(data.settings);
+    setSettings(normalizeSettings(data.settings));
     return data;
   }, []);
 
@@ -145,7 +155,7 @@ export default function App() {
           setReminders(data.reminders);
           setPlaces(data.places || []);
           setReceipts(data.receipts);
-          setSettings(data.settings);
+          setSettings(normalizeSettings(data.settings));
         }
       } finally {
         if (mounted) setLoading(false);
@@ -188,6 +198,54 @@ export default function App() {
   const overdueCount = useMemo(() => {
     return vReminders.filter((r) => evaluateReminder(r, currentOdo).status === 'overdue').length;
   }, [vReminders, currentOdo]);
+
+  // All-vehicle reminder summary for the topbar bell badge & floating card
+  const allVehicleOdoMap = useMemo(() => {
+    const map = {};
+    vehicles.forEach((v) => {
+      map[v.id] = getCurrentOdometer(
+        v,
+        refuels.filter((r) => r.vehicleId === v.id),
+        expenses.filter((e) => e.vehicleId === v.id),
+        incomes.filter((i) => i.vehicleId === v.id)
+      );
+    });
+    return map;
+  }, [vehicles, refuels, expenses, incomes]);
+
+  const allActiveReminders = useMemo(() => {
+    const vNameMap = Object.fromEntries(vehicles.map((v) => [v.id, v.name]));
+    const order = { overdue: 0, soon: 1, upcoming: 2 };
+    return reminders
+      .filter((r) => !r.completed)
+      .map((r) => ({
+        ...r,
+        vehicleName: vNameMap[r.vehicleId] || '',
+        vehicleOdo: allVehicleOdoMap[r.vehicleId] ?? currentOdo,
+        eval: evaluateReminder(r, allVehicleOdoMap[r.vehicleId] ?? currentOdo),
+      }))
+      .sort((a, b) => {
+        const diff = (order[a.eval.status] ?? 9) - (order[b.eval.status] ?? 9);
+        if (diff !== 0) return diff;
+        if (a.eval.daysLeft !== null && b.eval.daysLeft !== null && a.eval.daysLeft !== b.eval.daysLeft) {
+          return a.eval.daysLeft - b.eval.daysLeft;
+        }
+        if (a.eval.kmLeft !== null && b.eval.kmLeft !== null && a.eval.kmLeft !== b.eval.kmLeft) {
+          return a.eval.kmLeft - b.eval.kmLeft;
+        }
+        return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      });
+  }, [reminders, vehicles, allVehicleOdoMap, currentOdo]);
+
+  const allOverdueCount = useMemo(
+    () => allActiveReminders.filter((r) => r.eval.status === 'overdue').length,
+    [allActiveReminders]
+  );
+
+  const allSoonCount = useMemo(
+    () => allActiveReminders.filter((r) => r.eval.status === 'soon').length,
+    [allActiveReminders]
+  );
 
   // Setting updates
   const handleUpdateSetting = async (key, value) => {
@@ -323,46 +381,49 @@ export default function App() {
 
   // Reminder Mark Done (+ optional auto-recurrence & log entry)
   const handleMarkReminderDone = async (rem, alsoLog) => {
-    await putItem('reminders', { ...rem, completed: true, completedAt: todayIso() });
-    if (rem.repeatKm || rem.repeatMonths) {
+    const { vehicleName: _vn, vehicleOdo: _vo, eval: _ev, ...cleanRem } = rem;
+    const targetOdo = allVehicleOdoMap[cleanRem.vehicleId] ?? currentOdo;
+    await putItem('reminders', { ...cleanRem, completed: true, completedAt: todayIso() });
+    if (cleanRem.repeatKm || cleanRem.repeatMonths) {
       const next = {
         id: uid('rem'),
-        vehicleId: rem.vehicleId,
-        title: rem.title,
-        type: rem.type,
-        dueDate: rem.repeatMonths ? addMonthsIso(todayIso(), rem.repeatMonths) : '',
-        dueOdometer: rem.repeatKm ? Math.max(currentOdo, Number(rem.dueOdometer) || 0) + Number(rem.repeatKm) : '',
-        repeatKm: rem.repeatKm || '',
-        repeatMonths: rem.repeatMonths || '',
-        vendor: rem.vendor || '',
-        lat: rem.lat ?? '',
-        lng: rem.lng ?? '',
-        mapsUrl: rem.mapsUrl || '',
+        vehicleId: cleanRem.vehicleId,
+        title: cleanRem.title,
+        type: cleanRem.type,
+        dueDate: cleanRem.repeatMonths ? addMonthsIso(todayIso(), cleanRem.repeatMonths) : '',
+        dueOdometer: cleanRem.repeatKm ? Math.max(targetOdo, Number(cleanRem.dueOdometer) || 0) + Number(cleanRem.repeatKm) : '',
+        repeatKm: cleanRem.repeatKm || '',
+        repeatMonths: cleanRem.repeatMonths || '',
+        vendor: cleanRem.vendor || '',
+        lat: cleanRem.lat ?? '',
+        lng: cleanRem.lng ?? '',
+        mapsUrl: cleanRem.mapsUrl || '',
         completed: false,
-        notes: rem.notes || '',
+        notes: cleanRem.notes || '',
       };
       await putItem('reminders', next);
     }
     await reloadFromDb();
     if (alsoLog) {
-      const isExpenseType = rem.type === 'insurance' || rem.type === 'road_tax';
+      const isExpenseType = cleanRem.type === 'insurance' || cleanRem.type === 'road_tax';
       setFormState({
         type: isExpenseType ? 'expense' : 'service',
         record: {
-          vehicleId: rem.vehicleId,
+          vehicleId: cleanRem.vehicleId,
           date: todayIso(),
-          odometer: currentOdo || '',
-          category: isExpenseType ? rem.type : rem.type === 'custom' ? 'general_service' : rem.type,
-          vendor: rem.vendor || '',
-          lat: rem.lat ?? '',
-          lng: rem.lng ?? '',
-          mapsUrl: rem.mapsUrl || '',
-          notes: rem.title,
+          odometer: targetOdo || '',
+          category: isExpenseType ? cleanRem.type : cleanRem.type === 'custom' ? 'general_service' : cleanRem.type,
+          vendor: cleanRem.vendor || '',
+          lat: cleanRem.lat ?? '',
+          lng: cleanRem.lng ?? '',
+          mapsUrl: cleanRem.mapsUrl || '',
+          notes: cleanRem.title,
         },
       });
     } else {
       showToast(t('savedToast'));
     }
+    maybeAutoSyncCloud();
   };
 
   // Drivvo CSV Import handler
@@ -606,7 +667,10 @@ export default function App() {
             {activeVehicle ? (
               <button
                 className="vehicle-pill"
-                onClick={() => setSwitcherOpen((v) => !v)}
+                onClick={() => {
+                  setRemindersOpen(false);
+                  setSwitcherOpen((v) => !v);
+                }}
                 id="vehicle-switcher-btn"
               >
                 <BrandLogo brand={activeVehicle.brand || activeVehicle.name} size={22} />
@@ -662,7 +726,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="topbar-actions">
+          <div className="topbar-actions" style={{ position: 'relative' }}>
             <button
               className="lang-chip"
               onClick={() => handleUpdateSetting('lang', lang === 'zh' ? 'en' : 'zh')}
@@ -673,15 +737,36 @@ export default function App() {
             <button
               id="topbar-reminders-btn"
               className="icon-btn topbar-rem-btn"
-              onClick={() => setTab('reminders')}
+              onClick={() => {
+                setSwitcherOpen(false);
+                setRemindersOpen((v) => !v);
+              }}
               aria-label={t('navReminders')}
+              aria-expanded={remindersOpen}
               title={t('navReminders')}
             >
               <Bell size={19} />
-              {overdueCount > 0 && (
-                <span className="topbar-rem-badge num">{overdueCount}</span>
-              )}
+              {allOverdueCount > 0 ? (
+                <span className="topbar-rem-badge num">{allOverdueCount}</span>
+              ) : allSoonCount > 0 ? (
+                <span className="topbar-rem-dot" aria-hidden="true" />
+              ) : null}
             </button>
+            {remindersOpen && (
+              <RemindersPopover
+                items={allActiveReminders}
+                overdueCount={allOverdueCount}
+                soonCount={allSoonCount}
+                showVehicleName={vehicles.length > 1}
+                t={t}
+                onMarkDone={(item) => handleMarkReminderDone(item, false)}
+                onManage={() => {
+                  setRemindersOpen(false);
+                  setTab('reminders');
+                }}
+                onClose={() => setRemindersOpen(false)}
+              />
+            )}
           </div>
         </header>
 
