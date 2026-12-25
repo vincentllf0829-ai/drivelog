@@ -21,6 +21,7 @@ export const CAR_BRANDS = [
   B('Alpine', 'alpine', '#1D4ED8'),
   B('Aston Martin', 'aston-martin', '#065F46'),
   B('Audi', 'audi', '#111827', { popular: true }),
+  B('BAIC', 'baic', '#1F2937'),
   B('Bentley', 'bentley', '#1E3A2F'),
   B('BMW', 'bmw', '#0066B1', { popular: true }),
   B('Bugatti', 'bugatti', '#1D4ED8'),
@@ -38,6 +39,7 @@ export const CAR_BRANDS = [
   B('Daihatsu', 'daihatsu', '#DC2626', { popular: true }),
   B('Denza', 'denza', '#1E3A8A'),
   B('Dodge', 'dodge', '#B91C1C'),
+  B('Dongfeng', 'dongfeng', '#DC2626'),
   B('DS', 'ds', '#111827', { altSlug: 'ds-automobiles' }),
   B('Ducati', 'ducati', '#CC0000'),
   B('Ferrari', 'ferrari', '#DC0000'),
@@ -61,10 +63,12 @@ export const CAR_BRANDS = [
   B('Infiniti', 'infiniti', '#1F2937'),
   B('Isuzu', 'isuzu', '#DC2626', { popular: true }),
   B('Iveco', 'iveco', '#0051A2'),
+  B('JAC', 'jac', '#B91C1C'),
   B('Jaecoo', 'jaecoo', '#1F2937'),
   B('Jaguar', 'jaguar', '#111827'),
   B('Jeep', 'jeep', '#1F2937'),
   B('Jetour', 'jetour', '#1E40AF'),
+  B('JMC', 'jmc', '#DC2626'),
   B('Kawasaki', 'kawasaki', '#16A34A'),
   B('KGM', 'kgm', '#1E3A8A', { altSlug: 'ssangyong', monogram: 'KGM' }),
   B('Kia', 'kia', '#05141F', { popular: true, monogram: 'KIA' }),
@@ -119,6 +123,7 @@ export const CAR_BRANDS = [
   B('Scania', 'scania', '#1E3A8A'),
   B('Scion', 'scion', '#374151'),
   B('Seat', 'seat', '#DC2626'),
+  B('Sinotruk', 'sinotruk', '#B91C1C'),
   B('Skoda', 'skoda', '#4BA82E'),
   B('Smart', 'smart', '#F59E0B'),
   B('SsangYong', 'ssangyong', '#1E3A8A'),
@@ -129,6 +134,7 @@ export const CAR_BRANDS = [
   B('Tata', 'tata', '#1D4ED8'),
   B('Tesla', 'tesla', '#E31937', { popular: true }),
   B('Toyota', 'toyota', '#EB0A1E', { popular: true }),
+  B('UD Trucks', 'ud-trucks', '#DC2626'),
   B('Vauxhall', 'vauxhall', '#DC2626'),
   B('Vespa', 'vespa', '#059669'),
   B('VinFast', 'vinfast', '#1D4ED8'),
@@ -160,13 +166,15 @@ export function getBrandLogoSources(brand) {
   const urls = [
     `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s1}.png`,
     `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`,
+    `https://cdn.simpleicons.org/${s1}`,
     `https://raw.githubusercontent.com/filippofilip95/car-logos-dataset/master/logos/thumb/${s1}.png`,
     `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/optimized/${s1}.png`,
   ];
   if (s2 !== s1) {
     urls.push(
       `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s2}.png`,
-      `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s2}-logo.svg`
+      `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s2}-logo.svg`,
+      `https://cdn.simpleicons.org/${s2}`
     );
   }
   return urls;

@@ -8,8 +8,7 @@ import {
   ChevronDown,
   Check,
   Car,
-  Moon,
-  Sun,
+  Bell,
 } from 'lucide-react';
 import {
   loadAllData,
@@ -672,13 +671,16 @@ export default function App() {
               {lang === 'zh' ? 'EN' : '中文'}
             </button>
             <button
-              className="icon-btn"
-              onClick={() =>
-                handleUpdateSetting('theme', settings.theme === 'dark' ? 'light' : 'dark')
-              }
-              aria-label="Toggle theme"
+              id="topbar-reminders-btn"
+              className="icon-btn topbar-rem-btn"
+              onClick={() => setTab('reminders')}
+              aria-label={t('navReminders')}
+              title={t('navReminders')}
             >
-              {settings.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              <Bell size={19} />
+              {overdueCount > 0 && (
+                <span className="topbar-rem-badge num">{overdueCount}</span>
+              )}
             </button>
           </div>
         </header>

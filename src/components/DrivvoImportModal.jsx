@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Upload, Download, CheckCircle2, FileSpreadsheet } from 'lucide-react';
 import { parseDrivvoCsv, generateSampleDrivvoCsv } from '../utils/drivvoImport';
+import CustomSelect from './CustomSelect';
 import { triggerDownload } from '../db';
 
 export default function DrivvoImportModal({
@@ -160,25 +161,28 @@ export default function DrivvoImportModal({
 
               <div className="field">
                 <label className="field-label">{t('targetVehicle')}</label>
-                <select
-                  className="select"
+                <CustomSelect
                   value={targetVehicleId}
-                  onChange={(e) => setTargetVehicleId(e.target.value)}
-                >
-                  {parsed.vehicles.length > 0 && (
-                    <option value="new">
-                      {t('createNewVehicle')} ({parsed.vehicles.map((v) => v.name).join(', ')})
-                    </option>
-                  )}
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} {v.plate ? `(${v.plate})` : ''}
-                    </option>
-                  ))}
-                  {parsed.vehicles.length === 0 && (
-                    <option value="new">{t('createNewVehicle')}</option>
-                  )}
-                </select>
+                  title={t('targetVehicle')}
+                  options={[
+                    ...(parsed.vehicles.length > 0
+                      ? [
+                          {
+                            value: 'new',
+                            label: `${t('createNewVehicle')} (${parsed.vehicles.map((v) => v.name).join(', ')})`,
+                          },
+                        ]
+                      : []),
+                    ...vehicles.map((v) => ({
+                      value: v.id,
+                      label: `${v.name}${v.plate ? ` (${v.plate})` : ''}`,
+                    })),
+                    ...(parsed.vehicles.length === 0
+                      ? [{ value: 'new', label: t('createNewVehicle') }]
+                      : []),
+                  ]}
+                  onChange={setTargetVehicleId}
+                />
               </div>
 
               {parsed.refuels.length > 0 && (

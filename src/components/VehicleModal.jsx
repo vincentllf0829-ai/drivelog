@@ -5,6 +5,7 @@ import { findBrandByName } from '../data/carBrands';
 import { uid } from '../db';
 import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
+import CustomSelect from './CustomSelect';
 
 export default function VehicleModal({
   vehicle,
@@ -138,17 +139,12 @@ export default function VehicleModal({
             </div>
             <div className="field">
               <label className="field-label">{t('defaultFuel')}</label>
-              <select
-                className="select"
+              <CustomSelect
                 value={fuelType}
-                onChange={(e) => setFuelType(e.target.value)}
-              >
-                {FUEL_TYPES.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
+                title={t('defaultFuel')}
+                options={FUEL_TYPES.map((f) => ({ value: f.id, label: f.label }))}
+                onChange={setFuelType}
+              />
             </div>
           </div>
 

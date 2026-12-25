@@ -107,8 +107,6 @@ export default function OverviewView({
 
   const receiptSet = useMemo(() => new Set(receipts.map((r) => r.id)), [receipts]);
 
-  const heroColor = activeVehicle?.color || '#0B7A75';
-
   return (
     <div className="page-content">
       {settings.isSampleData && (
@@ -128,11 +126,11 @@ export default function OverviewView({
         </div>
       )}
 
-      {/* Active Vehicle Hero Card */}
+      {/* Active Vehicle Hero Card (unified clean theme color) */}
       <div
         className="vehicle-hero"
         style={{
-          background: `linear-gradient(135deg, ${heroColor} 0%, #0f172a 145%)`,
+          background: 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)',
         }}
       >
         <div className="vehicle-hero-top">
