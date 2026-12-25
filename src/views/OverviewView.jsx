@@ -399,7 +399,7 @@ export default function OverviewView({
         <div className="kpi-card">
           <div className="kpi-top">
             <span className="kpi-label">{t('monthExpense')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
+            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
               <Fuel size={15} />
             </span>
           </div>
@@ -412,7 +412,7 @@ export default function OverviewView({
         <div className="kpi-card">
           <div className="kpi-top">
             <span className="kpi-label">{t('monthIncome')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--income-soft)', color: 'var(--income)' }}>
+            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
               <TrendingUp size={15} />
             </span>
           </div>
@@ -425,7 +425,7 @@ export default function OverviewView({
         <div className="kpi-card">
           <div className="kpi-top">
             <span className="kpi-label">{t('monthNet')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--expense-soft)', color: 'var(--expense)' }}>
+            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
               <Wallet size={15} />
             </span>
           </div>
