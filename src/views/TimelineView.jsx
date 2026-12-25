@@ -18,7 +18,6 @@ import {
   formatMonthLabel,
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
-import MapsLink from '../components/MapsLink';
 import StationLogo from '../components/StationLogo';
 
 const DEFAULT_FILTER = {
@@ -348,9 +347,6 @@ export default function TimelineView({
                             <div className="record-title-inline">
                               <span className="record-name-text">{r.station || t('typeRefuel')}</span>
                               <span className="tag fuel compact-tag">{r.fuelType}</span>
-                              {r.station && (
-                                <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
-                              )}
                             </div>
                           </div>
 
@@ -437,10 +433,7 @@ export default function TimelineView({
                             <div className="record-line-mid">
                               <span className="record-meta-inline">
                                 {r.vendor ? (
-                                  <>
-                                    <span className="record-vendor-text">{r.vendor}</span>
-                                    <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
-                                  </>
+                                  <span className="record-vendor-text">{r.vendor}</span>
                                 ) : null}
                               </span>
                               {r.odometer ? (

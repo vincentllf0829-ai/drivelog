@@ -1250,12 +1250,13 @@ button {
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
+  min-height: 22px;
 }
 
 .record-title-inline {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
   flex-wrap: nowrap;
@@ -1264,28 +1265,40 @@ button {
 .record-name-text {
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
 }
 
 .compact-tag {
-  padding: 1px 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 18px !important;
+  padding: 0 6px !important;
   font-size: 10px !important;
-  line-height: 1.35 !important;
+  line-height: 1 !important;
   flex-shrink: 0;
   white-space: nowrap;
 }
 
 .record-hours-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1;
   color: var(--text-secondary);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 999px;
   flex-shrink: 0;
   white-space: nowrap;
@@ -1297,11 +1310,15 @@ button {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  min-height: 20px;
 }
 
 .record-body .record-amount {
   white-space: nowrap;
   flex-shrink: 0;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
 }
 
 .record-meta-inline {
@@ -1310,6 +1327,7 @@ button {
   flex-wrap: wrap;
   gap: 5px;
   font-size: 11.5px;
+  line-height: 1.25;
   color: var(--text-muted);
   min-width: 0;
 }
@@ -1318,15 +1336,21 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 155px;
+  max-width: 200px;
+  line-height: 1.25;
 }
 
 .record-eco-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1;
   color: var(--income);
   background: var(--income-soft);
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 999px;
   flex-shrink: 0;
   white-space: nowrap;
@@ -1334,6 +1358,7 @@ button {
 
 .record-sub-inline {
   font-size: 11px;
+  line-height: 1.2;
   color: var(--text-muted);
   flex-shrink: 0;
   white-space: nowrap;
@@ -1345,6 +1370,7 @@ button {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  min-height: 18px;
 }
 
 .record-bot-left {
@@ -1361,6 +1387,7 @@ button {
 
 .record-note-text {
   font-size: 11.5px;
+  line-height: 1.25;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;

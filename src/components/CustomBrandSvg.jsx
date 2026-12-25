@@ -3,11 +3,8 @@
  * or flaky in open car-logo CDN datasets (e.g. Fuso, GAC, Aion, Hino, Jaecoo, Omoda,
  * Zeekr, Leapmotor, Neta, Denza, Foton, Maxus, Jetour, UD Trucks, Modenas, SYM, etc.).
  */
-import { EXTENDED_BRAND_SLUGS, renderExtendedBrandSvg } from './ExtendedBrandSvgs';
-
 export function hasCustomBrandSvg(slug = '') {
-  const s = String(slug || '').toLowerCase();
-  return CUSTOM_BRAND_SLUGS.has(s) || EXTENDED_BRAND_SLUGS.has(s);
+  return CUSTOM_BRAND_SLUGS.has(String(slug || '').toLowerCase());
 }
 
 const CUSTOM_BRAND_SLUGS = new Set([
@@ -52,6 +49,10 @@ const CUSTOM_BRAND_SLUGS = new Set([
   'jmc',
   'baic',
   'dongfeng',
+  'piaggio',
+  'range-rover',
+  'yamaha',
+  'kawasaki',
 ]);
 
 export default function CustomBrandSvg({ slug = '', size = 30 }) {
@@ -399,7 +400,43 @@ export default function CustomBrandSvg({ slug = '', size = 30 }) {
         </svg>
       );
 
+    case 'piaggio':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-label="Piaggio">
+          <polygon points="24,6 39,15 39,33 24,42 9,33 9,15" fill="#0284C7" stroke="#F8FAFC" strokeWidth="2" />
+          <path d="M18 33V16H27C30 16 32 18 32 21C32 24 30 26 27 26H18" fill="none" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'range-rover':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-label="Range Rover">
+          <ellipse cx="24" cy="24" rx="21" ry="13.5" fill="#005A2B" stroke="#E2E8F0" strokeWidth="2.2" />
+          <text x="24" y="21.5" textAnchor="middle" fill="#FFFFFF" fontSize="6.6" fontWeight="900" letterSpacing="0.8" fontFamily="system-ui,sans-serif">RANGE</text>
+          <text x="24" y="30" textAnchor="middle" fill="#FFFFFF" fontSize="6.6" fontWeight="900" letterSpacing="0.8" fontFamily="system-ui,sans-serif">ROVER</text>
+        </svg>
+      );
+
+    case 'yamaha':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-label="Yamaha">
+          <circle cx="24" cy="24" r="19" fill="#DC2626" stroke="#F8FAFC" strokeWidth="2" />
+          <line x1="24" y1="9" x2="24" y2="39" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="11" y1="31.5" x2="37" y2="16.5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="11" y1="16.5" x2="37" y2="31.5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="24" cy="24" r="3" fill="#DC2626" stroke="#FFFFFF" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'kawasaki':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-label="Kawasaki">
+          <circle cx="24" cy="24" r="19" fill="#111827" stroke="#22C55E" strokeWidth="2.6" />
+          <path d="M12 32L24 12L36 32M19 32L24 23L29 32" fill="none" stroke="#22C55E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
     default:
-      return renderExtendedBrandSvg(s, size);
+      return null;
   }
 }
