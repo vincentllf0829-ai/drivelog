@@ -59,52 +59,6 @@ export const FUEL_STATION_BRANDS = [
       'https://images.seeklogo.com/logo-png/1/1/bhpetrol-logo-png_seeklogo-19046.png',
     ],
   },
-  {
-    id: 'five',
-    name: 'Five',
-    match: /\bfive\b|5petrol/i,
-    color: '#D71920',
-    bg: '#FDECEC',
-    logoUrls: [
-      'https://www.google.com/s2/favicons?domain=5petrol.com&sz=128',
-    ],
-  },
-  {
-    id: 'esso',
-    name: 'Esso',
-    match: /\besso\b/i,
-    color: '#D71920',
-    bg: '#FDECEC',
-    logoUrls: [
-      'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Esso_textlogo.svg/250px-Esso_textlogo.svg.png',
-      'https://images.seeklogo.com/logo-png/4/2/esso-logo-png_seeklogo-49464.png',
-      'https://images.seeklogo.com/logo-png/4/1/esso-logo-png_seeklogo-49467.png',
-    ],
-  },
-  {
-    id: 'mobil',
-    name: 'Mobil',
-    match: /\bmobil\b/i,
-    color: '#D71920',
-    bg: '#FDECEC',
-    logoUrls: [
-      'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Mobil_logo.svg/330px-Mobil_logo.svg.png',
-      'https://images.seeklogo.com/logo-png/9/2/mobil-logo-png_seeklogo-93861.png',
-      'https://images.seeklogo.com/logo-png/9/1/mobil-logo-png_seeklogo-93864.png',
-    ],
-  },
-  {
-    id: 'total',
-    name: 'TotalEnergies',
-    match: /\btotal\b|totalenergies/i,
-    color: '#ED1C24',
-    bg: '#FDECEC',
-    logoUrls: [
-      'https://thumb.wikimedia.org/wikipedia/en/thumb/5/54/TotalEnergies_logo.svg/250px-TotalEnergies_logo.svg.png',
-      'https://images.seeklogo.com/logo-png/40/2/totalenergies-logo-png_seeklogo-405344.png',
-      'https://images.seeklogo.com/logo-png/40/1/totalenergies-logo-png_seeklogo-405344.png',
-    ],
-  },
 ];
 
 export function detectStationBrand(name = '') {
@@ -116,7 +70,7 @@ export function detectStationBrand(name = '') {
 export function isGenericStationName(name = '') {
   const s = String(name || '').trim().toLowerCase();
   if (!s) return true;
-  return ['petronas', 'shell', 'petron', 'caltex', 'bhpetrol', 'bhp', 'five', 'esso', 'mobil', 'totalenergies', 'other'].includes(s);
+  return ['petronas', 'shell', 'petron', 'caltex', 'bhpetrol', 'bhp', 'other'].includes(s);
 }
 
 const STATION_INITIAL_MAP = {
@@ -124,22 +78,14 @@ const STATION_INITIAL_MAP = {
   p: 'Petronas',
   c: 'Caltex',
   b: 'BHPetrol',
-  f: 'Five',
-  m: 'Mobil',
-  e: 'Esso',
-  t: 'TotalEnergies',
 };
 
 export const QUICK_STATION_PREFIXES = [
-  'Shell',
   'Petronas',
+  'Shell',
   'Petron',
   'Caltex',
   'BHPetrol',
-  'Five',
-  'Mobil',
-  'Esso',
-  'TotalEnergies',
 ];
 
 /**

@@ -28,6 +28,7 @@ import MapPickerModal from './MapPickerModal';
 import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
 import DatePickerField from './DatePickerField';
+import TimePickerField from './TimePickerField';
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -277,10 +278,28 @@ export default function RecordFormModal({
     }));
   };
 
+  const [totalIncomeHours, setTotalIncomeHours] = useState(() => {
+    if (recordType !== 'income' || !initialRecord) return '';
+    if (initialRecord.hours !== '' && initialRecord.hours != null && Number(initialRecord.hours) > 0) {
+      return String(initialRecord.hours);
+    }
+    if (Array.isArray(initialRecord.breakdown)) {
+      const sum = initialRecord.breakdown.reduce((acc, it) => acc + (Number(it?.hours) || 0), 0);
+      return sum > 0 ? String(Number(sum.toFixed(2))) : '';
+    }
+    return '';
+  });
+
+  const [todayDistance, setTodayDistance] = useState(() => {
+    if (recordType !== 'income' || !initialRecord) return '';
+    return initialRecord.distance !== '' && initialRecord.distance != null && Number(initialRecord.distance) > 0
+      ? String(initialRecord.distance)
+      : '';
+  });
+
   const incomeSummary = useMemo(() => {
     let totalAmount = 0;
     let totalTrips = 0;
-    let totalHours = 0;
     const filled = [];
     incomePlatforms.forEach((p) => {
       const e = incomeEntries[p.id];
@@ -288,10 +307,8 @@ export default function RecordFormModal({
       if (amt > 0) {
         const isNonTrip = isNonTripIncomePlatform(p.id);
         const tr = isNonTrip ? 0 : (parseInt(e?.trips, 10) || 0);
-        const hr = isNonTrip ? 0 : (parseFloat(e?.hours) || 0);
         totalAmount += amt;
         totalTrips += tr;
-        totalHours += hr;
         const baseName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
         const customName = p.id === getOtherCategoryId('income') ? String(e?.label || '').trim() : '';
         filled.push({
@@ -302,17 +319,20 @@ export default function RecordFormModal({
           bg: p.bg,
           amount: Number(amt.toFixed(2)),
           trips: tr,
-          hours: hr,
+          hours: 0,
         });
       }
     });
+    const mergedHours = parseFloat(totalIncomeHours) || 0;
+    const mergedDistance = parseFloat(todayDistance) || 0;
     return {
       totalAmount: Number(totalAmount.toFixed(2)),
       totalTrips,
-      totalHours: Number(totalHours.toFixed(2)),
+      totalHours: mergedHours > 0 ? Number(mergedHours.toFixed(2)) : 0,
+      totalDistance: mergedDistance > 0 ? Number(mergedDistance.toFixed(1)) : 0,
       filled,
     };
-  }, [incomePlatforms, incomeEntries, lang]);
+  }, [incomePlatforms, incomeEntries, totalIncomeHours, todayDistance, lang]);
 
   // Reminder fields
   const [remTitle, setRemTitle] = useState(initialRecord?.title || '');
@@ -626,7 +646,8 @@ export default function RecordFormModal({
         netAmount: totalAmt,
         trips: incomeSummary.totalTrips > 0 ? incomeSummary.totalTrips : '',
         hours: incomeSummary.totalHours > 0 ? incomeSummary.totalHours : '',
-        odometer: odometer ? parseFloat(odometer) : '',
+        distance: incomeSummary.totalDistance > 0 ? incomeSummary.totalDistance : '',
+        odometer: '',
         notes: notes.trim(),
         receiptIds,
         breakdown: cleanBreakdown,
@@ -687,7 +708,7 @@ export default function RecordFormModal({
 
           {/* Date & Time (non-reminder) */}
           {recordType !== 'reminder' && (
-            <div className={recordType === 'refuel' ? 'field-grid-2' : 'field-grid-2'}>
+            <div className={recordType === 'income' ? '' : 'field-grid-2'}>
               <div className="field">
                 <label className="field-label">{t('date')} *</label>
                 <DatePickerField
@@ -705,14 +726,14 @@ export default function RecordFormModal({
               {recordType === 'refuel' ? (
                 <div className="field">
                   <label className="field-label">{t('time')}</label>
-                  <input
-                    type="time"
-                    className="input num"
+                  <TimePickerField
+                    id="record-time-picker"
                     value={time}
-                    onChange={(e) => setTime(e.target.value)}
+                    lang={lang}
+                    onChange={setTime}
                   />
                 </div>
-              ) : (
+              ) : recordType !== 'income' ? (
                 <div className="field">
                   <label className="field-label">{t('odometer')}</label>
                   <input
@@ -724,7 +745,7 @@ export default function RecordFormModal({
                     placeholder={lastOdometer ? `${lastOdometer}` : '0'}
                   />
                 </div>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -1087,6 +1108,9 @@ export default function RecordFormModal({
                             style={{ background: p.color || 'var(--accent)' }}
                           />
                           <span>{platName}</span>
+                          {p.id === 'bonus' && (
+                            <span className="income-optional-badge">{t('optionalLabel')}</span>
+                          )}
                         </span>
                         {active && (
                           <span
@@ -1132,7 +1156,7 @@ export default function RecordFormModal({
                           </div>
                         </div>
                       ) : (
-                        <div className="income-platform-inputs">
+                        <div className="income-platform-inputs-2">
                           <div className="field">
                             <label className="field-label">
                               {t('netAmount')} ({currency})
@@ -1168,19 +1192,6 @@ export default function RecordFormModal({
                               placeholder="0"
                             />
                           </div>
-                          <div className="field">
-                            <label className="field-label">{t('hoursShort')}</label>
-                            <input
-                              id={`income-hours-${p.id}`}
-                              type="number"
-                              step="0.5"
-                              inputMode="decimal"
-                              className="input input-compact num"
-                              value={row.hours}
-                              onChange={(e) => updateIncomeEntry(p.id, { hours: e.target.value })}
-                              placeholder="0"
-                            />
-                          </div>
                         </div>
                       )}
                       {hasTripErr && (
@@ -1210,6 +1221,12 @@ export default function RecordFormModal({
                           <span>{incomeSummary.totalHours}h</span>
                         </>
                       )}
+                      {incomeSummary.totalDistance > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{incomeSummary.totalDistance} km</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="income-summary-total num" id="income-summary-total">
@@ -1233,6 +1250,36 @@ export default function RecordFormModal({
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Merged total online hours (left) & today distance (right) below summary */}
+              <div className="field-grid-2" id="income-hours-distance-row">
+                <div className="field">
+                  <label className="field-label">{t('totalOnlineHours')}</label>
+                  <input
+                    id="income-total-hours-input"
+                    type="number"
+                    step="0.5"
+                    inputMode="decimal"
+                    className="input num"
+                    value={totalIncomeHours}
+                    onChange={(e) => setTotalIncomeHours(e.target.value)}
+                    placeholder="8.5"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">{t('todayDistance')}</label>
+                  <input
+                    id="income-today-distance-input"
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    className="input num"
+                    value={todayDistance}
+                    onChange={(e) => setTodayDistance(e.target.value)}
+                    placeholder="180"
+                  />
+                </div>
               </div>
             </>
           )}

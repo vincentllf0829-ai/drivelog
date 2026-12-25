@@ -498,6 +498,9 @@ export default function TimelineView({
                           <span className="record-income-meta">
                             {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
                             {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
+                            {Number(r.distance) > 0 && (
+                              <span className="record-hours-pill num">{formatNumber(r.distance)} km</span>
+                            )}
                           </span>
                           <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
                         </div>
