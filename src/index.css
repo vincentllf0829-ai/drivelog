@@ -2009,6 +2009,70 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--text);
 }
 
+/* Gas Station Brand Icon Dropdown */
+.station-brand-picker {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.station-brand-trigger {
+  height: 44px;
+  padding: 0 7px 0 4px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.station-brand-trigger.open,
+.station-brand-trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--accent);
+}
+
+.station-brand-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 120;
+  min-width: 196px;
+  max-height: 296px;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+}
+
+.station-brand-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.station-brand-option:hover,
+.station-brand-option.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* Interactive Draggable Map Picker */
 .map-picker-sheet {
   height: 90vh;

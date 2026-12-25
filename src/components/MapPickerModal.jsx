@@ -371,20 +371,34 @@ export default function MapPickerModal({
 
     // Kick off GPS in parallel so it never delays map rendering
     if (!hasCoords(initialCoords)) {
-      detectCurrentPosition(8000)
+      setLocating(true);
+      showNotice(lang === 'en' ? 'Locating your position...' : '正在自动定位所在地...', 4000);
+      detectCurrentPosition(10000)
         .then((pos) => {
           if (cancelled || userMovedRef.current) return;
           const next = { lat: pos.lat, lng: pos.lng };
           setCenterCoords(next);
+          showNotice(lang === 'en' ? 'Centered on your location' : '已定位到当前所在地', 1800);
           if (mapRef.current) {
-            mapRef.current.setView([next.lat, next.lng], 17, { animate: false });
+            mapRef.current.setView([next.lat, next.lng], 17, { animate: true });
             mapRef.current.invalidateSize();
           } else {
             scanAtCenter(next.lat, next.lng);
           }
         })
-        .catch(() => {
-          // keep default center quietly
+        .catch((err) => {
+          if (cancelled) return;
+          if (err?.message === 'PERMISSION_DENIED') {
+            showNotice(t('geoPermissionDenied'), 3500);
+          } else {
+            showNotice(
+              lang === 'en' ? 'Could not auto-locate — tap GPS button to retry' : '暂时无法自动定位，可点右下角定位图标重试',
+              3200
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLocating(false);
         });
     }
 

@@ -136,6 +136,7 @@ export default function PlacesManagerModal({
                 savedPlaces={places}
                 listId="place-modal-list"
                 showPills={false}
+                hideMapsBtn={isStation}
                 t={t}
                 lang={lang}
                 onChange={({ name, lat, lng, address }) =>

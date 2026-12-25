@@ -86,23 +86,44 @@ export function detectCurrentPosition(timeoutMs = 10000) {
       reject(new Error('UNSUPPORTED'));
       return;
     }
+
+    const onSuccess = (pos) => {
+      resolve({
+        lat: Number(pos.coords.latitude.toFixed(6)),
+        lng: Number(pos.coords.longitude.toFixed(6)),
+        accuracy: Math.round(pos.coords.accuracy || 0),
+      });
+    };
+
+    const fail = (err) => {
+      if (err.code === 1) reject(new Error('PERMISSION_DENIED'));
+      else if (err.code === 3) reject(new Error('TIMEOUT'));
+      else reject(new Error('UNAVAILABLE'));
+    };
+
+    const highTimeout = Math.min(Math.max(Math.round(timeoutMs * 0.6), 4500), 7000);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-          accuracy: Math.round(pos.coords.accuracy || 0),
-        });
-      },
+      onSuccess,
       (err) => {
-        if (err.code === 1) reject(new Error('PERMISSION_DENIED'));
-        else if (err.code === 3) reject(new Error('TIMEOUT'));
-        else reject(new Error('UNAVAILABLE'));
+        if (err.code === 1) {
+          reject(new Error('PERMISSION_DENIED'));
+          return;
+        }
+        // Fallback to faster network/Wi-Fi/cached location if high-accuracy GPS times out indoors
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          fail,
+          {
+            enableHighAccuracy: false,
+            timeout: Math.max(timeoutMs, 8000),
+            maximumAge: 120000,
+          }
+        );
       },
       {
         enableHighAccuracy: true,
-        timeout: timeoutMs,
-        maximumAge: 15000,
+        timeout: highTimeout,
+        maximumAge: 30000,
       }
     );
   });
