@@ -308,16 +308,18 @@ export default function TimelineView({
       ) : (
         groups.map((group) => (
           <div key={group.mk}>
-            <div className="month-group-header">
-              <span>{formatMonthLabel(group.mk, lang)}</span>
-              <span className="num" style={{ display: 'inline-flex', gap: 10 }}>
+            <div className="month-group-header month-group-header-nice">
+              <span className="month-group-title">{formatMonthLabel(group.mk, lang)}</span>
+              <span className="num month-group-totals">
                 {group.income > 0 && (
-                  <span style={{ color: 'var(--income)' }}>+{formatMoney(group.income, currency, 0)}</span>
+                  <span className="month-total-pill income">+{formatMoney(group.income, currency, 0)}</span>
                 )}
-                {group.spend > 0 && <span>-{formatMoney(group.spend, currency, 0)}</span>}
+                {group.spend > 0 && (
+                  <span className="month-total-pill spend">-{formatMoney(group.spend, currency, 0)}</span>
+                )}
               </span>
             </div>
-            <div className="card" style={{ padding: '6px 12px' }}>
+            <div className="card timeline-group-card">
               <div className="record-list">
                 {group.rows.map((item) => {
                   const r = item.raw;
@@ -332,8 +334,7 @@ export default function TimelineView({
                         key={item.id}
                         role="button"
                         tabIndex={0}
-                        className="record-row record-row-dated"
-                        style={{ cursor: 'pointer' }}
+                        className="record-row record-row-nice"
                         onClick={() => onEditRecord('refuel', r)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
                       >
@@ -341,52 +342,58 @@ export default function TimelineView({
                           <span className="record-date-day">{dp.day}</span>
                           <span className="record-date-sub">{dp.sub}</span>
                         </div>
-                        <StationLogo name={r.station} size={36} />
-                        <div className="record-main">
-                          <div className="record-title">
-                            <span>{r.station || t('typeRefuel')}</span>
-                          </div>
-                          <div className="record-meta num" style={{ marginTop: 2 }}>
-                            <span className="tag fuel" style={{ padding: '1px 6px', fontSize: 10 }}>{r.fuelType}</span>
-                            {r.station && (
-                              <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
-                            )}
-                            {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
-                            {r.missedPrevious && <span className="tag warn">{t('missedPrev')}</span>}
-                          </div>
-                          <div className="record-meta num" style={{ marginTop: 2 }}>
-                            <span>{formatNumber(r.odometer)} km</span>
-                            <span>·</span>
-                            <span>{Number(r.liters).toFixed(2)} L</span>
-                            <span>@ {Number(r.pricePerLiter).toFixed(2)}</span>
-                          </div>
-                          {r.notes && (
-                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                              {r.notes}
+                        <StationLogo name={r.station} size={34} />
+                        <div className="record-body">
+                          <div className="record-line-top">
+                            <div className="record-title-inline">
+                              <span className="record-name-text">{r.station || t('typeRefuel')}</span>
+                              <span className="tag fuel compact-tag">{r.fuelType}</span>
+                              {r.station && (
+                                <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                              )}
                             </div>
-                          )}
-                          {thumbs.length > 0 && (
-                            <div style={{ display: 'flex', gap: 5, marginTop: 6, alignItems: 'center' }}>
-                              <Paperclip size={12} color="var(--text-muted)" />
-                              {thumbs.slice(0, 3).map((ph) => (
-                                <img
-                                  key={ph.id}
-                                  src={ph.thumbUrl || ph.dataUrl}
-                                  alt=""
-                                  style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="record-right">
-                          <div className="record-amount num">-{formatMoney(r.totalCost, currency)}</div>
-                          <div className={`record-sub num ${r.kmPerL ? 'good' : ''}`}>
-                            {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
                           </div>
-                          {r.distance ? (
-                            <div className="record-sub num">+{formatNumber(r.distance)} km</div>
-                          ) : null}
+
+                          <div className="record-line-mid num">
+                            <span className="record-meta-inline">
+                              <span className="nowrap">{formatNumber(r.odometer)} km</span>
+                              <span>·</span>
+                              <span className="nowrap">{Number(r.liters).toFixed(2)} L</span>
+                              <span className="nowrap">@ {Number(r.pricePerLiter).toFixed(2)}</span>
+                            </span>
+                            <span className="record-amount num">-{formatMoney(r.totalCost, currency)}</span>
+                          </div>
+
+                          <div className="record-line-bot">
+                            <span className="record-bot-left">
+                              {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
+                              {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
+                              {r.notes && <span className="record-note-text">{r.notes}</span>}
+                            </span>
+                            <span className="record-bot-right">
+                              {r.kmPerL ? (
+                                <span className="record-eco-pill num">
+                                  {formatEconomy(r.kmPerL, fuelUnit)} {unitLabel}
+                                </span>
+                              ) : null}
+                              {r.distance ? (
+                                <span className="record-sub-inline num">+{formatNumber(r.distance)} km</span>
+                              ) : null}
+                              {thumbs.length > 0 && (
+                                <span className="record-thumb-strip">
+                                  <Paperclip size={11} color="var(--text-muted)" />
+                                  {thumbs.slice(0, 3).map((ph) => (
+                                    <img
+                                      key={ph.id}
+                                      src={ph.thumbUrl || ph.dataUrl}
+                                      alt=""
+                                      className="record-thumb"
+                                    />
+                                  ))}
+                                </span>
+                              )}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -400,8 +407,7 @@ export default function TimelineView({
                         key={item.id}
                         role="button"
                         tabIndex={0}
-                        className="record-row record-row-dated"
-                        style={{ cursor: 'pointer' }}
+                        className="record-row record-row-nice"
                         onClick={() => onEditRecord(item.kind, r)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord(item.kind, r); }}
                       >
@@ -410,91 +416,99 @@ export default function TimelineView({
                           <span className="record-date-sub">{dp.sub}</span>
                         </div>
                         <span
-                          className="record-icon"
+                          className="record-icon record-icon-sm"
                           style={{
-                            width: 36,
-                            height: 36,
                             background: 'var(--accent-soft)',
                             color: 'var(--accent)',
                           }}
                         >
-                          {isSrv ? <Wrench size={17} /> : <Receipt size={17} />}
+                          {isSrv ? <Wrench size={16} /> : <Receipt size={16} />}
                         </span>
-                        <div className="record-main">
-                          <div className="record-title" style={{ flexWrap: 'wrap', rowGap: 2 }}>
-                            <span>{cat.label}</span>
-                            {isSrv && <span className="tag">{t('typeService')}</span>}
+                        <div className="record-body">
+                          <div className="record-line-top">
+                            <div className="record-title-inline">
+                              <span className="record-name-text">{cat.label}</span>
+                              {isSrv && <span className="tag compact-tag">{t('typeService')}</span>}
+                            </div>
+                            <span className="record-amount num">-{formatMoney(r.amount, currency)}</span>
                           </div>
-                          {r.vendor && (
-                            <div className="record-meta" style={{ marginTop: 2 }}>
-                              <span>{r.vendor}</span>
-                              <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+
+                          {(r.vendor || r.odometer) && (
+                            <div className="record-line-mid">
+                              <span className="record-meta-inline">
+                                {r.vendor ? (
+                                  <>
+                                    <span className="record-vendor-text">{r.vendor}</span>
+                                    <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                                  </>
+                                ) : null}
+                              </span>
+                              {r.odometer ? (
+                                <span className="record-sub-inline num">{formatNumber(r.odometer)} km</span>
+                              ) : null}
                             </div>
                           )}
-                          {r.notes && (
-                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                              {r.notes}
+
+                          {(r.notes || thumbs.length > 0) && (
+                            <div className="record-line-bot">
+                              <span className="record-note-text">{r.notes || ''}</span>
+                              {thumbs.length > 0 && (
+                                <span className="record-thumb-strip">
+                                  <Paperclip size={11} color="var(--text-muted)" />
+                                  {thumbs.slice(0, 3).map((ph) => (
+                                    <img
+                                      key={ph.id}
+                                      src={ph.thumbUrl || ph.dataUrl}
+                                      alt=""
+                                      className="record-thumb"
+                                    />
+                                  ))}
+                                </span>
+                              )}
                             </div>
                           )}
-                          {thumbs.length > 0 && (
-                            <div style={{ display: 'flex', gap: 5, marginTop: 6, alignItems: 'center' }}>
-                              <Paperclip size={12} color="var(--text-muted)" />
-                              {thumbs.slice(0, 3).map((ph) => (
-                                <img
-                                  key={ph.id}
-                                  src={ph.thumbUrl || ph.dataUrl}
-                                  alt=""
-                                  style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="record-right">
-                          <div className="record-amount num">-{formatMoney(r.amount, currency)}</div>
-                          {r.odometer ? (
-                            <div className="record-sub num">{formatNumber(r.odometer)} km</div>
-                          ) : null}
                         </div>
                       </div>
                     );
                   }
 
                   const plat = getPlatformMeta(r.platform, lang, customCategories, r.customLabel);
+                  const hasTrips = Number(r.trips) > 0;
+                  const hasHours = Number(r.hours) > 0;
                   return (
                     <button
                       key={item.id}
-                      className="record-row record-row-dated"
+                      className="record-row record-row-nice"
                       onClick={() => onEditRecord('income', r)}
                     >
                       <div className="record-date-col num">
                         <span className="record-date-day">{dp.day}</span>
                         <span className="record-date-sub">{dp.sub}</span>
                       </div>
-                      <span className="record-icon" style={{ width: 36, height: 36, background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <TrendingUp size={17} />
+                      <span className="record-icon record-icon-sm" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <TrendingUp size={16} />
                       </span>
-                      <div className="record-main">
-                        <div className="record-title" style={{ flexWrap: 'wrap', rowGap: 2 }}>
-                          <span>{plat.label}</span>
+                      <div className="record-body">
+                        <div className="record-line-top">
+                          <div className="record-title-inline">
+                            <span className="record-name-text">{plat.label}</span>
+                            {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
+                            {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
+                          </div>
                         </div>
-                        {(Number(r.trips) > 0 || Number(r.hours) > 0) && (
-                          <div className="record-meta num" style={{ marginTop: 2 }}>
-                            {Number(r.trips) > 0 ? <span className="tag income">{r.trips} trips</span> : null}
-                            {Number(r.hours) > 0 ? <span>{r.hours}h</span> : null}
-                          </div>
-                        )}
-                        {r.notes && (
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                            {r.notes}
-                          </div>
-                        )}
-                      </div>
-                      <div className="record-right">
-                        <div className="record-amount income num">+{formatMoney(r.netAmount, currency)}</div>
-                        {r.platformFee > 0 && (
-                          <div className="record-sub num">
-                            Gross {formatMoney(r.grossAmount, currency, 0)}
+
+                        <div className="record-line-mid">
+                          <span className="record-note-text">
+                            {r.notes || (r.platformFee > 0 ? `Gross ${formatMoney(r.grossAmount, currency, 0)}` : '')}
+                          </span>
+                          <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
+                        </div>
+                        {r.notes && r.platformFee > 0 && (
+                          <div className="record-line-bot">
+                            <span />
+                            <span className="record-sub-inline num">
+                              Gross {formatMoney(r.grossAmount, currency, 0)}
+                            </span>
                           </div>
                         )}
                       </div>

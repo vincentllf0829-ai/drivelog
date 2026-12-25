@@ -70,6 +70,19 @@ export function formatNumber(n, digits = 0) {
   });
 }
 
+/**
+ * Inserts a single space between adjacent letters and digits on license plates
+ * e.g. "VAB1234" -> "VAB 1234", "W1234X" -> "W 1234 X".
+ */
+export function formatPlateNumber(plate) {
+  const clean = String(plate || '').trim().toUpperCase();
+  if (!clean) return '';
+  return clean
+    .replace(/([A-Z])(\d)/g, '$1 $2')
+    .replace(/(\d)([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ');
+}
+
 export function todayIso() {
   const d = new Date();
   const y = d.getFullYear();

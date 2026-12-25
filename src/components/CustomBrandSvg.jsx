@@ -3,8 +3,11 @@
  * or flaky in open car-logo CDN datasets (e.g. Fuso, GAC, Aion, Hino, Jaecoo, Omoda,
  * Zeekr, Leapmotor, Neta, Denza, Foton, Maxus, Jetour, UD Trucks, Modenas, SYM, etc.).
  */
+import { EXTENDED_BRAND_SLUGS, renderExtendedBrandSvg } from './ExtendedBrandSvgs';
+
 export function hasCustomBrandSvg(slug = '') {
-  return CUSTOM_BRAND_SLUGS.has(String(slug || '').toLowerCase());
+  const s = String(slug || '').toLowerCase();
+  return CUSTOM_BRAND_SLUGS.has(s) || EXTENDED_BRAND_SLUGS.has(s);
 }
 
 const CUSTOM_BRAND_SLUGS = new Set([
@@ -397,6 +400,6 @@ export default function CustomBrandSvg({ slug = '', size = 30 }) {
       );
 
     default:
-      return null;
+      return renderExtendedBrandSvg(s, size);
   }
 }
