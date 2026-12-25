@@ -26,6 +26,7 @@ import PlacesManagerModal from './PlacesManagerModal';
 import MapPickerModal from './MapPickerModal';
 import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
+import DatePickerField from './DatePickerField';
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -451,9 +452,12 @@ export default function RecordFormModal({
       if (!(n > 0)) {
         nextErrors.netAmount = isEn ? 'Enter net income' : '请填写净收入金额';
       }
-      const tr = parseInt(trips, 10);
-      if (!String(trips ?? '').trim() || !isFinite(tr) || tr <= 0) {
-        nextErrors.trips = isEn ? 'Enter completed trips' : '请填写完成单数';
+      const isNonTrip = platform === 'bonus' || platform === 'other_income';
+      if (!isNonTrip) {
+        const tr = parseInt(trips, 10);
+        if (!String(trips ?? '').trim() || !isFinite(tr) || tr <= 0) {
+          nextErrors.trips = isEn ? 'Enter completed trips' : '请填写完成单数';
+        }
       }
     } else if (recordType === 'reminder') {
       if (!remTitle.trim() && !remType) {
@@ -527,6 +531,7 @@ export default function RecordFormModal({
     } else if (recordType === 'income') {
       const n = parseFloat(netAmount) || 0;
       const isOther = platform === getOtherCategoryId('income');
+      const isNonTrip = platform === 'bonus' || platform === 'other_income';
       record = {
         id: initialRecord?.id || uid('inc'),
         vehicleId,
@@ -536,8 +541,8 @@ export default function RecordFormModal({
         grossAmount: Number(n.toFixed(2)),
         platformFee: 0,
         netAmount: Number(n.toFixed(2)),
-        trips: trips ? Number(trips) : '',
-        hours: hours ? Number(hours) : '',
+        trips: isNonTrip ? '' : (trips ? Number(trips) : ''),
+        hours: isNonTrip ? '' : (hours ? Number(hours) : ''),
         odometer: odometer ? parseFloat(odometer) : '',
         notes: notes.trim(),
         receiptIds,
@@ -601,12 +606,13 @@ export default function RecordFormModal({
             <div className={recordType === 'refuel' ? 'field-grid-2' : 'field-grid-2'}>
               <div className="field">
                 <label className="field-label">{t('date')} *</label>
-                <input
-                  type="date"
-                  className={`input num ${errors.date ? 'input-error' : ''}`}
+                <DatePickerField
+                  id="record-date-picker"
                   value={date}
-                  onChange={(e) => {
-                    setDate(e.target.value);
+                  lang={lang}
+                  hasError={Boolean(errors.date)}
+                  onChange={(next) => {
+                    setDate(next);
                     clearErrors('date');
                   }}
                 />
@@ -978,7 +984,10 @@ export default function RecordFormModal({
                           ? { borderColor: p.color, background: p.bg || 'var(--accent-soft)', color: p.color }
                           : undefined
                       }
-                      onClick={() => setPlatform(p.id)}
+                      onClick={() => {
+                        setPlatform(p.id);
+                        if (p.id === 'bonus' || p.id === 'other_income') clearErrors('trips');
+                      }}
                     >
                       {lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name)}
                     </button>
@@ -1019,36 +1028,39 @@ export default function RecordFormModal({
                 {errors.netAmount && <div className="field-error-text">{errors.netAmount}</div>}
               </div>
 
-              <div className="field-grid-2">
-                <div className="field">
-                  <label className="field-label">{t('trips')} *</label>
-                  <input
-                    id="income-trips-input"
-                    type="number"
-                    inputMode="numeric"
-                    className={`input num ${errors.trips ? 'input-error' : ''}`}
-                    value={trips}
-                    onChange={(e) => {
-                      setTrips(e.target.value);
-                      clearErrors('trips');
-                    }}
-                    placeholder="12"
-                  />
-                  {errors.trips && <div className="field-error-text">{errors.trips}</div>}
+              {platform !== 'bonus' && platform !== 'other_income' && (
+                <div className="field-grid-2">
+                  <div className="field">
+                    <label className="field-label">{t('trips')} *</label>
+                    <input
+                      id="income-trips-input"
+                      type="number"
+                      inputMode="numeric"
+                      className={`input num ${errors.trips ? 'input-error' : ''}`}
+                      value={trips}
+                      onChange={(e) => {
+                        setTrips(e.target.value);
+                        clearErrors('trips');
+                      }}
+                      placeholder="12"
+                    />
+                    {errors.trips && <div className="field-error-text">{errors.trips}</div>}
+                  </div>
+                  <div className="field">
+                    <label className="field-label">{t('hours')}</label>
+                    <input
+                      id="income-hours-input"
+                      type="number"
+                      step="0.5"
+                      inputMode="decimal"
+                      className="input num"
+                      value={hours}
+                      onChange={(e) => setHours(e.target.value)}
+                      placeholder="6.5"
+                    />
+                  </div>
                 </div>
-                <div className="field">
-                  <label className="field-label">{t('hours')}</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    inputMode="decimal"
-                    className="input num"
-                    value={hours}
-                    onChange={(e) => setHours(e.target.value)}
-                    placeholder="6.5"
-                  />
-                </div>
-              </div>
+              )}
             </>
           )}
 
@@ -1092,12 +1104,14 @@ export default function RecordFormModal({
               <div className="field-grid-2">
                 <div className="field">
                   <label className="field-label">{t('remDueDate')}</label>
-                  <input
-                    type="date"
-                    className={`input num ${errors.dueDate ? 'input-error' : ''}`}
+                  <DatePickerField
+                    id="reminder-due-date-picker"
                     value={dueDate}
-                    onChange={(e) => {
-                      setDueDate(e.target.value);
+                    lang={lang}
+                    allowClear
+                    hasError={Boolean(errors.dueDate)}
+                    onChange={(next) => {
+                      setDueDate(next);
                       clearErrors('dueDate', 'dueOdometer');
                     }}
                   />

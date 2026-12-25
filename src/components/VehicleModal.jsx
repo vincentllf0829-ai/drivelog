@@ -7,6 +7,7 @@ import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
 import CustomSelect from './CustomSelect';
 import ConfirmDialog from './ConfirmDialog';
+import DatePickerField from './DatePickerField';
 
 export default function VehicleModal({
   vehicle,
@@ -266,33 +267,33 @@ export default function VehicleModal({
             <div className="vehicle-dates-grid">
               <div className="field">
                 <label className="field-label">{t('roadTaxExpiry')}</label>
-                <input
-                  type="date"
+                <DatePickerField
                   id="vehicle-roadtax-date"
-                  className="input num"
                   value={roadTaxDate}
-                  onChange={(e) => setRoadTaxDate(e.target.value)}
+                  lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                  allowClear
+                  onChange={setRoadTaxDate}
                 />
               </div>
               <div className="field">
                 <label className="field-label">{t('insuranceExpiry')}</label>
-                <input
-                  type="date"
+                <DatePickerField
                   id="vehicle-insurance-date"
-                  className="input num"
                   value={insuranceDate}
-                  onChange={(e) => setInsuranceDate(e.target.value)}
+                  lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                  allowClear
+                  onChange={setInsuranceDate}
                 />
               </div>
             </div>
             <div className="field" style={{ marginTop: 8 }}>
               <label className="field-label">{t('inspectionDate')}</label>
-              <input
-                type="date"
+              <DatePickerField
                 id="vehicle-inspection-date"
-                className="input num"
                 value={inspectionDate}
-                onChange={(e) => setInspectionDate(e.target.value)}
+                lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                allowClear
+                onChange={setInspectionDate}
               />
             </div>
             <div className="vehicle-dates-hint">{t('vehicleDatesHint')}</div>

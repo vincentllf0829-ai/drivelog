@@ -457,13 +457,6 @@ export default function LocationField({
 
       {hasError && errorMessage && <div className="field-error-text">{errorMessage}</div>}
 
-      {detectedAddress && (
-        <div className="detected-address-line">
-          <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent)' }} />
-          <span>{detectedAddress}</span>
-        </div>
-      )}
-
       {inputFocused && !candidates && filteredSuggestions.length > 0 && (
         <div className="location-suggest-box" role="listbox">
           <div className="location-suggest-header">
