@@ -45,13 +45,20 @@ export function getEconomyUnitLabel(unit = 'km_l') {
   }
 }
 
+export function getCurrencySymbol(currency = 'RM') {
+  if (currency === 'SGD') return '$';
+  return currency || 'RM';
+}
+
 export function formatMoney(amount, currency = 'RM', digits = 2) {
   const num = Number(amount) || 0;
+  const sym = getCurrencySymbol(currency);
   const formatted = Math.abs(num).toLocaleString('en-US', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
-  return num < 0 ? `-${currency} ${formatted}` : `${currency} ${formatted}`;
+  const sep = sym === '$' ? '' : ' ';
+  return num < 0 ? `-${sym}${sep}${formatted}` : `${sym}${sep}${formatted}`;
 }
 
 export function formatNumber(n, digits = 0) {

@@ -2,14 +2,13 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2 } from 'lucide-react';
 import {
   FUEL_TYPES,
-  EXPENSE_CATEGORIES,
-  SERVICE_CATEGORIES,
-  INCOME_PLATFORMS,
   PAYMENT_METHODS,
   REMINDER_TYPES,
+  getCategoryList,
+  getOtherCategoryId,
 } from '../constants';
 import { uid } from '../db';
-import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel } from '../utils/calculations';
+import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel, getCurrencySymbol } from '../utils/calculations';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
@@ -24,6 +23,7 @@ import LocationField from './LocationField';
 import StationLogo from './StationLogo';
 import CustomSelect from './CustomSelect';
 import PlacesManagerModal from './PlacesManagerModal';
+import MapPickerModal from './MapPickerModal';
 import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
 
@@ -60,8 +60,9 @@ export default function RecordFormModal({
   onClose,
 }) {
   const isEdit = Boolean(initialRecord?.id);
-  const currency = settings.currency || 'RM';
+  const currency = getCurrencySymbol(settings.currency || 'RM');
   const fuelUnit = settings.fuelUnit || 'km_l';
+  const customCategories = settings.categories || null;
 
   // Remember last fuel grade & price per liter from previous refuels
   const lastRefuel = useMemo(
@@ -225,6 +226,8 @@ export default function RecordFormModal({
   const [paymentMethod, setPaymentMethod] = useState(
     initialRecord?.paymentMethod || (recordType === 'service' ? 'card' : 'tng')
   );
+  const [customLabel, setCustomLabel] = useState(initialRecord?.customLabel || '');
+  const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
 
   // Income fields
   const [platform, setPlatform] = useState(initialRecord?.platform || 'grab');
@@ -286,7 +289,9 @@ export default function RecordFormModal({
     });
   };
 
-  // Auto-calculate the third fuel field without ever overwriting the user's anchor inputs
+  // Auto-calculate fuel fields:
+  // - Editing liters or totalCost NEVER alters unit pricePerLiter when pricePerLiter > 0.
+  // - Editing pricePerLiter respects the user's most recent anchor (totalCost vs liters).
   const handleLitersChange = (val) => {
     setLiters(val);
     touchManualFuelField('liters', val);
@@ -295,13 +300,7 @@ export default function RecordFormModal({
     const p = parseFloat(pricePerLiter);
     const tot = parseFloat(totalCost);
     if (!(l > 0)) return;
-    const pIdx = manualFuelOrderRef.current.indexOf('pricePerLiter');
-    const totIdx = manualFuelOrderRef.current.indexOf('totalCost');
-    const useTotalAnchor = tot > 0 && totIdx !== -1 && (pIdx === -1 || totIdx < pIdx);
-    if (useTotalAnchor) {
-      setPricePerLiter((tot / l).toFixed(3));
-      clearErrors('pricePerLiter');
-    } else if (p > 0) {
+    if (p > 0) {
       setTotalCost((l * p).toFixed(2));
     } else if (tot > 0) {
       setPricePerLiter((tot / l).toFixed(3));
@@ -344,13 +343,7 @@ export default function RecordFormModal({
     const p = parseFloat(pricePerLiter);
     const l = parseFloat(liters);
     if (!(tot > 0)) return;
-    const pIdx = manualFuelOrderRef.current.indexOf('pricePerLiter');
-    const litIdx = manualFuelOrderRef.current.indexOf('liters');
-    const useLitersAnchor = l > 0 && litIdx !== -1 && (pIdx === -1 || litIdx < pIdx);
-    if (useLitersAnchor) {
-      setPricePerLiter((tot / l).toFixed(3));
-      clearErrors('pricePerLiter');
-    } else if (p > 0) {
+    if (p > 0) {
       setLiters((tot / p).toFixed(2));
     } else if (l > 0) {
       setPricePerLiter((tot / l).toFixed(3));
@@ -517,6 +510,7 @@ export default function RecordFormModal({
       };
     } else if (recordType === 'expense' || recordType === 'service') {
       const amt = parseFloat(amount) || 0;
+      const isOther = category === getOtherCategoryId(recordType);
       record = {
         id: initialRecord?.id || uid(recordType === 'service' ? 'srv' : 'exp'),
         vehicleId,
@@ -524,6 +518,7 @@ export default function RecordFormModal({
         date,
         odometer: odometer ? parseFloat(odometer) : '',
         category,
+        customLabel: isOther ? customLabel.trim() : '',
         amount: Number(amt.toFixed(2)),
         vendor: vendor.trim(),
         lat: lat !== '' && lat !== null && lat !== undefined ? Number(lat) : '',
@@ -536,11 +531,13 @@ export default function RecordFormModal({
     } else if (recordType === 'income') {
       const g = parseFloat(grossAmount) || 0;
       const f = parseFloat(platformFee) || 0;
+      const isOther = platform === getOtherCategoryId('income');
       record = {
         id: initialRecord?.id || uid('inc'),
         vehicleId,
         date,
         platform,
+        customLabel: isOther ? customLabel.trim() : '',
         grossAmount: Number(g.toFixed(2)),
         platformFee: Number(f.toFixed(2)),
         netAmount: Number(Math.max(0, g - f).toFixed(2)),
@@ -895,18 +892,31 @@ export default function RecordFormModal({
               <div className="field">
                 <label className="field-label">{t('category')}</label>
                 <div className="pill-grid">
-                  {(recordType === 'service' ? SERVICE_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
+                  {getCategoryList(recordType, customCategories).map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       className={`choice-pill ${category === c.id ? 'active' : ''}`}
                       onClick={() => setCategory(c.id)}
                     >
-                      {lang === 'en' ? c.en : c.zh}
+                      {lang === 'en' ? (c.en || c.zh) : (c.zh || c.en)}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {category === getOtherCategoryId(recordType) && (
+                <div className="field">
+                  <label className="field-label">{t('customOtherName')}</label>
+                  <input
+                    id="record-custom-category-input"
+                    className="input"
+                    value={customLabel}
+                    onChange={(e) => setCustomLabel(e.target.value)}
+                    placeholder={t('customOtherNamePh')}
+                  />
+                </div>
+              )}
 
               <div className="field-grid-2">
                 <div className="field">
@@ -951,6 +961,7 @@ export default function RecordFormModal({
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
                 listId="vendor-list"
+                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
                 onChange={({ name, lat: nextLat, lng: nextLng }) => {
@@ -968,23 +979,36 @@ export default function RecordFormModal({
               <div className="field">
                 <label className="field-label">{t('platform')}</label>
                 <div className="pill-grid">
-                  {INCOME_PLATFORMS.map((p) => (
+                  {getCategoryList('income', customCategories).map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       className={`choice-pill ${platform === p.id ? 'active' : ''}`}
                       style={
                         platform === p.id
-                          ? { borderColor: p.color, background: p.bg, color: p.color }
+                          ? { borderColor: p.color, background: p.bg || 'var(--accent-soft)', color: p.color }
                           : undefined
                       }
                       onClick={() => setPlatform(p.id)}
                     >
-                      {lang === 'en' ? p.en : p.zh}
+                      {lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name)}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {platform === getOtherCategoryId('income') && (
+                <div className="field">
+                  <label className="field-label">{t('customOtherName')}</label>
+                  <input
+                    id="record-custom-income-input"
+                    className="input"
+                    value={customLabel}
+                    onChange={(e) => setCustomLabel(e.target.value)}
+                    placeholder={t('customOtherNamePh')}
+                  />
+                </div>
+              )}
 
               <div className="field-grid-2">
                 <div className="field">
@@ -1158,6 +1182,7 @@ export default function RecordFormModal({
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
                 listId="rem-vendor-list"
+                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
                 onChange={({ name, lat: nextLat, lng: nextLng }) => {
@@ -1234,6 +1259,23 @@ export default function RecordFormModal({
             setStationPickerOpen(false);
           }}
           onClose={() => setStationPickerOpen(false)}
+        />
+      )}
+
+      {vendorMapPickerOpen && (
+        <MapPickerModal
+          kind="location"
+          initialCoords={lat !== '' && lng !== '' ? { lat: Number(lat), lng: Number(lng) } : null}
+          savedStations={[]}
+          lang={lang}
+          t={t}
+          onSelect={({ name, lat: nextLat, lng: nextLng }) => {
+            if (name) setVendor(name);
+            setLat(nextLat ?? '');
+            setLng(nextLng ?? '');
+            setVendorMapPickerOpen(false);
+          }}
+          onClose={() => setVendorMapPickerOpen(false)}
         />
       )}
 

@@ -42,6 +42,7 @@ export const SERVICE_CATEGORIES = [
   { id: 'wipers', zh: '雨刷 / 灯泡', en: 'Wipers / Bulbs', color: '#06B6D4' },
   { id: 'inspection', zh: '验车 / Puspakom', en: 'Inspection', color: '#059669' },
   { id: 'repair', zh: '故障维修', en: 'Repair', color: '#E11D48' },
+  { id: 'other_service', zh: '其他保养', en: 'Other Service', color: '#64748B' },
 ];
 
 export const INCOME_PLATFORMS = [
@@ -82,9 +83,22 @@ export const VEHICLE_COLORS = [
   '#4338CA',
 ];
 
+export const CATEGORY_COLOR_PALETTE = [
+  '#0B7A75',
+  '#2563EB',
+  '#0EA5E9',
+  '#059669',
+  '#78AD0A',
+  '#D97706',
+  '#DC2626',
+  '#E11D48',
+  '#7C3AED',
+  '#475569',
+];
+
 export const CURRENCIES = [
   { code: 'RM', symbol: 'RM', name: 'Malaysian Ringgit (MYR)' },
-  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar (SGD)' },
+  { code: 'SGD', symbol: '$', name: 'Singapore Dollar ($)' },
 ];
 
 export const CONSUMPTION_UNITS = [
@@ -92,22 +106,58 @@ export const CONSUMPTION_UNITS = [
   { id: 'l_100km', label: 'L/100km' },
 ];
 
-export function getCategoryMeta(id, type = 'expense', lang = 'zh') {
-  const list = type === 'service' ? SERVICE_CATEGORIES : EXPENSE_CATEGORIES;
-  const found = list.find((c) => c.id === id);
-  if (found) return { ...found, label: lang === 'en' ? found.en : found.zh };
-  const other = EXPENSE_CATEGORIES.find((c) => c.id === 'other_expense');
-  return { id, color: other.color, label: id || (lang === 'en' ? 'Other' : '其他') };
+export function getDefaultCategoryList(type = 'expense') {
+  if (type === 'service') return SERVICE_CATEGORIES;
+  if (type === 'income') return INCOME_PLATFORMS;
+  return EXPENSE_CATEGORIES;
 }
 
-export function getPlatformMeta(id, lang = 'zh') {
-  const found = INCOME_PLATFORMS.find((p) => p.id === id);
-  if (found) return { ...found, label: lang === 'en' ? found.en : found.zh };
+export function getOtherCategoryId(type = 'expense') {
+  if (type === 'service') return 'other_service';
+  if (type === 'income') return 'other_income';
+  return 'other_expense';
+}
+
+export function getCategoryList(type = 'expense', customCategories = null) {
+  const defaults = getDefaultCategoryList(type);
+  const custom = customCategories?.[type];
+  if (!Array.isArray(custom) || custom.length === 0) return defaults;
+  const otherId = getOtherCategoryId(type);
+  const hasOther = custom.some((c) => c.id === otherId);
+  if (hasOther) return custom;
+  const defaultOther = defaults.find((c) => c.id === otherId);
+  return defaultOther ? [...custom, defaultOther] : custom;
+}
+
+export function getCategoryMeta(id, type = 'expense', lang = 'zh', customCategories = null, customLabel = '') {
+  const list = getCategoryList(type, customCategories);
+  const found = list.find((c) => c.id === id);
+  const cleanCustom = String(customLabel || '').trim();
+  if (found) {
+    const baseLabel = lang === 'en' ? (found.en || found.zh) : (found.zh || found.en);
+    return { ...found, label: cleanCustom || baseLabel };
+  }
+  const other = getDefaultCategoryList(type).find((c) => c.id === getOtherCategoryId(type));
+  return {
+    id,
+    color: other?.color || '#64748B',
+    label: cleanCustom || id || (lang === 'en' ? 'Other' : '其他'),
+  };
+}
+
+export function getPlatformMeta(id, lang = 'zh', customCategories = null, customLabel = '') {
+  const list = getCategoryList('income', customCategories);
+  const found = list.find((p) => p.id === id);
+  const cleanCustom = String(customLabel || '').trim();
+  if (found) {
+    const baseLabel = lang === 'en' ? (found.en || found.zh || found.name) : (found.zh || found.en || found.name);
+    return { ...found, bg: found.bg || '#EEF2F6', label: cleanCustom || baseLabel };
+  }
   return {
     id,
     color: '#475569',
     bg: '#EEF2F6',
-    label: id || (lang === 'en' ? 'Other' : '其他'),
+    label: cleanCustom || id || (lang === 'en' ? 'Other' : '其他'),
   };
 }
 

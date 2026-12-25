@@ -18,8 +18,9 @@ import {
   ChevronRight,
   Cloud,
   Bell,
+  Tags,
 } from 'lucide-react';
-import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
+import { CURRENCIES, CONSUMPTION_UNITS, getCategoryList } from '../constants';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function SettingsView({
@@ -33,6 +34,7 @@ export default function SettingsView({
   onOpenVehicles,
   onOpenReminders,
   onOpenPlaces,
+  onOpenCategories,
   onOpenCloudSync,
   onUpdateSetting,
   onOpenImport,
@@ -46,6 +48,11 @@ export default function SettingsView({
   const [restoreText, setRestoreText] = useState(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const restoreRef = useRef(null);
+
+  const totalCatCount =
+    getCategoryList('expense', settings.categories).length +
+    getCategoryList('service', settings.categories).length +
+    getCategoryList('income', settings.categories).length;
 
   const handleRestoreFile = async (e) => {
     const file = e.target.files?.[0];
@@ -131,6 +138,22 @@ export default function SettingsView({
               <ChevronRight size={18} className="profile-row-chevron" />
             </span>
           </button>
+
+          <button
+            type="button"
+            className="profile-row"
+            id="settings-categories-btn"
+            onClick={onOpenCategories}
+          >
+            <span className="profile-row-left">
+              <Tags size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('manageCategories')}</span>
+            </span>
+            <span className="profile-row-right">
+              <span className="profile-row-count num">{totalCatCount}</span>
+              <ChevronRight size={18} className="profile-row-chevron" />
+            </span>
+          </button>
         </div>
       </section>
 
@@ -177,7 +200,7 @@ export default function SettingsView({
                   className={`seg-btn ${settings.currency === c.code ? 'active' : ''}`}
                   onClick={() => onUpdateSetting('currency', c.code)}
                 >
-                  {c.code}
+                  {c.symbol}
                 </button>
               ))}
             </div>

@@ -64,10 +64,10 @@ export const CAR_BRANDS = [
   B('Isuzu', 'isuzu', '#DC2626', { popular: true }),
   B('Iveco', 'iveco', '#0051A2'),
   B('JAC', 'jac', '#B91C1C'),
-  B('Jaecoo', 'jaecoo', '#1F2937'),
+  B('Jaecoo', 'jaecoo', '#1F2937', { popular: true }),
   B('Jaguar', 'jaguar', '#111827'),
   B('Jeep', 'jeep', '#1F2937'),
-  B('Jetour', 'jetour', '#1E40AF'),
+  B('Jetour', 'jetour', '#1E40AF', { popular: true }),
   B('JMC', 'jmc', '#DC2626'),
   B('Kawasaki', 'kawasaki', '#16A34A'),
   B('KGM', 'kgm', '#1E3A8A', { altSlug: 'ssangyong', monogram: 'KGM' }),
@@ -146,7 +146,48 @@ export const CAR_BRANDS = [
   B('Zeekr', 'zeekr', '#111827'),
 ];
 
-export const POPULAR_BRANDS = CAR_BRANDS.filter((b) => b.popular);
+// Ordered by 2026 Malaysia JPJ / data.gov.my new registration sales ranking
+export const MALAYSIA_2026_BRAND_ORDER = [
+  'Perodua',
+  'Proton',
+  'Toyota',
+  'Honda',
+  'Chery',
+  'Mitsubishi',
+  'Mazda',
+  'Jetour',
+  'BYD',
+  'Mercedes-Benz',
+  'BMW',
+  'Isuzu',
+  'Nissan',
+  'Hyundai',
+  'Jaecoo',
+  'Kia',
+  'Ford',
+  'Volvo',
+  'Lexus',
+  'MG',
+  'GWM',
+  'Tesla',
+  'Volkswagen',
+  'Suzuki',
+  'Subaru',
+  'Peugeot',
+  'Audi',
+  'Porsche',
+  'Daihatsu',
+];
+
+export const POPULAR_BRANDS = (() => {
+  const rankMap = new Map(MALAYSIA_2026_BRAND_ORDER.map((n, idx) => [n.toLowerCase(), idx]));
+  return CAR_BRANDS.filter((b) => b.popular).sort((a, b) => {
+    const ra = rankMap.has(a.name.toLowerCase()) ? rankMap.get(a.name.toLowerCase()) : 999;
+    const rb = rankMap.has(b.name.toLowerCase()) ? rankMap.get(b.name.toLowerCase()) : 999;
+    if (ra !== rb) return ra - rb;
+    return a.name.localeCompare(b.name);
+  });
+})();
 
 export function findBrandByName(name) {
   if (!name) return null;

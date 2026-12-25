@@ -47,6 +47,17 @@ function getMonthsAgoStartIso(months) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function formatRowDateParts(dateStr, lang = 'zh') {
+  if (!dateStr || dateStr.length < 10) return { day: '—', sub: '' };
+  const day = dateStr.slice(8, 10);
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return { day, sub: '' };
+  const weekdaysZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const weekdaysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const sub = lang === 'en' ? weekdaysEn[d.getDay()] : weekdaysZh[d.getDay()];
+  return { day, sub };
+}
+
 export default function TimelineView({
   refuels,
   refuelStats,
@@ -83,6 +94,7 @@ export default function TimelineView({
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
   const unitLabel = getEconomyUnitLabel(fuelUnit);
+  const customCategories = settings.categories || null;
 
   const receiptMap = useMemo(() => {
     const m = {};
@@ -109,7 +121,7 @@ export default function TimelineView({
       }),
       ...expenses.map((e) => {
         const kind = e.type === 'service' ? 'service' : 'expense';
-        const cat = getCategoryMeta(e.category, kind, lang);
+        const cat = getCategoryMeta(e.category, kind, lang, customCategories, e.customLabel);
         return {
           kind,
           id: e.id,
@@ -117,12 +129,12 @@ export default function TimelineView({
           sortKey: `${e.date}T12:00`,
           spend: Number(e.amount) || 0,
           income: 0,
-          searchText: `${cat.label} ${e.vendor || ''} ${e.notes || ''} ${e.amount} ${e.odometer || ''}`.toLowerCase(),
+          searchText: `${cat.label} ${e.customLabel || ''} ${e.vendor || ''} ${e.notes || ''} ${e.amount} ${e.odometer || ''}`.toLowerCase(),
           raw: e,
         };
       }),
       ...incomes.map((i) => {
-        const plat = getPlatformMeta(i.platform, lang);
+        const plat = getPlatformMeta(i.platform, lang, customCategories, i.customLabel);
         return {
           kind: 'income',
           id: i.id,
@@ -130,12 +142,12 @@ export default function TimelineView({
           sortKey: `${i.date}T23:00`,
           spend: 0,
           income: Number(i.netAmount) || 0,
-          searchText: `${plat.label} ${i.notes || ''} ${i.netAmount} ${i.grossAmount}`.toLowerCase(),
+          searchText: `${plat.label} ${i.customLabel || ''} ${i.notes || ''} ${i.netAmount} ${i.grossAmount}`.toLowerCase(),
           raw: i,
         };
       }),
     ];
-  }, [refuels, refuelStats, expenses, incomes, lang]);
+  }, [refuels, refuelStats, expenses, incomes, lang, customCategories]);
 
   const availableMonths = useMemo(() => {
     const set = new Set([getCurrentMonthKey()]);
@@ -309,6 +321,7 @@ export default function TimelineView({
               <div className="record-list">
                 {group.rows.map((item) => {
                   const r = item.raw;
+                  const dp = formatRowDateParts(r.date, lang);
                   const thumbs = (r.receiptIds || [])
                     .map((id) => receiptMap[id])
                     .filter(Boolean);
@@ -319,25 +332,29 @@ export default function TimelineView({
                         key={item.id}
                         role="button"
                         tabIndex={0}
-                        className="record-row"
+                        className="record-row record-row-dated"
                         style={{ cursor: 'pointer' }}
                         onClick={() => onEditRecord('refuel', r)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
                       >
-                        <StationLogo name={r.station} size={40} />
+                        <div className="record-date-col num">
+                          <span className="record-date-day">{dp.day}</span>
+                          <span className="record-date-sub">{dp.sub}</span>
+                        </div>
+                        <StationLogo name={r.station} size={36} />
                         <div className="record-main">
                           <div className="record-title">
                             <span>{r.station || t('typeRefuel')}</span>
-                            <span className="tag fuel">{r.fuelType}</span>
+                          </div>
+                          <div className="record-meta num" style={{ marginTop: 2 }}>
+                            <span className="tag fuel" style={{ padding: '1px 6px', fontSize: 10 }}>{r.fuelType}</span>
                             {r.station && (
                               <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
                             )}
                             {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
                             {r.missedPrevious && <span className="tag warn">{t('missedPrev')}</span>}
                           </div>
-                          <div className="record-meta num">
-                            <span>{r.date}</span>
-                            <span>·</span>
+                          <div className="record-meta num" style={{ marginTop: 2 }}>
                             <span>{formatNumber(r.odometer)} km</span>
                             <span>·</span>
                             <span>{Number(r.liters).toFixed(2)} L</span>
@@ -377,41 +394,43 @@ export default function TimelineView({
 
                   if (item.kind === 'expense' || item.kind === 'service') {
                     const isSrv = item.kind === 'service';
-                    const cat = getCategoryMeta(r.category, item.kind, lang);
+                    const cat = getCategoryMeta(r.category, item.kind, lang, customCategories, r.customLabel);
                     return (
                       <div
                         key={item.id}
                         role="button"
                         tabIndex={0}
-                        className="record-row"
+                        className="record-row record-row-dated"
                         style={{ cursor: 'pointer' }}
                         onClick={() => onEditRecord(item.kind, r)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord(item.kind, r); }}
                       >
+                        <div className="record-date-col num">
+                          <span className="record-date-day">{dp.day}</span>
+                          <span className="record-date-sub">{dp.sub}</span>
+                        </div>
                         <span
                           className="record-icon"
                           style={{
+                            width: 36,
+                            height: 36,
                             background: 'var(--accent-soft)',
                             color: 'var(--accent)',
                           }}
                         >
-                          {isSrv ? <Wrench size={18} /> : <Receipt size={18} />}
+                          {isSrv ? <Wrench size={17} /> : <Receipt size={17} />}
                         </span>
                         <div className="record-main">
-                          <div className="record-title">
+                          <div className="record-title" style={{ flexWrap: 'wrap', rowGap: 2 }}>
                             <span>{cat.label}</span>
                             {isSrv && <span className="tag">{t('typeService')}</span>}
                           </div>
-                          <div className="record-meta">
-                            <span className="num">{r.date}</span>
-                            {r.vendor && (
-                              <>
-                                <span>·</span>
-                                <span>{r.vendor}</span>
-                                <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
-                              </>
-                            )}
-                          </div>
+                          {r.vendor && (
+                            <div className="record-meta" style={{ marginTop: 2 }}>
+                              <span>{r.vendor}</span>
+                              <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact label={t('mapsShort')} title={t('openInMaps')} />
+                            </div>
+                          )}
                           {r.notes && (
                             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
                               {r.notes}
@@ -441,30 +460,30 @@ export default function TimelineView({
                     );
                   }
 
-                  const plat = getPlatformMeta(r.platform, lang);
+                  const plat = getPlatformMeta(r.platform, lang, customCategories, r.customLabel);
                   return (
                     <button
                       key={item.id}
-                      className="record-row"
+                      className="record-row record-row-dated"
                       onClick={() => onEditRecord('income', r)}
                     >
-                      <span className="record-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <TrendingUp size={18} />
+                      <div className="record-date-col num">
+                        <span className="record-date-day">{dp.day}</span>
+                        <span className="record-date-sub">{dp.sub}</span>
+                      </div>
+                      <span className="record-icon" style={{ width: 36, height: 36, background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <TrendingUp size={17} />
                       </span>
                       <div className="record-main">
-                        <div className="record-title">
+                        <div className="record-title" style={{ flexWrap: 'wrap', rowGap: 2 }}>
                           <span>{plat.label}</span>
-                          {r.trips ? <span className="tag income">{r.trips} trips</span> : null}
                         </div>
-                        <div className="record-meta num">
-                          <span>{r.date}</span>
-                          {r.hours ? (
-                            <>
-                              <span>·</span>
-                              <span>{r.hours}h</span>
-                            </>
-                          ) : null}
-                        </div>
+                        {(Number(r.trips) > 0 || Number(r.hours) > 0) && (
+                          <div className="record-meta num" style={{ marginTop: 2 }}>
+                            {Number(r.trips) > 0 ? <span className="tag income">{r.trips} trips</span> : null}
+                            {Number(r.hours) > 0 ? <span>{r.hours}h</span> : null}
+                          </div>
+                        )}
                         {r.notes && (
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
                             {r.notes}

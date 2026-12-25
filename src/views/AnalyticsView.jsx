@@ -151,8 +151,8 @@ export default function AnalyticsView({
     }
     fExpenses.forEach((e) => {
       const kind = e.type === 'service' ? 'service' : 'expense';
-      const cat = getCategoryMeta(e.category, kind, lang);
-      const key = `${kind}_${e.category}`;
+      const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
+      const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
       if (!map.has(key)) {
         map.set(key, { name: cat.label, value: 0, color: cat.color });
       }
@@ -161,24 +161,25 @@ export default function AnalyticsView({
     return Array.from(map.values())
       .map((d) => ({ ...d, value: Number(d.value.toFixed(2)) }))
       .sort((a, b) => b.value - a.value);
-  }, [summary.fuelSpend, fExpenses, lang, t]);
+  }, [summary.fuelSpend, fExpenses, lang, t, settings.categories]);
 
   // Platform income breakdown (Grab, inDrive, AirAsia Ride)
   const platformStats = useMemo(() => {
     const map = new Map();
     fIncomes.forEach((i) => {
-      const plat = getPlatformMeta(i.platform, lang);
-      if (!map.has(i.platform)) {
-        map.set(i.platform, { id: i.platform, label: plat.label, color: plat.color, net: 0, gross: 0, trips: 0, hours: 0 });
+      const plat = getPlatformMeta(i.platform, lang, settings.categories, i.customLabel);
+      const key = i.customLabel ? `${i.platform}_${i.customLabel}` : i.platform;
+      if (!map.has(key)) {
+        map.set(key, { id: key, label: plat.label, color: plat.color, net: 0, gross: 0, trips: 0, hours: 0 });
       }
-      const p = map.get(i.platform);
+      const p = map.get(key);
       p.net += Number(i.netAmount) || 0;
       p.gross += Number(i.grossAmount) || 0;
       p.trips += Number(i.trips) || 0;
       p.hours += Number(i.hours) || 0;
     });
     return Array.from(map.values()).sort((a, b) => b.net - a.net);
-  }, [fIncomes, lang]);
+  }, [fIncomes, lang, settings.categories]);
 
   // Station stats
   const stationStats = useMemo(() => {
