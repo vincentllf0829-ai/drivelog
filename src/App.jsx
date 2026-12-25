@@ -258,10 +258,10 @@ export default function App() {
     [allActiveReminders]
   );
 
-  // Setting updates
+  // Setting updates (optimistic for instant KPI/carousel sync)
   const handleUpdateSetting = async (key, value) => {
-    await saveSetting(key, value);
     setSettings((prev) => ({ ...prev, [key]: value }));
+    await saveSetting(key, value);
   };
 
   const maybeAutoSyncCloud = useCallback(async (overrideCfg) => {
