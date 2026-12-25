@@ -279,3 +279,15 @@ export function getBrandThemeVars(brandName, theme = 'light') {
     '--accent-ink': ink,
   };
 }
+
+/**
+ * Formats a vehicle's display name with its brand prefixed cleanly (avoiding duplicates).
+ */
+export function formatVehicleDisplayName(vehicle) {
+  const name = String(vehicle?.name || '').trim();
+  const brand = String(vehicle?.brand || '').trim();
+  if (!brand) return name || 'My Vehicle';
+  if (!name) return brand;
+  if (name.toLowerCase().startsWith(brand.toLowerCase())) return name;
+  return `${brand} ${name}`;
+}

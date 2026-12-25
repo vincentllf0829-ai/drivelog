@@ -25,6 +25,7 @@ import StationLogo from './StationLogo';
 import CustomSelect from './CustomSelect';
 import PlacesManagerModal from './PlacesManagerModal';
 import ReceiptPicker from './ReceiptGallery';
+import ConfirmDialog from './ConfirmDialog';
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -240,6 +241,7 @@ export default function RecordFormModal({
   const [removedReceiptIds, setRemovedReceiptIds] = useState([]);
   const [errors, setErrors] = useState({});
   const [shaking, setShaking] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const modalBodyRef = useRef(null);
 
   const triggerShake = () => {
@@ -1143,10 +1145,9 @@ export default function RecordFormModal({
           {isEdit && onDelete && (
             <button
               type="button"
+              id="record-delete-btn"
               className="btn btn-danger"
-              onClick={() => {
-                if (window.confirm(t('confirmDelete'))) onDelete(recordType, initialRecord.id);
-              }}
+              onClick={() => setConfirmDeleteOpen(true)}
               aria-label={t('delete')}
             >
               <Trash2 size={18} />
@@ -1185,6 +1186,19 @@ export default function RecordFormModal({
           onClose={() => setStationPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title={t('delete')}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          onDelete(recordType, initialRecord.id);
+        }}
+      />
     </div>
   );
 }

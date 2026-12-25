@@ -21,7 +21,7 @@ import {
   evaluateReminder,
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
-import { getBrandHeroGradient } from '../data/carBrands';
+import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
 import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
 import StationLogo from '../components/StationLogo';
@@ -278,7 +278,7 @@ export default function OverviewView({
                 <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
                     {v.plate && <div className="plate-badge">{v.plate}</div>}
-                    <h1 className="hero-vehicle-name">{v.name || 'My Vehicle'}</h1>
+                    <h1 className="hero-vehicle-name">{formatVehicleDisplayName(v)}</h1>
                     <div className="hero-vehicle-meta">
                       {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
                     </div>
@@ -524,8 +524,8 @@ export default function OverviewView({
                     <span
                       className="record-icon"
                       style={{
-                        background: isSrv ? 'var(--service-soft)' : 'var(--expense-soft)',
-                        color: isSrv ? 'var(--service)' : 'var(--expense)',
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
                       }}
                     >
                       {isSrv ? <Wrench size={18} /> : <Receipt size={18} />}
@@ -565,7 +565,7 @@ export default function OverviewView({
                 >
                   <span
                     className="record-icon"
-                    style={{ background: plat.bg, color: plat.color }}
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                   >
                     <TrendingUp size={18} />
                   </span>

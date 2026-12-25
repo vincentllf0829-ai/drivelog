@@ -6,6 +6,7 @@ import MapsLink from './MapsLink';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
 import MapPickerModal from './MapPickerModal';
+import ConfirmDialog from './ConfirmDialog';
 import { splitStationBrandAndArea } from '../data/fuelStations';
 
 export default function PlacesManagerModal({
@@ -26,6 +27,7 @@ export default function PlacesManagerModal({
   const [editing, setEditing] = useState(null); // null | { id?, name, address, lat, lng, notes }
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const isStation = kind === 'station';
   const title = pickerMode
@@ -211,11 +213,9 @@ export default function PlacesManagerModal({
               {editing.id && (
                 <button
                   type="button"
+                  id="place-delete-btn"
                   className="btn btn-danger"
-                  onClick={() => {
-                    onDeletePlace(editing.id);
-                    setEditing(null);
-                  }}
+                  onClick={() => setConfirmDeleteOpen(true)}
                   aria-label={t('delete')}
                 >
                   <Trash2 size={18} />
@@ -401,6 +401,23 @@ export default function PlacesManagerModal({
           onClose={() => setMapPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title={t('delete')}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          const targetId = editing?.id;
+          setConfirmDeleteOpen(false);
+          if (targetId) {
+            onDeletePlace(targetId);
+            setEditing(null);
+          }
+        }}
+      />
     </div>
   );
 }

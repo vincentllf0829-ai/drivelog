@@ -6,6 +6,7 @@ import { uid } from '../db';
 import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
 import CustomSelect from './CustomSelect';
+import ConfirmDialog from './ConfirmDialog';
 
 export default function VehicleModal({
   vehicle,
@@ -38,6 +39,7 @@ export default function VehicleModal({
   const [insuranceDate, setInsuranceDate] = useState(() => findDueDate('insurance'));
   const [inspectionDate, setInspectionDate] = useState(() => findDueDate('inspection'));
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [shaking, setShaking] = useState(false);
   const modalBodyRef = useRef(null);
@@ -301,10 +303,9 @@ export default function VehicleModal({
           {isEdit && canDelete && (
             <button
               type="button"
+              id="vehicle-delete-btn"
               className="btn btn-danger"
-              onClick={() => {
-                if (window.confirm(t('deleteVehicleConfirm'))) onDelete(vehicle.id);
-              }}
+              onClick={() => setConfirmDeleteOpen(true)}
             >
               <Trash2 size={17} />
             </button>
@@ -335,6 +336,19 @@ export default function VehicleModal({
           onClose={() => setBrandPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title={t('delete')}
+        message={t('deleteVehicleConfirm')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          onDelete(vehicle.id);
+        }}
+      />
     </div>
   );
 }

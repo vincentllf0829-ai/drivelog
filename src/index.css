@@ -2553,6 +2553,91 @@ input[type='time']::-webkit-datetime-edit {
   color: #FCA5A5;
 }
 
+/* Themed In-App Confirm Delete Dialog */
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.15s ease;
+}
+
+.confirm-dialog {
+  width: 100%;
+  max-width: 330px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 22px 18px 18px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: confirmPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes confirmPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.confirm-dialog-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: rgba(248, 113, 113, 0.14);
+  color: #EF4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+[data-theme='dark'] .confirm-dialog-icon {
+  background: rgba(248, 113, 113, 0.18);
+  color: #FCA5A5;
+}
+
+.confirm-dialog-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.confirm-dialog-message {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.confirm-dialog-danger-btn {
+  background: #EF4444;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.28);
+}
+
+.confirm-dialog-danger-btn:hover {
+  background: #DC2626;
+}
+
 .map-station-row {
   width: 100%;
   display: flex;

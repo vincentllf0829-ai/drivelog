@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { Camera, X, Download, ZoomIn } from 'lucide-react';
 import { compressImageFile } from '../db';
+import ConfirmDialog from './ConfirmDialog';
 
 export function ReceiptLightbox({ photo, t, onClose }) {
   if (!photo) return null;
@@ -36,6 +37,7 @@ export default function ReceiptPicker({
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState(null);
 
   const handleFiles = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -72,7 +74,7 @@ export default function ReceiptPicker({
             <button
               type="button"
               className="receipt-remove"
-              onClick={() => onRemoveReceipt(r.id)}
+              onClick={() => setConfirmRemoveId(r.id)}
               aria-label="Remove receipt"
             >
               <X size={12} />
@@ -118,6 +120,19 @@ export default function ReceiptPicker({
         style={{ display: 'none' }}
       />
       {preview && <ReceiptLightbox photo={preview} t={t} onClose={() => setPreview(null)} />}
+      <ConfirmDialog
+        open={Boolean(confirmRemoveId)}
+        title={t('delete')}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmRemoveId(null)}
+        onConfirm={() => {
+          const id = confirmRemoveId;
+          setConfirmRemoveId(null);
+          if (id) onRemoveReceipt(id);
+        }}
+      />
     </div>
   );
 }

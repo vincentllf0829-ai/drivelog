@@ -243,8 +243,8 @@ export default function TimelineView({
                         <span
                           className="record-icon"
                           style={{
-                            background: isSrv ? 'var(--service-soft)' : 'var(--expense-soft)',
-                            color: isSrv ? 'var(--service)' : 'var(--expense)',
+                            background: 'var(--accent-soft)',
+                            color: 'var(--accent)',
                           }}
                         >
                           {isSrv ? <Wrench size={18} /> : <Receipt size={18} />}
@@ -300,7 +300,7 @@ export default function TimelineView({
                       className="record-row"
                       onClick={() => onEditRecord('income', r)}
                     >
-                      <span className="record-icon" style={{ background: plat.bg, color: plat.color }}>
+                      <span className="record-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                         <TrendingUp size={18} />
                       </span>
                       <div className="record-main">
