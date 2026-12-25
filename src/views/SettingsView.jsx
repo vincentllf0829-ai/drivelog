@@ -1,7 +1,6 @@
 import { useState, useRef } from 'react';
 import {
-  Plus,
-  Pencil,
+  Car,
   Fuel,
   MapPin,
   Globe,
@@ -21,20 +20,17 @@ import {
   Bell,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
-import BrandLogo from '../components/BrandLogo';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function SettingsView({
   vehicles,
-  activeVehicleId,
   counts,
   placesCount = { stations: 0, locations: 0 },
   overdueCount = 0,
   cloudConfig,
   settings,
   t,
-  onSelectVehicle,
-  onAddVehicle,
-  onEditVehicle,
+  onOpenVehicles,
   onOpenReminders,
   onOpenPlaces,
   onOpenCloudSync,
@@ -48,6 +44,7 @@ export default function SettingsView({
 }) {
   const [includePhotos, setIncludePhotos] = useState(true);
   const [restoreText, setRestoreText] = useState(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const restoreRef = useRef(null);
 
   const handleRestoreFile = async (e) => {
@@ -68,57 +65,25 @@ export default function SettingsView({
       <section className="profile-card">
         <div className="profile-card-header">
           <h2 className="profile-card-title">{t('vehicleAndPlacesSection')}</h2>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onAddVehicle}
-            style={{ borderRadius: 999, padding: '6px 12px', fontSize: 12.5 }}
-          >
-            <Plus size={14} />
-            <span>{t('addVehicle')}</span>
-          </button>
         </div>
-
-        {/* Vehicles quick list */}
-        <div className="profile-vehicle-list">
-          {vehicles.map((v) => {
-            const isActive = v.id === activeVehicleId;
-            return (
-              <div
-                key={v.id}
-                className={`profile-vehicle-row ${isActive ? 'active' : ''}`}
-                onClick={() => onSelectVehicle(v.id)}
-              >
-                <BrandLogo brand={v.brand || v.name} size={38} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <span className="profile-vehicle-name">{v.name}</span>
-                    {isActive && <span className="tag accent">{t('activeBadge')}</span>}
-                  </div>
-                  <div className="profile-vehicle-sub num">
-                    {[v.plate, v.year, v.fuelType].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEditVehicle(v);
-                  }}
-                  aria-label={t('editVehicle')}
-                  style={{ width: 32, height: 32 }}
-                >
-                  <Pencil size={16} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="profile-divider" />
 
         <div className="profile-row-list">
+          <button
+            type="button"
+            className="profile-row"
+            id="settings-vehicles-btn"
+            onClick={onOpenVehicles}
+          >
+            <span className="profile-row-left">
+              <Car size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('vehicles')}</span>
+            </span>
+            <span className="profile-row-right">
+              <span className="profile-row-count num">{vehicles.length}</span>
+              <ChevronRight size={18} className="profile-row-chevron" />
+            </span>
+          </button>
+
           <button
             type="button"
             className="profile-row"
@@ -368,10 +333,9 @@ export default function SettingsView({
 
           <button
             type="button"
+            id="settings-clear-all-btn"
             className="profile-row"
-            onClick={() => {
-              if (window.confirm(t('clearAllConfirm'))) onClearAll();
-            }}
+            onClick={() => setConfirmClearOpen(true)}
           >
             <span className="profile-row-left">
               <Trash2 size={20} strokeWidth={1.85} style={{ color: '#EF4444', flexShrink: 0 }} />
@@ -432,6 +396,19 @@ export default function SettingsView({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title={t('clearAllData')}
+        message={t('clearAllConfirm')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          onClearAll();
+        }}
+      />
     </div>
   );
 }

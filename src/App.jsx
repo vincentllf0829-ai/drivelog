@@ -46,9 +46,10 @@ import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
+import VehiclesManagerModal from './components/VehiclesManagerModal';
 import RemindersPopover from './components/RemindersPopover';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
-import { getBrandThemeVars } from './data/carBrands';
+import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -76,6 +77,7 @@ export default function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
+  const [vehiclesManagerOpen, setVehiclesManagerOpen] = useState(false);
   const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -238,7 +240,7 @@ export default function App() {
   }, [vehicles, refuels, allVehicleOdoMap]);
 
   const allActiveReminders = useMemo(() => {
-    const vNameMap = Object.fromEntries(vehicles.map((v) => [v.id, v.name]));
+    const vNameMap = Object.fromEntries(vehicles.map((v) => [v.id, formatVehicleDisplayName(v)]));
     const order = { overdue: 0, soon: 1, upcoming: 2 };
     return reminders
       .filter((r) => !r.completed)
@@ -910,7 +912,6 @@ export default function App() {
             {tab === 'settings' && (
               <SettingsView
                 vehicles={vehicles}
-                activeVehicleId={activeVehicle?.id}
                 counts={{ records: totalRecordCount, receipts: receipts.length }}
                 placesCount={{
                   stations: places.filter((p) => p.kind === 'station').length,
@@ -919,9 +920,7 @@ export default function App() {
                 overdueCount={overdueCount}
                 settings={settings}
                 t={t}
-                onSelectVehicle={handleSelectVehicle}
-                onAddVehicle={() => setVehicleModal({ vehicle: null })}
-                onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
+                onOpenVehicles={() => setVehiclesManagerOpen(true)}
                 onOpenReminders={() => setTab('reminders')}
                 onOpenPlaces={(kind) => setPlacesModalKind(kind)}
                 cloudConfig={settings.cloudConfig}
@@ -1038,6 +1037,27 @@ export default function App() {
           onDeletePlace={handleDeletePlace}
           onSyncHistory={handleSyncHistoryPlaces}
           onClose={() => setPlacesModalKind(null)}
+        />
+      )}
+
+      {vehiclesManagerOpen && (
+        <VehiclesManagerModal
+          vehicles={vehicles}
+          activeVehicleId={activeVehicle?.id}
+          t={t}
+          onSelectVehicle={(id) => {
+            handleSelectVehicle(id);
+            setVehiclesManagerOpen(false);
+          }}
+          onAddVehicle={() => {
+            setVehiclesManagerOpen(false);
+            setVehicleModal({ vehicle: null });
+          }}
+          onEditVehicle={(vehicle) => {
+            setVehiclesManagerOpen(false);
+            setVehicleModal({ vehicle });
+          }}
+          onClose={() => setVehiclesManagerOpen(false)}
         />
       )}
 
