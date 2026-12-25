@@ -11,10 +11,10 @@ import {
   reverseGeocode,
 } from '../utils/maps';
 import {
-  expandStationBrandPrefix,
   isGenericStationName,
+  joinStationBrandAndArea,
   QUICK_STATION_PREFIXES,
-  swapStationBrandPrefix,
+  splitStationBrandAndArea,
 } from '../data/fuelStations';
 import StationLogo from './StationLogo';
 
@@ -30,6 +30,8 @@ export default function LocationField({
   listId = 'place-suggestions',
   showPills = true,
   hideMapsBtn = false,
+  hasError = false,
+  errorMessage = '',
   t,
   lang = 'zh',
   onChange, // ({ name, lat, lng, address })
@@ -42,6 +44,11 @@ export default function LocationField({
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
   const [detectedAddress, setDetectedAddress] = useState('');
+
+  const parsedStation = useMemo(
+    () => (isStation ? splitStationBrandAndArea(value) : { brand: '', area: value || '' }),
+    [isStation, value]
+  );
 
   useEffect(() => {
     if (!brandMenuOpen) return;
@@ -125,9 +132,9 @@ export default function LocationField({
         .sort((a, b) => a.dist - b.dist)
         .slice(0, 5);
 
-      // 2. Query nearby OSM fuel stations (for station mode) + reverse geocode current spot in parallel
+      // 2. Query nearby OSM fuel stations within 5km + reverse geocode current spot in parallel
       const [rawOsmStations, currentAddr] = await Promise.all([
-        isStation ? findNearbyFuelStations(pos.lat, pos.lng, 2500) : Promise.resolve([]),
+        isStation ? findNearbyFuelStations(pos.lat, pos.lng, 5000, lang) : Promise.resolve([]),
         reverseGeocode(pos.lat, pos.lng, lang),
       ]);
 
@@ -234,51 +241,51 @@ export default function LocationField({
     setGeoError('');
   };
 
-  const handleApplyBrandPrefix = (brandName) => {
-    const nextVal = swapStationBrandPrefix(value, brandName);
+  const handleSelectBrand = (brandName) => {
+    const nextCombined = joinStationBrandAndArea(brandName, parsedStation.area);
     onChange({
-      name: nextVal,
+      name: nextCombined,
       lat: coords?.lat ?? '',
       lng: coords?.lng ?? '',
       address: '',
     });
     requestAnimationFrame(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
-        const pos = nextVal.length;
-        try {
-          inputRef.current.setSelectionRange(pos, pos);
-        } catch {
-          // ignore on unsupported inputs
-        }
-      }
+      if (inputRef.current) inputRef.current.focus();
     });
   };
 
   const handleInputChange = (e) => {
-    let nextName = e.target.value;
-    const isComposing = Boolean(e.nativeEvent?.isComposing);
-
-    // Auto-write "Shell - " when typing "s" (and same for other station brands)
-    if (isStation && !isComposing) {
-      const expanded = expandStationBrandPrefix(nextName, value);
-      if (expanded) {
-        nextName = expanded;
-        requestAnimationFrame(() => {
-          if (inputRef.current) {
-            const pos = expanded.length;
-            try {
-              inputRef.current.setSelectionRange(pos, pos);
-            } catch {
-              // ignore
-            }
-          }
+    const raw = e.target.value;
+    if (isStation) {
+      // If user picked a saved full name from datalist (e.g. "Shell - Perling"), split cleanly
+      const savedMatch = matchingSaved.find(
+        (p) => p.name.trim().toLowerCase() === raw.trim().toLowerCase()
+      );
+      if (savedMatch && hasCoords(savedMatch)) {
+        setDetectedAddress(savedMatch.address || '');
+        onChange({
+          name: savedMatch.name,
+          lat: Number(savedMatch.lat),
+          lng: Number(savedMatch.lng),
+          address: savedMatch.address || '',
         });
+        return;
       }
+      // Keep brand separately in dropdown; input stores only the area name
+      const nextCombined = parsedStation.brand
+        ? joinStationBrandAndArea(parsedStation.brand, raw)
+        : raw;
+      onChange({
+        name: nextCombined,
+        lat: coords?.lat ?? '',
+        lng: coords?.lng ?? '',
+        address: '',
+      });
+      return;
     }
 
     const matched = matchingSaved.find(
-      (p) => p.name.trim().toLowerCase() === nextName.trim().toLowerCase()
+      (p) => p.name.trim().toLowerCase() === raw.trim().toLowerCase()
     );
     if (matched && hasCoords(matched)) {
       setDetectedAddress(matched.address || '');
@@ -290,7 +297,7 @@ export default function LocationField({
       });
     } else {
       onChange({
-        name: nextName,
+        name: raw,
         lat: coords?.lat ?? '',
         lng: coords?.lng ?? '',
         address: '',
@@ -329,19 +336,22 @@ export default function LocationField({
             <button
               type="button"
               id="station-brand-dropdown-btn"
-              className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''}`}
+              className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''} ${!parsedStation.brand ? 'placeholder' : ''}`}
               onClick={() => setBrandMenuOpen((open) => !open)}
               aria-label={lang === 'en' ? 'Choose gas station brand' : '选择油站品牌'}
               aria-expanded={brandMenuOpen}
             >
-              <StationLogo name={value} size={30} />
-              <ChevronDown size={14} />
+              <StationLogo name={parsedStation.brand} size={26} />
+              <span className="station-brand-label">
+                {parsedStation.brand || (lang === 'en' ? 'Brand' : '选择品牌')}
+              </span>
+              <ChevronDown size={14} style={{ flexShrink: 0 }} />
             </button>
 
             {brandMenuOpen && (
               <div className="station-brand-dropdown" role="listbox">
                 {QUICK_STATION_PREFIXES.map((brand) => {
-                  const active = value.toLowerCase().startsWith(`${brand.toLowerCase()} -`);
+                  const active = parsedStation.brand.toLowerCase() === brand.toLowerCase();
                   return (
                     <button
                       key={brand}
@@ -351,7 +361,7 @@ export default function LocationField({
                       className={`station-brand-option ${active ? 'active' : ''}`}
                       onClick={() => {
                         setBrandMenuOpen(false);
-                        handleApplyBrandPrefix(brand);
+                        handleSelectBrand(brand);
                       }}
                     >
                       <StationLogo name={brand} size={26} />
@@ -360,15 +370,30 @@ export default function LocationField({
                     </button>
                   );
                 })}
+                <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!parsedStation.brand}
+                  className={`station-brand-option ${!parsedStation.brand ? 'active' : ''}`}
+                  onClick={() => {
+                    setBrandMenuOpen(false);
+                    handleSelectBrand('');
+                  }}
+                >
+                  <StationLogo name="" size={26} />
+                  <span style={{ flex: 1 }}>{lang === 'en' ? 'Other / Custom' : '其他 / 自定义'}</span>
+                  {!parsedStation.brand && <Check size={15} />}
+                </button>
               </div>
             )}
           </div>
         )}
         <input
           ref={inputRef}
-          className="input"
+          className={`input ${hasError ? 'input-error' : ''}`}
           list={listId}
-          value={value}
+          value={isStation ? parsedStation.area : value}
           onChange={handleInputChange}
           placeholder={placeholder}
         />
@@ -396,11 +421,7 @@ export default function LocationField({
         )}
       </div>
 
-      {isStation && value.endsWith(' - ') && (
-        <div className="field-hint">
-          {lang === 'en' ? 'Continue typing area name' : '继续输入地区 / 路名'}
-        </div>
-      )}
+      {hasError && errorMessage && <div className="field-error-text">{errorMessage}</div>}
 
       {detectedAddress && (
         <div className="detected-address-line">

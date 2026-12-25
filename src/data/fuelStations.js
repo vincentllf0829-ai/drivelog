@@ -130,3 +130,37 @@ export function swapStationBrandPrefix(currentValue = '', brandName = '') {
   return `${brand} - ${cur}`;
 }
 
+/**
+ * Split a combined station name like "Shell - Jalan Persisiran Perling"
+ * into { brand: "Shell", area: "Jalan Persisiran Perling" }.
+ */
+export function splitStationBrandAndArea(fullName = '') {
+  const s = String(fullName || '').trim();
+  if (!s) return { brand: '', area: '' };
+
+  const m = s.match(/^(.+?)\s*-\s*(.*)$/);
+  if (m) {
+    const head = m[1].trim();
+    const rest = m[2].trim();
+    const exact = QUICK_STATION_PREFIXES.find((b) => b.toLowerCase() === head.toLowerCase());
+    if (exact) return { brand: exact, area: rest };
+    const detected = detectStationBrand(head);
+    if (detected) return { brand: detected.name, area: rest };
+  }
+
+  const exactWhole = QUICK_STATION_PREFIXES.find((b) => b.toLowerCase() === s.toLowerCase());
+  if (exactWhole) return { brand: exactWhole, area: '' };
+
+  return { brand: '', area: s };
+}
+
+/**
+ * Combine separate brand + area name into stored display format.
+ */
+export function joinStationBrandAndArea(brand = '', area = '') {
+  const b = String(brand || '').trim();
+  const a = String(area || '').trim();
+  if (b && a) return `${b} - ${a}`;
+  if (b) return b;
+  return a;
+}

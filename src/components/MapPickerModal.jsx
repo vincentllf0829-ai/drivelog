@@ -12,6 +12,7 @@ import {
 } from '../utils/maps';
 import { detectStationBrand } from '../data/fuelStations';
 import StationLogo from './StationLogo';
+import MapsLink from './MapsLink';
 
 const DEFAULT_CENTER = { lat: 1.4927, lng: 103.7414 }; // Johor Bahru default fallback
 
@@ -267,7 +268,7 @@ export default function MapPickerModal({
         const [addr, scanRes] = await Promise.all([
           reverseGeocode(lat, lng, lang),
           isStation
-            ? scanNearbyFuelStationsWithMeta(lat, lng, 2500, lang)
+            ? scanNearbyFuelStationsWithMeta(lat, lng, 5000, lang)
             : Promise.resolve({ stations: [], source: '', anyOk: true }),
         ]);
         if (reqId !== scanReqIdRef.current) return;
@@ -287,7 +288,7 @@ export default function MapPickerModal({
                 dist: distanceMeters(lat, lng, Number(p.lat), Number(p.lng)),
                 isSaved: true,
               }))
-              .filter((p) => p.dist <= 2800)
+              .filter((p) => p.dist <= 5000)
           : [];
 
         const onlineStations = (scanRes.stations || []).map((st) => {
@@ -310,7 +311,7 @@ export default function MapPickerModal({
             return true;
           })
           .sort((a, b) => a.dist - b.dist)
-          .slice(0, 18);
+          .slice(0, 25);
 
         setNearbyStations(enriched);
         setScanMeta({
@@ -777,10 +778,11 @@ export default function MapPickerModal({
           )}
 
           {nearbyStations.map((st) => (
-            <button
+            <div
               key={st.id}
-              type="button"
-              className="nearby-item"
+              role="button"
+              tabIndex={0}
+              className="map-station-row"
               onClick={() =>
                 onSelect({
                   name: st.name,
@@ -789,6 +791,17 @@ export default function MapPickerModal({
                   lng: st.lng,
                 })
               }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect({
+                    name: st.name,
+                    address: st.address || '',
+                    lat: st.lat,
+                    lng: st.lng,
+                  });
+                }
+              }}
             >
               <StationLogo name={st.name} size={36} />
               <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
@@ -814,20 +827,30 @@ export default function MapPickerModal({
                 </div>
                 <div className="nearby-addr">{st.address || `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}`}</div>
               </div>
-              {st.dist > 0 && (
-                <span className="num" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>
-                  {formatDistance(st.dist)}
-                </span>
-              )}
-            </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                {st.dist > 0 && (
+                  <span className="num" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}>
+                    {formatDistance(st.dist)}
+                  </span>
+                )}
+                <MapsLink
+                  query={st.name}
+                  lat={st.lat}
+                  lng={st.lng}
+                  compact
+                  label={lang === 'en' ? 'Nav' : '导航'}
+                  title={t('openInMaps')}
+                />
+              </div>
+            </div>
           ))}
 
           {isStation && !scanning && scanMeta.scanned && nearbyStations.length === 0 && (
             <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
               {scanMeta.anyOk
                 ? lang === 'en'
-                  ? 'No stations found within 2.5 km on OSM. Drag the map or enter manually.'
-                  : '2.5 公里内暂未在 OSM 收录到油站，可拖动地图、点「重新扫描」或手动添加。'
+                  ? 'No stations found within 5 km on OSM. Drag the map or enter manually.'
+                  : '5 公里内暂未在 OSM 收录到油站，可拖动地图、点「重新扫描」或手动添加。'
                 : lang === 'en'
                 ? 'Could not reach OSM station APIs. Tap Rescan or add manually.'
                 : '暂时连不上免费油站扫描接口，可点「重新扫描」或手动输入油站名。'}

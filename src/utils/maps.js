@@ -234,7 +234,7 @@ function dedupeAndSortStations(items, lat, lng, maxDist, limit = 15) {
 }
 
 async function queryOverpassFuel(lat, lng, radius) {
-  const query = `[out:json][timeout:10];(node["amenity"="fuel"](around:${radius},${lat},${lng});way["amenity"="fuel"](around:${radius},${lat},${lng});relation["amenity"="fuel"](around:${radius},${lat},${lng}););out center tags 25;`;
+  const query = `[out:json][timeout:10];(node["amenity"="fuel"](around:${radius},${lat},${lng});way["amenity"="fuel"](around:${radius},${lat},${lng});relation["amenity"="fuel"](around:${radius},${lat},${lng}););out center tags 40;`;
   const body = `data=${encodeURIComponent(query)}`;
   const mirrors = [
     'https://overpass-api.de/api/interpreter',
@@ -250,7 +250,7 @@ async function queryOverpassFuel(lat, lng, radius) {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body,
         },
-        6500
+        7500
       );
       if (Array.isArray(data?.elements)) {
         anyResponded = true;
@@ -290,12 +290,12 @@ async function queryOverpassFuel(lat, lng, radius) {
 }
 
 async function queryPhotonFuel(lat, lng, radius) {
-  const latDeg = Math.max(radius / 111000, 0.015);
-  const lngDeg = Math.max(radius / (111000 * Math.max(Math.cos((lat * Math.PI) / 180), 0.2)), 0.015);
+  const latDeg = Math.max(radius / 111000, 0.02);
+  const lngDeg = Math.max(radius / (111000 * Math.max(Math.cos((lat * Math.PI) / 180), 0.2)), 0.02);
   const bbox = `${(lng - lngDeg).toFixed(5)},${(lat - latDeg).toFixed(5)},${(lng + lngDeg).toFixed(5)},${(lat + latDeg).toFixed(5)}`;
-  const url = `https://photon.komoot.io/api/?q=fuel&osm_tag=amenity:fuel&lat=${lat}&lon=${lng}&bbox=${bbox}&limit=20`;
+  const url = `https://photon.komoot.io/api/?q=fuel&osm_tag=amenity:fuel&lat=${lat}&lon=${lng}&bbox=${bbox}&limit=30`;
   try {
-    const data = await fetchWithTimeout(url, {}, 5000);
+    const data = await fetchWithTimeout(url, {}, 5500);
     const features = Array.isArray(data?.features) ? data.features : [];
     const parsed = features
       .map((f) => {
@@ -332,14 +332,14 @@ async function queryPhotonFuel(lat, lng, radius) {
 }
 
 async function queryNominatimFuel(lat, lng, radius, lang = 'en') {
-  const latDeg = Math.max(radius / 111000, 0.015);
-  const lngDeg = Math.max(radius / (111000 * Math.max(Math.cos((lat * Math.PI) / 180), 0.2)), 0.015);
+  const latDeg = Math.max(radius / 111000, 0.02);
+  const lngDeg = Math.max(radius / (111000 * Math.max(Math.cos((lat * Math.PI) / 180), 0.2)), 0.02);
   const viewbox = `${(lng - lngDeg).toFixed(5)},${(lat + latDeg).toFixed(5)},${(lng + lngDeg).toFixed(5)},${(lat - latDeg).toFixed(5)}`;
   const acceptLang = lang === 'zh' ? 'zh-CN,en' : 'en,ms';
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=%5Bfuel%5D&bounded=1&viewbox=${viewbox}&limit=20&addressdetails=1&extratags=1&accept-language=${encodeURIComponent(acceptLang)}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=%5Bfuel%5D&bounded=1&viewbox=${viewbox}&limit=30&addressdetails=1&extratags=1&accept-language=${encodeURIComponent(acceptLang)}`;
   try {
     await waitNominatimSlot();
-    const data = await fetchWithTimeout(url, {}, 6000);
+    const data = await fetchWithTimeout(url, {}, 6500);
     if (!Array.isArray(data)) return { stations: [], ok: false, source: 'Nominatim' };
     const parsed = data
       .map((item) => {
@@ -379,8 +379,8 @@ async function queryNominatimFuel(lat, lng, radius, lang = 'en') {
  * Multi-source OpenStreetMap fuel station scan (Overpass POST mirrors + Photon + Nominatim [fuel]).
  * Returns { stations, source, anyOk }.
  */
-export async function scanNearbyFuelStationsWithMeta(lat, lng, radius = 2500, lang = 'en') {
-  const maxDist = radius * 1.15;
+export async function scanNearbyFuelStationsWithMeta(lat, lng, radius = 5000, lang = 'en') {
+  const maxDist = radius * 1.1;
 
   // Query Overpass and Photon in parallel (different hosts, no Nominatim collision)
   const [ovRes, phRes] = await Promise.all([
@@ -405,7 +405,7 @@ export async function scanNearbyFuelStationsWithMeta(lat, lng, radius = 2500, la
   }
 
   return {
-    stations: dedupeAndSortStations(combined, lat, lng, maxDist, 15),
+    stations: dedupeAndSortStations(combined, lat, lng, maxDist, 25),
     source: sources.join(' + ') || 'OSM',
     anyOk,
   };
@@ -415,7 +415,7 @@ export async function scanNearbyFuelStationsWithMeta(lat, lng, radius = 2500, la
  * Search nearby fuel stations via OpenStreetMap (multi-source fallback).
  * Gracefully returns [] if blocked/slow/offline.
  */
-export async function findNearbyFuelStations(lat, lng, radius = 2500, lang = 'en') {
+export async function findNearbyFuelStations(lat, lng, radius = 5000, lang = 'en') {
   try {
     const res = await scanNearbyFuelStationsWithMeta(lat, lng, radius, lang);
     return res.stations;

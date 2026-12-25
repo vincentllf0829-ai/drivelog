@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2 } from 'lucide-react';
 import {
   FUEL_TYPES,
@@ -236,33 +236,63 @@ export default function RecordFormModal({
 
   const [stagedReceipts, setStagedReceipts] = useState(existingReceiptObjs);
   const [removedReceiptIds, setRemovedReceiptIds] = useState([]);
+  const [errors, setErrors] = useState({});
+  const modalBodyRef = useRef(null);
+
+  const clearErrors = (...keys) => {
+    setErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      keys.forEach((k) => {
+        if (next[k]) {
+          delete next[k];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  };
 
   // Auto-calculate fuel fields
   const handleLitersChange = (val) => {
     setLiters(val);
+    clearErrors('liters', 'totalCost');
     const l = parseFloat(val);
     const p = parseFloat(pricePerLiter);
     const tot = parseFloat(totalCost);
     if (l > 0 && p > 0) setTotalCost((l * p).toFixed(2));
-    else if (l > 0 && tot > 0) setPricePerLiter((tot / l).toFixed(3));
+    else if (l > 0 && tot > 0) {
+      setPricePerLiter((tot / l).toFixed(3));
+      clearErrors('pricePerLiter');
+    }
   };
 
   const handlePriceChange = (val) => {
     setPricePerLiter(val);
+    clearErrors('pricePerLiter');
     const p = parseFloat(val);
     const l = parseFloat(liters);
     const tot = parseFloat(totalCost);
-    if (p > 0 && l > 0) setTotalCost((l * p).toFixed(2));
-    else if (p > 0 && tot > 0) setLiters((tot / p).toFixed(2));
+    if (p > 0 && l > 0) {
+      setTotalCost((l * p).toFixed(2));
+      clearErrors('totalCost');
+    } else if (p > 0 && tot > 0) {
+      setLiters((tot / p).toFixed(2));
+      clearErrors('liters');
+    }
   };
 
   const handleTotalChange = (val) => {
     setTotalCost(val);
+    clearErrors('totalCost', 'liters');
     const tot = parseFloat(val);
     const p = parseFloat(pricePerLiter);
     const l = parseFloat(liters);
     if (tot > 0 && p > 0) setLiters((tot / p).toFixed(2));
-    else if (tot > 0 && l > 0) setPricePerLiter((tot / l).toFixed(3));
+    else if (tot > 0 && l > 0) {
+      setPricePerLiter((tot / l).toFixed(3));
+      clearErrors('pricePerLiter');
+    }
   };
 
   const netIncomePreview = useMemo(() => {
@@ -304,6 +334,69 @@ export default function RecordFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const nextErrors = {};
+    const isEn = lang === 'en';
+    const isEv = fuelType === 'EV';
+
+    if (recordType !== 'reminder' && !date) {
+      nextErrors.date = isEn ? 'Select a date' : '请选择日期';
+    }
+
+    if (recordType === 'refuel') {
+      const odoTrim = String(odometer ?? '').trim();
+      const l = parseFloat(liters) || 0;
+      const p = parseFloat(pricePerLiter) || 0;
+      const tot = parseFloat(totalCost) || (l && p ? Number((l * p).toFixed(2)) : 0);
+
+      if (odoTrim === '' || Number(odoTrim) < 0 || !isFinite(Number(odoTrim))) {
+        nextErrors.odometer = isEn ? 'Enter odometer reading' : '请填写里程表读数';
+      }
+      if (!(tot > 0) && !(l > 0)) {
+        nextErrors.totalCost = isEn ? 'Enter total cost' : '请填写总金额';
+        nextErrors.liters = isEv
+          ? isEn
+            ? 'Or enter energy (kWh)'
+            : '或填写加电量'
+          : isEn
+          ? 'Or enter liters'
+          : '或填写升数';
+      }
+      if (!(p > 0)) {
+        nextErrors.pricePerLiter = isEv
+          ? isEn
+            ? 'Enter rate / kWh'
+            : '请填写电价'
+          : isEn
+          ? 'Enter price / L'
+          : '请填写油价';
+      }
+    } else if (recordType === 'expense' || recordType === 'service') {
+      const amt = parseFloat(amount) || 0;
+      if (!(amt > 0)) {
+        nextErrors.amount = isEn ? 'Enter amount' : '请填写金额';
+      }
+    } else if (recordType === 'income') {
+      const g = parseFloat(grossAmount) || 0;
+      if (!(g > 0)) {
+        nextErrors.grossAmount = isEn ? 'Enter gross income' : '请填写总收入金额';
+      }
+    } else if (recordType === 'reminder') {
+      if (!remTitle.trim() && !remType) {
+        nextErrors.remTitle = isEn ? 'Enter reminder title' : '请填写提醒名称';
+      }
+      if (!dueDate && !dueOdometer) {
+        nextErrors.dueDate = isEn ? 'Set due date' : '请填写到期日期';
+        nextErrors.dueOdometer = isEn ? 'Or target odometer' : '或填写目标里程';
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
+      return;
+    }
+
+    setErrors({});
     const vehicleId = initialRecord?.vehicleId || activeVehicle?.id;
     const receiptIds = stagedReceipts.map((r) => r.id);
     const newReceipts = stagedReceipts.filter(
@@ -315,7 +408,6 @@ export default function RecordFormModal({
       const l = parseFloat(liters) || 0;
       const p = parseFloat(pricePerLiter) || 0;
       const tot = parseFloat(totalCost) || (l && p ? Number((l * p).toFixed(2)) : 0);
-      if (!tot && !l) return;
       record = {
         id: initialRecord?.id || uid('ref'),
         vehicleId,
@@ -338,7 +430,6 @@ export default function RecordFormModal({
       };
     } else if (recordType === 'expense' || recordType === 'service') {
       const amt = parseFloat(amount) || 0;
-      if (!amt) return;
       record = {
         id: initialRecord?.id || uid(recordType === 'service' ? 'srv' : 'exp'),
         vehicleId,
@@ -358,7 +449,6 @@ export default function RecordFormModal({
     } else if (recordType === 'income') {
       const g = parseFloat(grossAmount) || 0;
       const f = parseFloat(platformFee) || 0;
-      if (!g) return;
       record = {
         id: initialRecord?.id || uid('inc'),
         vehicleId,
@@ -374,7 +464,6 @@ export default function RecordFormModal({
         receiptIds,
       };
     } else if (recordType === 'reminder') {
-      if (!remTitle.trim() && !remType) return;
       const typeLabel =
         REMINDER_TYPES.find((r) => r.id === remType)?.[lang === 'en' ? 'en' : 'zh'] || '';
       record = {
@@ -398,9 +487,11 @@ export default function RecordFormModal({
     onSave(recordType, record, { newReceipts, removedReceiptIds });
   };
 
+  const errorList = Object.values(errors);
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form className="modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit} noValidate>
         <div className="modal-header">
           <h2 className="modal-title">
             {isEdit ? `${t('edit')} · ` : ''}
@@ -411,7 +502,15 @@ export default function RecordFormModal({
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body" ref={modalBodyRef}>
+          {errorList.length > 0 && (
+            <div className="form-error-banner" id="form-error-banner">
+              {lang === 'en'
+                ? `Please fill in the highlighted fields: ${errorList.join(', ')}`
+                : `请先填写红框标注的必填项：${errorList.join('、')}`}
+            </div>
+          )}
+
           {/* Date & Time (non-reminder) */}
           {recordType !== 'reminder' && (
             <div className={recordType === 'refuel' ? 'field-grid-2' : 'field-grid-2'}>
@@ -419,11 +518,14 @@ export default function RecordFormModal({
                 <label className="field-label">{t('date')} *</label>
                 <input
                   type="date"
-                  className="input num"
-                  required
+                  className={`input num ${errors.date ? 'input-error' : ''}`}
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    clearErrors('date');
+                  }}
                 />
+                {errors.date && <div className="field-error-text">{errors.date}</div>}
               </div>
               {recordType === 'refuel' ? (
                 <div className="field">
@@ -466,12 +568,15 @@ export default function RecordFormModal({
                 <input
                   type="number"
                   inputMode="decimal"
-                  required
-                  className="input num"
+                  className={`input num ${errors.odometer ? 'input-error' : ''}`}
                   value={odometer}
-                  onChange={(e) => setOdometer(e.target.value)}
+                  onChange={(e) => {
+                    setOdometer(e.target.value);
+                    clearErrors('odometer');
+                  }}
                   placeholder={lastOdometer > 0 ? String(lastOdometer) : '0'}
                 />
+                {errors.odometer && <div className="field-error-text">{errors.odometer}</div>}
               </div>
 
               <div className="field">
@@ -485,11 +590,12 @@ export default function RecordFormModal({
                       type="number"
                       step="0.01"
                       inputMode="decimal"
-                      className="input num"
+                      className={`input num ${errors.totalCost ? 'input-error' : ''}`}
                       value={totalCost}
                       onChange={(e) => handleTotalChange(e.target.value)}
                       placeholder={fuelType === 'EV' ? '45.00' : '65.00'}
                     />
+                    {errors.totalCost && <div className="field-error-text">{errors.totalCost}</div>}
                   </div>
                   <div className="field">
                     <label className="field-label">
@@ -503,11 +609,12 @@ export default function RecordFormModal({
                       type="number"
                       step="0.01"
                       inputMode="decimal"
-                      className="input num"
+                      className={`input num ${errors.liters ? 'input-error' : ''}`}
                       value={liters}
                       onChange={(e) => handleLitersChange(e.target.value)}
                       placeholder={fuelType === 'EV' ? '40.00' : '32.66'}
                     />
+                    {errors.liters && <div className="field-error-text">{errors.liters}</div>}
                   </div>
                   <div className="field">
                     <label className="field-label">
@@ -521,11 +628,12 @@ export default function RecordFormModal({
                       type="number"
                       step="0.001"
                       inputMode="decimal"
-                      className="input num"
+                      className={`input num ${errors.pricePerLiter ? 'input-error' : ''}`}
                       value={pricePerLiter}
                       onChange={(e) => handlePriceChange(e.target.value)}
                       placeholder={fuelType === 'EV' ? '1.20' : '1.99'}
                     />
+                    {errors.pricePerLiter && <div className="field-error-text">{errors.pricePerLiter}</div>}
                   </div>
                 </div>
               </div>
@@ -717,12 +825,15 @@ export default function RecordFormModal({
                     type="number"
                     step="0.01"
                     inputMode="decimal"
-                    required
-                    className="input num"
+                    className={`input num ${errors.amount ? 'input-error' : ''}`}
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      clearErrors('amount');
+                    }}
                     placeholder="0.00"
                   />
+                  {errors.amount && <div className="field-error-text">{errors.amount}</div>}
                 </div>
                 <div className="field">
                   <label className="field-label">{t('paymentMethod')}</label>
@@ -793,12 +904,15 @@ export default function RecordFormModal({
                     type="number"
                     step="0.01"
                     inputMode="decimal"
-                    required
-                    className="input num"
+                    className={`input num ${errors.grossAmount ? 'input-error' : ''}`}
                     value={grossAmount}
-                    onChange={(e) => setGrossAmount(e.target.value)}
+                    onChange={(e) => {
+                      setGrossAmount(e.target.value);
+                      clearErrors('grossAmount');
+                    }}
                     placeholder="250.00"
                   />
+                  {errors.grossAmount && <div className="field-error-text">{errors.grossAmount}</div>}
                 </div>
                 <div className="field">
                   <label className="field-label">
@@ -864,6 +978,7 @@ export default function RecordFormModal({
                       className={`choice-pill ${remType === r.id ? 'active' : ''}`}
                       onClick={() => {
                         setRemType(r.id);
+                        clearErrors('remTitle');
                         if (!remTitle) setRemTitle(lang === 'en' ? r.en : r.zh);
                       }}
                     >
@@ -876,12 +991,15 @@ export default function RecordFormModal({
               <div className="field">
                 <label className="field-label">{t('remTitle')} *</label>
                 <input
-                  className="input"
-                  required
+                  className={`input ${errors.remTitle ? 'input-error' : ''}`}
                   value={remTitle}
-                  onChange={(e) => setRemTitle(e.target.value)}
+                  onChange={(e) => {
+                    setRemTitle(e.target.value);
+                    clearErrors('remTitle');
+                  }}
                   placeholder={t('remTitlePlaceholder')}
                 />
+                {errors.remTitle && <div className="field-error-text">{errors.remTitle}</div>}
               </div>
 
               <div className="field-grid-2">
@@ -889,21 +1007,29 @@ export default function RecordFormModal({
                   <label className="field-label">{t('remDueDate')}</label>
                   <input
                     type="date"
-                    className="input num"
+                    className={`input num ${errors.dueDate ? 'input-error' : ''}`}
                     value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
+                    onChange={(e) => {
+                      setDueDate(e.target.value);
+                      clearErrors('dueDate', 'dueOdometer');
+                    }}
                   />
+                  {errors.dueDate && <div className="field-error-text">{errors.dueDate}</div>}
                 </div>
                 <div className="field">
                   <label className="field-label">{t('remDueOdo')}</label>
                   <input
                     type="number"
                     inputMode="numeric"
-                    className="input num"
+                    className={`input num ${errors.dueOdometer ? 'input-error' : ''}`}
                     value={dueOdometer}
-                    onChange={(e) => setDueOdometer(e.target.value)}
+                    onChange={(e) => {
+                      setDueOdometer(e.target.value);
+                      clearErrors('dueDate', 'dueOdometer');
+                    }}
                     placeholder={lastOdometer ? `${lastOdometer + 10000}` : '50000'}
                   />
+                  {errors.dueOdometer && <div className="field-error-text">{errors.dueOdometer}</div>}
                 </div>
               </div>
 

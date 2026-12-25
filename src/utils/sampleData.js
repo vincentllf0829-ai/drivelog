@@ -43,18 +43,18 @@ export function buildSampleDataset() {
 
   // Realistic Malaysian refuels over ~140 days for Myvi (avg ~16.5-18 km/L)
   const myviRefuels = [
-    [138, 38200, 31.2, 2.05, 'Petronas', true, 'RON95', '加满重置基准'],
-    [126, 38735, 30.8, 2.05, 'Shell', true, 'RON95', '市区通勤'],
-    [114, 39280, 31.5, 2.05, 'Petronas', true, 'RON95', 'KL - Melaka 来回'],
-    [102, 39810, 32.1, 2.05, 'Petron', true, 'RON95', ''],
-    [90, 40310, 29.8, 2.05, 'Caltex', true, 'RON95', '跑机场顺风'],
-    [78, 40865, 31.9, 2.05, 'Petronas', true, 'RON95', ''],
-    [66, 41180, 18.0, 2.05, 'Shell', false, 'RON95', '半箱补油'],
-    [57, 41495, 20.1, 2.05, 'Petronas', true, 'RON95', '加满合并计算油耗'],
-    [45, 42038, 31.0, 2.05, 'Shell', true, 'RON95', ''],
-    [32, 42590, 31.4, 2.05, 'Petronas', true, 'RON95', '顺路 Petronas Setel'],
-    [19, 43122, 30.6, 2.05, 'BHPetrol', true, 'RON95', ''],
-    [6, 43685, 31.8, 2.05, 'Petronas', true, 'RON95', '最近一箱状态很好'],
+    [138, 38200, 31.2, 1.99, 'Petronas', true, 'RON95', '加满重置基准'],
+    [126, 38735, 30.8, 1.99, 'Shell', true, 'RON95', '市区通勤'],
+    [114, 39280, 31.5, 1.99, 'Petronas', true, 'RON95', 'KL - Melaka 来回'],
+    [102, 39810, 32.1, 1.99, 'Petron', true, 'RON95', ''],
+    [90, 40310, 29.8, 1.99, 'Caltex', true, 'RON95', '跑机场顺风'],
+    [78, 40865, 31.9, 1.99, 'Petronas', true, 'RON95', ''],
+    [66, 41180, 18.0, 1.99, 'Shell', false, 'RON95', '半箱补油'],
+    [57, 41495, 20.1, 1.99, 'Petronas', true, 'RON95', '加满合并计算油耗'],
+    [45, 42038, 31.0, 1.99, 'Shell', true, 'RON95', ''],
+    [32, 42590, 31.4, 1.99, 'Petronas', true, 'RON95', '顺路 Petronas Setel'],
+    [19, 43122, 30.6, 1.99, 'BHPetrol', true, 'RON95', ''],
+    [6, 43685, 31.8, 1.99, 'Petronas', true, 'RON95', '最近一箱状态很好'],
   ].map(([ago, odo, liters, ppl, station, fullTank, fuelType, notes]) => ({
     id: uid('ref'),
     vehicleId: myviId,
@@ -73,10 +73,10 @@ export function buildSampleDataset() {
   }));
 
   const x50Refuels = [
-    [95, 18500, 39.5, 2.05, 'Shell', true, 'RON95', ''],
-    [68, 19010, 41.2, 2.05, 'Petronas', true, 'RON95', ''],
+    [95, 18500, 39.5, 1.99, 'Shell', true, 'RON95', ''],
+    [68, 19010, 41.2, 1.99, 'Petronas', true, 'RON95', ''],
     [40, 19545, 40.8, 3.19, 'Shell', true, 'RON97', '试一箱 RON97'],
-    [12, 20105, 41.0, 2.05, 'Petronas', true, 'RON95', ''],
+    [12, 20105, 41.0, 1.99, 'Petronas', true, 'RON95', ''],
   ].map(([ago, odo, liters, ppl, station, fullTank, fuelType, notes]) => ({
     id: uid('ref'),
     vehicleId: x50Id,
