@@ -51,8 +51,10 @@ export default function OverviewView({
   const unitLabel = getEconomyUnitLabel(fuelUnit);
 
   const carouselRef = useRef(null);
-  const scrollTimerRef = useRef(null);
+  const rafRef = useRef(null);
   const programmaticUntilRef = useRef(0);
+  const lastScrollSelectedRef = useRef(null);
+  const hasMountedRef = useRef(false);
 
   const activeIdx = Math.max(
     0,
@@ -66,58 +68,79 @@ export default function OverviewView({
     const slides = el.querySelectorAll('.hero-carousel-slide');
     const target = slides[idx];
     if (!target) return;
-    programmaticUntilRef.current = Date.now() + (behavior === 'smooth' ? 500 : 120);
-    el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior });
+    const targetLeft = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
+    programmaticUntilRef.current = Date.now() + (behavior === 'smooth' ? 520 : 80);
+    el.scrollTo({ left: targetLeft, behavior });
     setVisibleSlideIdx(idx);
   }, []);
 
-  // Keep carousel synced whenever activeVehicle changes externally
+  // Position carousel on mount (instant, no swoosh) and sync only on external vehicle changes
   useEffect(() => {
     const el = carouselRef.current;
     if (!el) return;
     const slides = el.querySelectorAll('.hero-carousel-slide');
     const target = slides[activeIdx];
     if (!target) return;
-    const targetLeft = target.offsetLeft - el.offsetLeft;
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      const targetLeft = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
+      programmaticUntilRef.current = Date.now() + 80;
+      el.scrollTo({ left: targetLeft, behavior: 'auto' });
+      setVisibleSlideIdx(activeIdx);
+      return;
+    }
+
+    // If this activeVehicle change came from the user's own swipe, never yank scroll back!
+    if (lastScrollSelectedRef.current === activeVehicle?.id) {
+      lastScrollSelectedRef.current = null;
+      return;
+    }
+
+    const targetLeft = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
     if (Math.abs(el.scrollLeft - targetLeft) > 8) {
-      programmaticUntilRef.current = Date.now() + 350;
+      programmaticUntilRef.current = Date.now() + 450;
       el.scrollTo({ left: targetLeft, behavior: 'smooth' });
     }
     setVisibleSlideIdx(activeIdx);
-  }, [activeIdx, vehicles.length]);
+  }, [activeIdx, activeVehicle?.id, vehicles.length]);
 
   useEffect(() => {
     return () => {
-      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
   const handleCarouselScroll = () => {
-    const el = carouselRef.current;
-    if (!el) return;
-    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
-    scrollTimerRef.current = setTimeout(() => {
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = carouselRef.current;
+      if (!el) return;
       if (Date.now() < programmaticUntilRef.current) return;
       const slides = Array.from(el.querySelectorAll('.hero-carousel-slide'));
       if (!slides.length) return;
-      const currentLeft = el.scrollLeft;
+      const elCenter = el.getBoundingClientRect().left + el.clientWidth / 2;
       let nearestIdx = 0;
       let minDist = Infinity;
       slides.forEach((s, i) => {
-        const dist = Math.abs((s.offsetLeft - el.offsetLeft) - currentLeft);
+        const rect = s.getBoundingClientRect();
+        const slideCenter = rect.left + rect.width / 2;
+        const dist = Math.abs(slideCenter - elCenter);
         if (dist < minDist) {
           minDist = dist;
           nearestIdx = i;
         }
       });
-      setVisibleSlideIdx(nearestIdx);
+      setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
       if (nearestIdx < vehicles.length) {
         const targetVeh = vehicles[nearestIdx];
         if (targetVeh && targetVeh.id !== activeVehicle?.id && onSelectVehicle) {
+          lastScrollSelectedRef.current = targetVeh.id;
           onSelectVehicle(targetVeh.id);
         }
       }
-    }, 110);
+    });
   };
 
   const curMonth = useMemo(() => {
@@ -229,30 +252,6 @@ export default function OverviewView({
         </div>
       )}
 
-      {/* Overdue / Due Soon Marquee Banner (Current Vehicle, above Hero Card) */}
-      {reminderAlert.items.length > 0 && (
-        <button
-          type="button"
-          id="hero-reminder-marquee"
-          className={`rem-marquee-banner ${reminderAlert.overdue > 0 ? 'overdue' : 'soon'}`}
-          onClick={() => onNavigate('reminders')}
-          aria-label={t('navReminders')}
-        >
-          <span className="rem-marquee-icon">
-            <AlertTriangle size={16} />
-          </span>
-          <div className="rem-marquee-viewport">
-            <div className="rem-marquee-track" style={{ animationDuration: `${Math.max(12, reminderAlert.textLen * 0.24)}s` }}>
-              <span className="rem-marquee-segment">{reminderAlert.marqueeText}</span>
-              <span className="rem-marquee-sep" aria-hidden="true">•</span>
-              <span className="rem-marquee-segment" aria-hidden="true">{reminderAlert.marqueeText}</span>
-              <span className="rem-marquee-sep" aria-hidden="true">•</span>
-            </div>
-          </div>
-          <ChevronRight size={16} className="rem-marquee-arrow" />
-        </button>
-      )}
-
       {/* Swipeable Vehicle Hero Carousel + Add Vehicle tail card */}
       <div className="hero-carousel-wrap">
         <div
@@ -333,8 +332,11 @@ export default function OverviewView({
               aria-label={v.name}
               className={`hero-dot ${visibleSlideIdx === i ? 'active' : ''}`}
               onClick={() => {
+                if (v.id !== activeVehicle?.id && onSelectVehicle) {
+                  lastScrollSelectedRef.current = v.id;
+                  onSelectVehicle(v.id);
+                }
                 scrollToSlide(i, 'smooth');
-                if (v.id !== activeVehicle?.id && onSelectVehicle) onSelectVehicle(v.id);
               }}
             />
           ))}
@@ -351,8 +353,32 @@ export default function OverviewView({
         </div>
       </div>
 
+      {/* Overdue / Due Soon Marquee Banner (Current Vehicle, below Hero Card) */}
+      {reminderAlert.items.length > 0 && (
+        <button
+          type="button"
+          id="hero-reminder-marquee"
+          className={`rem-marquee-banner ${reminderAlert.overdue > 0 ? 'overdue' : 'soon'}`}
+          onClick={() => onNavigate('reminders')}
+          aria-label={t('navReminders')}
+        >
+          <span className="rem-marquee-icon">
+            <AlertTriangle size={16} />
+          </span>
+          <div className="rem-marquee-viewport">
+            <div className="rem-marquee-track" style={{ animationDuration: `${Math.max(12, reminderAlert.textLen * 0.24)}s` }}>
+              <span className="rem-marquee-segment">{reminderAlert.marqueeText}</span>
+              <span className="rem-marquee-sep" aria-hidden="true">•</span>
+              <span className="rem-marquee-segment" aria-hidden="true">{reminderAlert.marqueeText}</span>
+              <span className="rem-marquee-sep" aria-hidden="true">•</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="rem-marquee-arrow" />
+        </button>
+      )}
+
       {/* 4 Key KPI Cards */}
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-sync" key={activeVehicle?.id}>
         <div className="kpi-card">
           <div className="kpi-top">
             <span className="kpi-label">{t('avgEconomy')}</span>
@@ -415,34 +441,6 @@ export default function OverviewView({
             {formatNumber(refuelStats.totalMeasuredDistance)} km
           </div>
         </div>
-      </div>
-
-      {/* Quick Action Strip */}
-      <div className="quick-strip">
-        <button className="quick-tile" onClick={() => onQuickAdd('refuel')}>
-          <span className="quick-tile-icon" style={{ background: 'var(--fuel-soft)', color: 'var(--fuel)' }}>
-            <Fuel size={19} />
-          </span>
-          <span>{t('typeRefuel')}</span>
-        </button>
-        <button className="quick-tile" onClick={() => onQuickAdd('expense')}>
-          <span className="quick-tile-icon" style={{ background: 'var(--expense-soft)', color: 'var(--expense)' }}>
-            <Receipt size={19} />
-          </span>
-          <span>{t('typeExpense')}</span>
-        </button>
-        <button className="quick-tile" onClick={() => onQuickAdd('service')}>
-          <span className="quick-tile-icon" style={{ background: 'var(--service-soft)', color: 'var(--service)' }}>
-            <Wrench size={19} />
-          </span>
-          <span>{t('typeService')}</span>
-        </button>
-        <button className="quick-tile" onClick={() => onQuickAdd('income')}>
-          <span className="quick-tile-icon" style={{ background: 'var(--income-soft)', color: 'var(--income)' }}>
-            <TrendingUp size={19} />
-          </span>
-          <span>{t('typeIncome')}</span>
-        </button>
       </div>
 
       {/* Recent Activity Card */}

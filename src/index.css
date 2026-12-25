@@ -573,10 +573,13 @@ button {
 }
 
 .hero-carousel {
+  position: relative;
   display: flex;
   gap: 12px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 2px 0 4px;
@@ -591,6 +594,22 @@ button {
   min-width: 100%;
   scroll-snap-align: center;
   scroll-snap-stop: always;
+  will-change: transform;
+}
+
+.kpi-grid-sync {
+  animation: kpiSwap 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kpiSwap {
+  from {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .vehicle-hero-add {
