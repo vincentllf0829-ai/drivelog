@@ -231,12 +231,10 @@ export default function RecordFormModal({
 
   // Income fields
   const [platform, setPlatform] = useState(initialRecord?.platform || 'grab');
-  const [grossAmount, setGrossAmount] = useState(
-    initialRecord?.grossAmount ? String(initialRecord.grossAmount) : ''
-  );
-  const [platformFee, setPlatformFee] = useState(
-    initialRecord?.platformFee !== undefined ? String(initialRecord.platformFee) : ''
-  );
+  const [netAmount, setNetAmount] = useState(() => {
+    const val = initialRecord?.netAmount ?? initialRecord?.grossAmount;
+    return val ? String(val) : '';
+  });
   const [trips, setTrips] = useState(initialRecord?.trips ? String(initialRecord.trips) : '');
   const [hours, setHours] = useState(initialRecord?.hours ? String(initialRecord.hours) : '');
 
@@ -351,12 +349,6 @@ export default function RecordFormModal({
     }
   };
 
-  const netIncomePreview = useMemo(() => {
-    const g = parseFloat(grossAmount) || 0;
-    const f = parseFloat(platformFee) || 0;
-    return Math.max(0, g - f);
-  }, [grossAmount, platformFee]);
-
   // Quick preview of km/L when logging a new full refuel
   const previewEconomy = useMemo(() => {
     if (recordType !== 'refuel' || !fullTank || missedPrevious || isEdit) return null;
@@ -455,9 +447,13 @@ export default function RecordFormModal({
         nextErrors.amount = isEn ? 'Enter amount' : '请填写金额';
       }
     } else if (recordType === 'income') {
-      const g = parseFloat(grossAmount) || 0;
-      if (!(g > 0)) {
-        nextErrors.grossAmount = isEn ? 'Enter gross income' : '请填写总收入金额';
+      const n = parseFloat(netAmount) || 0;
+      if (!(n > 0)) {
+        nextErrors.netAmount = isEn ? 'Enter net income' : '请填写净收入金额';
+      }
+      const tr = parseInt(trips, 10);
+      if (!String(trips ?? '').trim() || !isFinite(tr) || tr <= 0) {
+        nextErrors.trips = isEn ? 'Enter completed trips' : '请填写完成单数';
       }
     } else if (recordType === 'reminder') {
       if (!remTitle.trim() && !remType) {
@@ -529,8 +525,7 @@ export default function RecordFormModal({
         receiptIds,
       };
     } else if (recordType === 'income') {
-      const g = parseFloat(grossAmount) || 0;
-      const f = parseFloat(platformFee) || 0;
+      const n = parseFloat(netAmount) || 0;
       const isOther = platform === getOtherCategoryId('income');
       record = {
         id: initialRecord?.id || uid('inc'),
@@ -538,9 +533,9 @@ export default function RecordFormModal({
         date,
         platform,
         customLabel: isOther ? customLabel.trim() : '',
-        grossAmount: Number(g.toFixed(2)),
-        platformFee: Number(f.toFixed(2)),
-        netAmount: Number(Math.max(0, g - f).toFixed(2)),
+        grossAmount: Number(n.toFixed(2)),
+        platformFee: 0,
+        netAmount: Number(n.toFixed(2)),
         trips: trips ? Number(trips) : '',
         hours: hours ? Number(hours) : '',
         odometer: odometer ? parseFloat(odometer) : '',
@@ -846,12 +841,6 @@ export default function RecordFormModal({
                     <span>{t('autoLocatedNone')}</span>
                   </div>
                 )}
-                {stationAddress && (
-                  <div className="detected-address-line">
-                    <MapPin size={12} style={{ flexShrink: 0, color: 'var(--accent)' }} />
-                    <span>{stationAddress}</span>
-                  </div>
-                )}
               </div>
 
               <label className="checkbox-row">
@@ -1010,59 +999,42 @@ export default function RecordFormModal({
                 </div>
               )}
 
-              <div className="field-grid-2">
-                <div className="field">
-                  <label className="field-label">
-                    {t('grossAmount')} ({currency}) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    inputMode="decimal"
-                    className={`input num ${errors.grossAmount ? 'input-error' : ''}`}
-                    value={grossAmount}
-                    onChange={(e) => {
-                      setGrossAmount(e.target.value);
-                      clearErrors('grossAmount');
-                    }}
-                    placeholder="250.00"
-                  />
-                  {errors.grossAmount && <div className="field-error-text">{errors.grossAmount}</div>}
-                </div>
-                <div className="field">
-                  <label className="field-label">
-                    {t('platformFee')} ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    inputMode="decimal"
-                    className="input num"
-                    value={platformFee}
-                    onChange={(e) => setPlatformFee(e.target.value)}
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-
-              <div className="economy-preview" style={{ background: 'var(--income-soft)', color: 'var(--income)' }}>
-                <span>{t('netAmount')}</span>
-                <span className="num">
-                  {currency} {netIncomePreview.toFixed(2)}
-                </span>
+              <div className="field">
+                <label className="field-label">
+                  {t('netAmount')} ({currency}) *
+                </label>
+                <input
+                  id="income-net-amount-input"
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
+                  className={`input num ${errors.netAmount ? 'input-error' : ''}`}
+                  value={netAmount}
+                  onChange={(e) => {
+                    setNetAmount(e.target.value);
+                    clearErrors('netAmount');
+                  }}
+                  placeholder="250.00"
+                />
+                {errors.netAmount && <div className="field-error-text">{errors.netAmount}</div>}
               </div>
 
               <div className="field-grid-2">
                 <div className="field">
-                  <label className="field-label">{t('trips')}</label>
+                  <label className="field-label">{t('trips')} *</label>
                   <input
+                    id="income-trips-input"
                     type="number"
                     inputMode="numeric"
-                    className="input num"
+                    className={`input num ${errors.trips ? 'input-error' : ''}`}
                     value={trips}
-                    onChange={(e) => setTrips(e.target.value)}
+                    onChange={(e) => {
+                      setTrips(e.target.value);
+                      clearErrors('trips');
+                    }}
                     placeholder="12"
                   />
+                  {errors.trips && <div className="field-error-text">{errors.trips}</div>}
                 </div>
                 <div className="field">
                   <label className="field-label">{t('hours')}</label>

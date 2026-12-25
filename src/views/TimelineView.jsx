@@ -346,35 +346,38 @@ export default function TimelineView({
                           <div className="record-line-top">
                             <div className="record-title-inline">
                               <span className="record-name-text">{r.station || t('typeRefuel')}</span>
-                              <span className="tag fuel compact-tag">{r.fuelType}</span>
+                              {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
+                              {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
                             </div>
                           </div>
 
                           <div className="record-line-mid num">
+                            <span className="record-meta-inline">
+                              <span className="tag fuel compact-tag">{r.fuelType}</span>
+                              {r.kmPerL ? (
+                                <span className="record-eco-pill num">
+                                  {formatEconomy(r.kmPerL, fuelUnit)} {unitLabel}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="record-amount num">-{formatMoney(r.totalCost, currency)}</span>
+                          </div>
+
+                          <div className="record-line-bot num">
                             <span className="record-meta-inline">
                               <span className="nowrap">{formatNumber(r.odometer)} km</span>
                               <span>·</span>
                               <span className="nowrap">{Number(r.liters).toFixed(2)} L</span>
                               <span className="nowrap">@ {Number(r.pricePerLiter).toFixed(2)}</span>
                             </span>
-                            <span className="record-amount num">-{formatMoney(r.totalCost, currency)}</span>
+                            {r.distance ? (
+                              <span className="record-sub-inline num">+{formatNumber(r.distance)} km</span>
+                            ) : null}
                           </div>
 
-                          <div className="record-line-bot">
-                            <span className="record-bot-left">
-                              {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
-                              {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
-                              {r.notes && <span className="record-note-text">{r.notes}</span>}
-                            </span>
-                            <span className="record-bot-right">
-                              {r.kmPerL ? (
-                                <span className="record-eco-pill num">
-                                  {formatEconomy(r.kmPerL, fuelUnit)} {unitLabel}
-                                </span>
-                              ) : null}
-                              {r.distance ? (
-                                <span className="record-sub-inline num">+{formatNumber(r.distance)} km</span>
-                              ) : null}
+                          {(r.notes || thumbs.length > 0) && (
+                            <div className="record-line-bot">
+                              <span className="record-note-text">{r.notes || ''}</span>
                               {thumbs.length > 0 && (
                                 <span className="record-thumb-strip">
                                   <Paperclip size={11} color="var(--text-muted)" />
@@ -388,8 +391,8 @@ export default function TimelineView({
                                   ))}
                                 </span>
                               )}
-                            </span>
-                          </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -485,22 +488,16 @@ export default function TimelineView({
                         <div className="record-line-top">
                           <div className="record-title-inline">
                             <span className="record-name-text">{plat.label}</span>
-                            {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
-                            {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
                           </div>
-                        </div>
-
-                        <div className="record-line-mid">
-                          <span className="record-note-text">
-                            {r.notes || (r.platformFee > 0 ? `Gross ${formatMoney(r.grossAmount, currency, 0)}` : '')}
-                          </span>
                           <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
                         </div>
-                        {r.notes && r.platformFee > 0 && (
-                          <div className="record-line-bot">
-                            <span />
-                            <span className="record-sub-inline num">
-                              Gross {formatMoney(r.grossAmount, currency, 0)}
+
+                        {(hasTrips || hasHours || r.notes) && (
+                          <div className="record-line-mid">
+                            <span className="record-bot-left">
+                              {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
+                              {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
+                              {r.notes && <span className="record-note-text">{r.notes}</span>}
                             </span>
                           </div>
                         )}
