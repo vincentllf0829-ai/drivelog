@@ -105,14 +105,23 @@ export default function LocationField({
   }, [matchingSaved, presetOptions]);
 
   const filteredSuggestions = useMemo(() => {
+    const selectedBrand = isStation ? parsedStation.brand.trim().toLowerCase() : '';
+    const basePool = selectedBrand
+      ? quickPills.filter(
+          (p) => splitStationBrandAndArea(p.name).brand.trim().toLowerCase() === selectedBrand
+        )
+      : quickPills;
     const q = (isStation ? parsedStation.area : value || '').trim().toLowerCase();
-    if (!q) return quickPills.slice(0, 6);
-    const starts = quickPills.filter((p) => p.name.toLowerCase().startsWith(q));
-    const includes = quickPills.filter(
-      (p) => !p.name.toLowerCase().startsWith(q) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
+    if (!q) return basePool.slice(0, 6);
+    const starts = basePool.filter((p) => {
+      const area = isStation ? splitStationBrandAndArea(p.name).area : p.name;
+      return area.toLowerCase().startsWith(q) || p.name.toLowerCase().startsWith(q);
+    });
+    const includes = basePool.filter(
+      (p) => !starts.includes(p) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
     );
     return [...starts, ...includes].slice(0, 8);
-  }, [quickPills, isStation, parsedStation.area, value]);
+  }, [quickPills, isStation, parsedStation.brand, parsedStation.area, value]);
 
   const mapsHref = buildGoogleMapsUrl(value, {
     lat: coords?.lat,
@@ -445,6 +454,10 @@ export default function LocationField({
 
       {inputFocused && !candidates && filteredSuggestions.length > 0 && (
         <div className="location-suggest-box" role="listbox">
+          <div className="location-suggest-header">
+            <Bookmark size={12} />
+            <span>{isStation ? t('commonStationsHint') : t('commonLocationsHint')}</span>
+          </div>
           {filteredSuggestions.map((p) => (
             <button
               key={p.key}

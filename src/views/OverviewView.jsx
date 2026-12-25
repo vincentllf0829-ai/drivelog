@@ -41,6 +41,7 @@ export default function OverviewView({
   lang,
   t,
   onNavigate,
+  onOpenFilteredLog,
   onQuickAdd,
   onEditRecord,
   onSelectVehicle,
@@ -156,12 +157,16 @@ export default function OverviewView({
     const expSpend = expenses
       .filter((e) => monthKey(e.date) === curMonth)
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const incNet = incomes
-      .filter((i) => monthKey(i.date) === curMonth)
-      .reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
+    const monthIncomes = incomes.filter((i) => monthKey(i.date) === curMonth);
+    const incNet = monthIncomes.reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
+    const incHours = monthIncomes.reduce((s, i) => s + (Number(i.hours) || 0), 0);
     const totalSpend = fuelSpend + expSpend;
-    return { fuelSpend, expSpend, totalSpend, incNet, net: incNet - totalSpend };
+    return { fuelSpend, expSpend, totalSpend, incNet, incHours, net: incNet - totalSpend };
   }, [refuels, expenses, incomes, curMonth]);
+
+  const formattedIncHours = Number.isInteger(monthStats.incHours)
+    ? String(monthStats.incHours)
+    : monthStats.incHours.toFixed(1).replace(/\.0$/, '');
 
   const reminderAlert = useMemo(() => {
     let overdue = 0;
@@ -378,7 +383,19 @@ export default function OverviewView({
 
       {/* 4 Key KPI Cards */}
       <div className="kpi-grid kpi-grid-sync" key={activeVehicle?.id}>
-        <div className="kpi-card">
+        <button
+          type="button"
+          id="kpi-avg-economy-card"
+          className="kpi-card kpi-card-btn"
+          onClick={() =>
+            onOpenFilteredLog?.({
+              type: 'refuel',
+              period: 'this_month',
+              month: '',
+              hasReceipt: false,
+            })
+          }
+        >
           <div className="kpi-top">
             <span className="kpi-label">{t('avgEconomy')}</span>
             <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
@@ -391,12 +408,30 @@ export default function OverviewView({
               {unitLabel}
             </span>
           </div>
-          <div className="kpi-sub num">
-            {t('lastEconomy')}: {formatEconomy(refuelStats.lastTankKmPerL, fuelUnit)} {unitLabel}
+          <div className="kpi-sub kpi-sub-minmax num">
+            <span className="kpi-eco-min">
+              {t('minEconomy')} {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
+            </span>
+            <span className="kpi-eco-sep">·</span>
+            <span className="kpi-eco-max">
+              {t('maxEconomy')} {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="kpi-card">
+        <button
+          type="button"
+          id="kpi-month-expense-card"
+          className="kpi-card kpi-card-btn"
+          onClick={() =>
+            onOpenFilteredLog?.({
+              type: 'spend',
+              period: 'this_month',
+              month: '',
+              hasReceipt: false,
+            })
+          }
+        >
           <div className="kpi-top">
             <span className="kpi-label">{t('monthExpense')}</span>
             <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
@@ -407,9 +442,21 @@ export default function OverviewView({
           <div className="kpi-sub num">
             {t('typeRefuel')}: {formatMoney(monthStats.fuelSpend, currency, 0)}
           </div>
-        </div>
+        </button>
 
-        <div className="kpi-card">
+        <button
+          type="button"
+          id="kpi-month-income-card"
+          className="kpi-card kpi-card-btn"
+          onClick={() =>
+            onOpenFilteredLog?.({
+              type: 'income',
+              period: 'this_month',
+              month: '',
+              hasReceipt: false,
+            })
+          }
+        >
           <div className="kpi-top">
             <span className="kpi-label">{t('monthIncome')}</span>
             <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
@@ -419,10 +466,24 @@ export default function OverviewView({
           <div className="kpi-value num" style={{ color: monthStats.incNet > 0 ? 'var(--income)' : 'var(--text)' }}>
             {formatMoney(monthStats.incNet, currency, 0)}
           </div>
-          <div className="kpi-sub">Grab · inDrive · AirAsia</div>
-        </div>
+          <div className="kpi-sub num">
+            {t('onlineHours')}: {formattedIncHours}h
+          </div>
+        </button>
 
-        <div className="kpi-card">
+        <button
+          type="button"
+          id="kpi-month-net-card"
+          className="kpi-card kpi-card-btn"
+          onClick={() =>
+            onOpenFilteredLog?.({
+              type: 'all',
+              period: 'this_month',
+              month: '',
+              hasReceipt: false,
+            })
+          }
+        >
           <div className="kpi-top">
             <span className="kpi-label">{t('monthNet')}</span>
             <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
@@ -439,7 +500,7 @@ export default function OverviewView({
           <div className="kpi-sub num">
             {formatNumber(refuelStats.totalMeasuredDistance)} km
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Recent Activity Card */}

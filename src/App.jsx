@@ -82,6 +82,12 @@ export default function App() {
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [logFilter, setLogFilter] = useState({
+    type: 'all',
+    period: 'all',
+    month: '',
+    hasReceipt: false,
+  });
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -861,6 +867,16 @@ export default function App() {
                 lang={lang}
                 t={t}
                 onNavigate={setTab}
+                onOpenFilteredLog={(nextFilter) => {
+                  setLogFilter({
+                    type: 'all',
+                    period: 'all',
+                    month: '',
+                    hasReceipt: false,
+                    ...nextFilter,
+                  });
+                  setTab('log');
+                }}
                 onQuickAdd={(type) => setFormState({ type, record: null })}
                 onEditRecord={(type, record) => setFormState({ type, record })}
                 onSelectVehicle={handleSelectVehicle}
@@ -877,6 +893,8 @@ export default function App() {
                 incomes={vIncomes}
                 receipts={receipts}
                 query={searchQuery}
+                filterState={logFilter}
+                onChangeFilterState={setLogFilter}
                 settings={settings}
                 lang={lang}
                 t={t}
