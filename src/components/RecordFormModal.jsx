@@ -87,7 +87,7 @@ export default function RecordFormModal({
     if (lastRefuel?.pricePerLiter && Number(lastRefuel.pricePerLiter) > 0) {
       return String(lastRefuel.pricePerLiter);
     }
-    return (lastRefuel?.fuelType || activeVehicle?.fuelType) === 'EV' ? '' : '1.99';
+    return '';
   });
   const [totalCost, setTotalCost] = useState(
     initialRecord?.totalCost ? String(initialRecord.totalCost) : ''
@@ -187,8 +187,8 @@ export default function RecordFormModal({
         else if (tot > 0) setLiters((tot / ppl).toFixed(2));
       } else if (nextIsEv && !prevWasEv) {
         setPricePerLiter('');
-      } else if (prevWasEv && !nextIsEv && !pricePerLiter) {
-        setPricePerLiter('1.99');
+      } else if (prevWasEv && !nextIsEv) {
+        setPricePerLiter('');
       }
     }
   };

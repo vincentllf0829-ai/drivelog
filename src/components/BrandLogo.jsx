@@ -2,10 +2,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { Car } from 'lucide-react';
 import { findBrandByName, getBrandLogoSources } from '../data/carBrands';
 
+// Cache successfully loaded logo URLs so tab switches and re-renders never flash
+const loadedLogoCache = new Set();
+
 /**
  * Displays a car brand's real official emblem/logo from open CDN datasets.
- * IMPORTANT: Uses opacity transition instead of display:none (and no lazy-loading)
- * so iOS Safari / Chrome ALWAYS fetch the logo image immediately.
+ * Removes colored monogram letter fallbacks so refreshes show a clean car icon
+ * (or instant cached logo) instead of text letters.
  */
 export default function BrandLogo({ brand, size = 36, className = '' }) {
   const entry = useMemo(
@@ -14,22 +17,28 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
   );
 
   const sources = useMemo(() => getBrandLogoSources(entry), [entry]);
-  const [srcIdx, setSrcIdx] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const cachedIdx = useMemo(
+    () => sources.findIndex((url) => loadedLogoCache.has(url)),
+    [sources]
+  );
+
+  const [srcIdx, setSrcIdx] = useState(cachedIdx >= 0 ? cachedIdx : 0);
+  const [loaded, setLoaded] = useState(cachedIdx >= 0);
 
   const brandKey = entry?.slug || String(brand || '');
   useEffect(() => {
-    setSrcIdx(0);
-    setLoaded(false);
-  }, [brandKey]);
+    const idx = sources.findIndex((url) => loadedLogoCache.has(url));
+    if (idx >= 0) {
+      setSrcIdx(idx);
+      setLoaded(true);
+    } else {
+      setSrcIdx(0);
+      setLoaded(false);
+    }
+  }, [brandKey, sources]);
 
   const activeUrl = srcIdx < sources.length ? sources[srcIdx] : null;
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
-  const monogram =
-    entry?.monogram ||
-    (label ? label.replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').slice(0, 2).toUpperCase() : '');
-  const bg = entry?.color || '#475569';
-  const showFallback = !loaded && (!activeUrl || srcIdx >= sources.length);
 
   return (
     <span
@@ -38,9 +47,11 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
         position: 'relative',
         width: size,
         height: size,
-        borderRadius: Math.max(8, Math.round(size * 0.26)),
-        background: activeUrl && !showFallback ? '#ffffff' : label ? bg : 'var(--bg-subtle)',
-        color: label ? '#ffffff' : 'var(--text-muted)',
+        borderRadius: Math.max(7, Math.round(size * 0.26)),
+        background: '#ffffff',
+        border: '1px solid rgba(15, 23, 42, 0.08)',
+        color: 'var(--text-muted)',
+        flexShrink: 0,
       }}
       title={label}
     >
@@ -50,7 +61,10 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
           alt={label}
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            loadedLogoCache.add(activeUrl);
+            setLoaded(true);
+          }}
           onError={() => {
             setLoaded(false);
             setSrcIdx((i) => i + 1);
@@ -61,7 +75,7 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
             objectFit: 'contain',
             display: 'block',
             opacity: loaded ? 1 : 0,
-            transition: 'opacity 0.16s ease',
+            transition: 'opacity 0.14s ease',
           }}
         />
       )}
@@ -73,24 +87,10 @@ export default function BrandLogo({ brand, size = 36, className = '' }) {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: label ? bg : 'var(--bg-subtle)',
-            color: label ? '#ffffff' : 'var(--text-muted)',
+            color: 'var(--text-muted)',
           }}
         >
-          {monogram ? (
-            <span
-              style={{
-                fontSize: Math.max(10, Math.round(size * (monogram.length > 2 ? 0.28 : 0.34))),
-                fontWeight: 800,
-                letterSpacing: '-0.03em',
-                lineHeight: 1,
-              }}
-            >
-              {monogram}
-            </span>
-          ) : (
-            <Car size={Math.round(size * 0.5)} />
-          )}
+          <Car size={Math.max(12, Math.round(size * 0.52))} strokeWidth={2} />
         </span>
       )}
     </span>

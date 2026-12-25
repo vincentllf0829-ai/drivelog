@@ -4,8 +4,7 @@ import {
   List,
   Plus,
   BarChart3,
-  Bell,
-  Settings,
+  User,
   ChevronDown,
   Check,
   Car,
@@ -48,6 +47,7 @@ import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
+import BrandLogo from './components/BrandLogo';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 
 export default function App() {
@@ -545,8 +545,7 @@ export default function App() {
     { id: 'home', label: t('navHome'), icon: Home },
     { id: 'log', label: t('navLog'), icon: List },
     { id: 'stats', label: t('navStats'), icon: BarChart3 },
-    { id: 'reminders', label: t('navReminders'), icon: Bell, badge: overdueCount },
-    { id: 'settings', label: t('navSettings'), icon: Settings },
+    { id: 'settings', label: t('navProfile'), icon: User, badge: overdueCount },
   ];
 
   const totalRecordCount = refuels.length + expenses.length + incomes.length + reminders.length;
@@ -573,10 +572,12 @@ export default function App() {
         <nav className="sidebar-nav">
           {sidebarItems.map((item) => {
             const Icon = item.icon;
+            const isActive =
+              tab === item.id || (item.id === 'settings' && tab === 'reminders');
             return (
               <button
                 key={item.id}
-                className={`sidebar-nav-item ${tab === item.id ? 'active' : ''}`}
+                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => setTab(item.id)}
               >
                 <span className="sidebar-nav-item-left">
@@ -609,10 +610,7 @@ export default function App() {
                 onClick={() => setSwitcherOpen((v) => !v)}
                 id="vehicle-switcher-btn"
               >
-                <span
-                  className="vehicle-dot"
-                  style={{ background: activeVehicle.color || '#0B7A75' }}
-                />
+                <BrandLogo brand={activeVehicle.brand || activeVehicle.name} size={22} />
                 <span className="vehicle-pill-name">{activeVehicle.name}</span>
                 <ChevronDown size={15} color="var(--text-muted)" />
               </button>
@@ -634,10 +632,7 @@ export default function App() {
                       onClick={() => handleSelectVehicle(v.id)}
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                        <span
-                          className="vehicle-dot"
-                          style={{ background: v.color || '#0B7A75' }}
-                        />
+                        <BrandLogo brand={v.brand || v.name} size={26} />
                         <span>
                           <div>{v.name}</div>
                           {v.plate && (
@@ -684,13 +679,6 @@ export default function App() {
               aria-label="Toggle theme"
             >
               {settings.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button
-              className="icon-btn"
-              onClick={() => setTab('settings')}
-              aria-label={t('navSettings')}
-            >
-              <Settings size={19} />
             </button>
           </div>
         </header>
@@ -778,6 +766,7 @@ export default function App() {
                 currentOdo={currentOdo}
                 lang={lang}
                 t={t}
+                onBack={() => setTab('settings')}
                 onAddReminder={() => setFormState({ type: 'reminder', record: null })}
                 onEditReminder={(record) => setFormState({ type: 'reminder', record })}
                 onMarkDone={handleMarkReminderDone}
@@ -793,11 +782,13 @@ export default function App() {
                   stations: places.filter((p) => p.kind === 'station').length,
                   locations: places.filter((p) => p.kind === 'location').length,
                 }}
+                overdueCount={overdueCount}
                 settings={settings}
                 t={t}
                 onSelectVehicle={handleSelectVehicle}
                 onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
+                onOpenReminders={() => setTab('reminders')}
                 onOpenPlaces={(kind) => setPlacesModalKind(kind)}
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => setCloudSyncOpen(true)}
@@ -850,11 +841,12 @@ export default function App() {
           <span>{t('navStats')}</span>
         </button>
         <button
-          className={`nav-item ${tab === 'reminders' ? 'active' : ''}`}
-          onClick={() => setTab('reminders')}
+          id="nav-profile-btn"
+          className={`nav-item ${tab === 'settings' || tab === 'reminders' ? 'active' : ''}`}
+          onClick={() => setTab('settings')}
         >
-          <Bell size={21} />
-          <span>{t('navReminders')}</span>
+          <User size={21} />
+          <span>{t('navProfile')}</span>
           {overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}
         </button>
       </nav>

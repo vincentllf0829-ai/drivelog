@@ -10,8 +10,7 @@ import {
   scanNearbyFuelStationsWithMeta,
   searchPlacesOnline,
 } from '../utils/maps';
-import { detectStationBrand } from '../data/fuelStations';
-import StationLogo from './StationLogo';
+import StationLogo, { getStationLogoSvgHtml } from './StationLogo';
 import MapsLink from './MapsLink';
 
 const DEFAULT_CENTER = { lat: 1.4927, lng: 103.7414 }; // Johor Bahru default fallback
@@ -326,17 +325,15 @@ export default function MapPickerModal({
         if (L && layer) {
           layer.clearLayers();
           enriched.forEach((st) => {
-            const brand = detectStationBrand(st.name);
-            const dotColor = brand?.color || (st.isSaved ? '#0B7A75' : '#D97706');
-            const marker = L.circleMarker([st.lat, st.lng], {
-              radius: st.isSaved ? 10 : 9,
-              fillColor: dotColor,
-              color: '#ffffff',
-              weight: 2.5,
-              opacity: 1,
-              fillOpacity: 0.95,
+            const size = st.isSaved ? 30 : 28;
+            const icon = L.divIcon({
+              className: 'map-station-logo-pin',
+              html: getStationLogoSvgHtml(st.name, size),
+              iconSize: [size, size],
+              iconAnchor: [size / 2, size / 2],
             });
-            marker.bindTooltip(st.name, { direction: 'top', offset: [0, -8] });
+            const marker = L.marker([st.lat, st.lng], { icon });
+            marker.bindTooltip(st.name, { direction: 'top', offset: [0, -Math.round(size / 2) - 2] });
             marker.on('click', () => {
               onSelect({
                 name: st.name,
