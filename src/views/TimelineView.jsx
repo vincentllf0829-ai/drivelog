@@ -343,27 +343,20 @@ export default function TimelineView({
                         </div>
                         <StationLogo name={r.station} size={34} />
                         <div className="record-body">
-                          <div className="record-line-top">
+                          <div className="record-line-top record-refuel-top">
                             <div className="record-title-inline">
                               <span className="record-name-text">{r.station || t('typeRefuel')}</span>
-                              {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
-                              {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
-                            </div>
-                          </div>
-
-                          <div className="record-line-mid num">
-                            <span className="record-meta-inline">
-                              <span className="tag fuel compact-tag">{r.fuelType}</span>
+                              <span className="tag fuel compact-tag refuel-tight-tag">{r.fuelType}</span>
                               {r.kmPerL ? (
-                                <span className="record-eco-pill num">
+                                <span className="record-eco-pill refuel-tight-pill num">
                                   {formatEconomy(r.kmPerL, fuelUnit)} {unitLabel}
                                 </span>
                               ) : null}
-                            </span>
-                            <span className="record-amount num">-{formatMoney(r.totalCost, currency)}</span>
+                            </div>
+                            <span className="record-amount refuel-tight-amt num">-{formatMoney(r.totalCost, currency)}</span>
                           </div>
 
-                          <div className="record-line-bot num">
+                          <div className="record-line-mid num">
                             <span className="record-meta-inline">
                               <span className="nowrap">{formatNumber(r.odometer)} km</span>
                               <span>·</span>
@@ -375,9 +368,13 @@ export default function TimelineView({
                             ) : null}
                           </div>
 
-                          {(r.notes || thumbs.length > 0) && (
+                          {(r.fullTank === false || r.missedPrevious || r.notes || thumbs.length > 0) && (
                             <div className="record-line-bot">
-                              <span className="record-note-text">{r.notes || ''}</span>
+                              <span className="record-bot-left">
+                                {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
+                                {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
+                                {r.notes && <span className="record-note-text">{r.notes}</span>}
+                              </span>
                               {thumbs.length > 0 && (
                                 <span className="record-thumb-strip">
                                   <Paperclip size={11} color="var(--text-muted)" />
@@ -469,8 +466,9 @@ export default function TimelineView({
                   }
 
                   const plat = getPlatformMeta(r.platform, lang, customCategories, r.customLabel);
-                  const hasTrips = Number(r.trips) > 0;
-                  const hasHours = Number(r.hours) > 0;
+                  const isNonTrip = r.platform === 'bonus' || r.platform === 'other_income';
+                  const hasTrips = !isNonTrip && Number(r.trips) > 0;
+                  const hasHours = !isNonTrip && Number(r.hours) > 0;
                   return (
                     <button
                       key={item.id}
@@ -488,19 +486,15 @@ export default function TimelineView({
                         <div className="record-line-top">
                           <div className="record-title-inline">
                             <span className="record-name-text">{plat.label}</span>
+                            {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
+                            {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
                           </div>
-                          <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
                         </div>
 
-                        {(hasTrips || hasHours || r.notes) && (
-                          <div className="record-line-mid">
-                            <span className="record-bot-left">
-                              {hasTrips && <span className="tag income compact-tag">{r.trips} trips</span>}
-                              {hasHours && <span className="record-hours-pill num">{r.hours}h</span>}
-                              {r.notes && <span className="record-note-text">{r.notes}</span>}
-                            </span>
-                          </div>
-                        )}
+                        <div className="record-line-mid">
+                          <span className="record-note-text">{r.notes || ''}</span>
+                          <span className="record-amount income num">+{formatMoney(r.netAmount, currency)}</span>
+                        </div>
                       </div>
                     </button>
                   );
