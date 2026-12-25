@@ -1,5 +1,5 @@
-import { useState, useMemo, useRef } from 'react';
-import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation } from 'lucide-react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation, ChevronDown, Check } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
@@ -29,16 +29,34 @@ export default function LocationField({
   presetOptions = [],
   listId = 'place-suggestions',
   showPills = true,
+  hideMapsBtn = false,
   t,
   lang = 'zh',
   onChange, // ({ name, lat, lng, address })
 }) {
   const isStation = kind === 'station';
   const inputRef = useRef(null);
+  const brandPickerRef = useRef(null);
+  const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
   const [detectedAddress, setDetectedAddress] = useState('');
+
+  useEffect(() => {
+    if (!brandMenuOpen) return;
+    const onDocClick = (ev) => {
+      if (brandPickerRef.current && !brandPickerRef.current.contains(ev.target)) {
+        setBrandMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('touchstart', onDocClick);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('touchstart', onDocClick);
+    };
+  }, [brandMenuOpen]);
 
   const matchingSaved = useMemo(
     () => savedPlaces.filter((p) => p.kind === kind),
@@ -306,7 +324,46 @@ export default function LocationField({
       </div>
 
       <div className="input-with-action">
-        {isStation && <StationLogo name={value} size={36} />}
+        {isStation && (
+          <div className="station-brand-picker" ref={brandPickerRef}>
+            <button
+              type="button"
+              id="station-brand-dropdown-btn"
+              className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''}`}
+              onClick={() => setBrandMenuOpen((open) => !open)}
+              aria-label={lang === 'en' ? 'Choose gas station brand' : '选择油站品牌'}
+              aria-expanded={brandMenuOpen}
+            >
+              <StationLogo name={value} size={30} />
+              <ChevronDown size={14} />
+            </button>
+
+            {brandMenuOpen && (
+              <div className="station-brand-dropdown" role="listbox">
+                {QUICK_STATION_PREFIXES.map((brand) => {
+                  const active = value.toLowerCase().startsWith(`${brand.toLowerCase()} -`);
+                  return (
+                    <button
+                      key={brand}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={`station-brand-option ${active ? 'active' : ''}`}
+                      onClick={() => {
+                        setBrandMenuOpen(false);
+                        handleApplyBrandPrefix(brand);
+                      }}
+                    >
+                      <StationLogo name={brand} size={26} />
+                      <span style={{ flex: 1 }}>{brand}</span>
+                      {active && <Check size={15} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         <input
           ref={inputRef}
           className="input"
@@ -325,47 +382,23 @@ export default function LocationField({
         >
           {locating ? <Loader2 size={17} className="spin" /> : <LocateFixed size={17} />}
         </button>
-        <a
-          href={mapsHref || '#'}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`maps-action-btn icon-only ${!mapsHref ? 'disabled' : ''}`}
-          title={t('openInMaps')}
-          aria-label={t('openInMaps')}
-        >
-          <MapPin size={16} />
-        </a>
+        {!hideMapsBtn && (
+          <a
+            href={mapsHref || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`maps-action-btn icon-only ${!mapsHref ? 'disabled' : ''}`}
+            title={t('openInMaps')}
+            aria-label={t('openInMaps')}
+          >
+            <MapPin size={16} />
+          </a>
+        )}
       </div>
 
       {isStation && value.endsWith(' - ') && (
         <div className="field-hint">
           {lang === 'en' ? 'Continue typing area name' : '继续输入地区 / 路名'}
-        </div>
-      )}
-
-      {isStation && !candidates && (
-        <div className="pill-grid" style={{ marginTop: 2 }}>
-          {QUICK_STATION_PREFIXES.map((brand) => {
-            const active = value.toLowerCase().startsWith(`${brand.toLowerCase()} -`);
-            return (
-              <button
-                key={brand}
-                type="button"
-                className={`choice-pill ${active ? 'active' : ''}`}
-                onClick={() => handleApplyBrandPrefix(brand)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '4px 9px 4px 5px',
-                  fontSize: 11.5,
-                }}
-              >
-                <StationLogo name={brand} size={18} />
-                <span>{brand}</span>
-              </button>
-            );
-          })}
         </div>
       )}
 

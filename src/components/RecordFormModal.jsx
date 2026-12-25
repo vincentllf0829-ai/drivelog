@@ -87,7 +87,7 @@ export default function RecordFormModal({
     if (lastRefuel?.pricePerLiter && Number(lastRefuel.pricePerLiter) > 0) {
       return String(lastRefuel.pricePerLiter);
     }
-    return '2.05';
+    return (lastRefuel?.fuelType || activeVehicle?.fuelType) === 'EV' ? '' : '1.99';
   });
   const [totalCost, setTotalCost] = useState(
     initialRecord?.totalCost ? String(initialRecord.totalCost) : ''
@@ -173,6 +173,8 @@ export default function RecordFormModal({
 
   // Remember last price when user switches fuel grade in a new refuel record
   const handleFuelTypeChange = (nextFuel) => {
+    const prevWasEv = fuelType === 'EV';
+    const nextIsEv = nextFuel === 'EV';
     setFuelType(nextFuel);
     if (!isEdit) {
       const matched = findLatestRefuel(recentRefuels, nextFuel);
@@ -183,6 +185,10 @@ export default function RecordFormModal({
         const tot = parseFloat(totalCost);
         if (l > 0) setTotalCost((l * ppl).toFixed(2));
         else if (tot > 0) setLiters((tot / ppl).toFixed(2));
+      } else if (nextIsEv && !prevWasEv) {
+        setPricePerLiter('');
+      } else if (prevWasEv && !nextIsEv && !pricePerLiter) {
+        setPricePerLiter('1.99');
       }
     }
   };
@@ -482,11 +488,17 @@ export default function RecordFormModal({
                       className="input num"
                       value={totalCost}
                       onChange={(e) => handleTotalChange(e.target.value)}
-                      placeholder="65.00"
+                      placeholder={fuelType === 'EV' ? '45.00' : '65.00'}
                     />
                   </div>
                   <div className="field">
-                    <label className="field-label">{t('liters')}</label>
+                    <label className="field-label">
+                      {fuelType === 'EV'
+                        ? lang === 'en'
+                          ? 'Energy (kWh)'
+                          : '加电量 (kWh)'
+                        : t('liters')}
+                    </label>
                     <input
                       type="number"
                       step="0.01"
@@ -494,11 +506,17 @@ export default function RecordFormModal({
                       className="input num"
                       value={liters}
                       onChange={(e) => handleLitersChange(e.target.value)}
-                      placeholder="31.71"
+                      placeholder={fuelType === 'EV' ? '40.00' : '32.66'}
                     />
                   </div>
                   <div className="field">
-                    <label className="field-label">{t('pricePerLiter')}</label>
+                    <label className="field-label">
+                      {fuelType === 'EV'
+                        ? lang === 'en'
+                          ? 'Rate (/kWh)'
+                          : '电价 (/kWh)'
+                        : t('pricePerLiter')}
+                    </label>
                     <input
                       type="number"
                       step="0.001"
@@ -506,7 +524,7 @@ export default function RecordFormModal({
                       className="input num"
                       value={pricePerLiter}
                       onChange={(e) => handlePriceChange(e.target.value)}
-                      placeholder="2.05"
+                      placeholder={fuelType === 'EV' ? '1.20' : '1.99'}
                     />
                   </div>
                 </div>
@@ -516,10 +534,17 @@ export default function RecordFormModal({
                 <div className="economy-preview">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Gauge size={16} />
-                    {t('computedEconomyPreview')} (+{previewEconomy.dist.toLocaleString()} km)
+                    {fuelType === 'EV'
+                      ? lang === 'en'
+                        ? 'Est. Efficiency'
+                        : '预估电耗'
+                      : t('computedEconomyPreview')}{' '}
+                    (+{previewEconomy.dist.toLocaleString()} km)
                   </span>
                   <span className="num">
-                    {formatEconomy(previewEconomy.kml, fuelUnit)} {getEconomyUnitLabel(fuelUnit)}
+                    {fuelType === 'EV'
+                      ? `${previewEconomy.kml.toFixed(2)} km/kWh`
+                      : `${formatEconomy(previewEconomy.kml, fuelUnit)} ${getEconomyUnitLabel(fuelUnit)}`}
                   </span>
                 </div>
               )}
@@ -540,7 +565,13 @@ export default function RecordFormModal({
               </div>
 
               <div className="field">
-                <label className="field-label">{t('station')}</label>
+                <label className="field-label">
+                  {fuelType === 'EV'
+                    ? lang === 'en'
+                      ? 'Charging Station'
+                      : '充电站'
+                    : t('station')}
+                </label>
                 <div className="input-with-action">
                   <button
                     type="button"
@@ -561,7 +592,12 @@ export default function RecordFormModal({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        {station || t('pickStationPh')}
+                        {station ||
+                          (fuelType === 'EV'
+                            ? lang === 'en'
+                              ? 'Select or add charger'
+                              : '点击选择或添加充电站'
+                            : t('pickStationPh'))}
                       </span>
                     </span>
                     <ChevronRight size={17} color="var(--text-muted)" style={{ flexShrink: 0 }} />
@@ -627,7 +663,13 @@ export default function RecordFormModal({
                   checked={fullTank}
                   onChange={(e) => setFullTank(e.target.checked)}
                 />
-                <span>{t('fullTankLabel')}</span>
+                <span>
+                  {fuelType === 'EV'
+                    ? lang === 'en'
+                      ? 'Full charge'
+                      : '充满电'
+                    : t('fullTankLabel')}
+                </span>
               </label>
 
               <label className="checkbox-row">
@@ -636,7 +678,13 @@ export default function RecordFormModal({
                   checked={missedPrevious}
                   onChange={(e) => setMissedPrevious(e.target.checked)}
                 />
-                <span>{t('missedPrevLabel')}</span>
+                <span>
+                  {fuelType === 'EV'
+                    ? lang === 'en'
+                      ? 'Missed previous charge (skip efficiency calc)'
+                      : '漏记了上次充电（跳过本次电耗计算）'
+                    : t('missedPrevLabel')}
+                </span>
               </label>
             </>
           )}
