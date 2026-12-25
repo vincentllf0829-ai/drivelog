@@ -21,18 +21,6 @@ function renderFallbackSvgMarkup(brandId, inner) {
   if (brandId === 'bhpetrol') {
     return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><rect x="2" y="6" width="32" height="24" rx="6" fill="#003366"/><path d="M2 20C11 16 25 16 34 20V24C34 27.3 31.3 30 28 30H8C4.7 30 2 27.3 2 24V20Z" fill="#F36F21"/><text x="18" y="22.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="900" font-family="system-ui,sans-serif">BHP</text></svg>`;
   }
-  if (brandId === 'five') {
-    return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><rect x="3" y="3" width="30" height="30" rx="8" fill="#D71920"/><text x="18" y="25" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="900" font-family="system-ui,sans-serif">5</text></svg>`;
-  }
-  if (brandId === 'esso') {
-    return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><ellipse cx="18" cy="18" rx="15" ry="11" fill="#ffffff" stroke="#0055A4" stroke-width="2.8"/><text x="18" y="21.5" text-anchor="middle" fill="#D71920" font-size="10.5" font-weight="900" font-family="system-ui,sans-serif">Esso</text></svg>`;
-  }
-  if (brandId === 'mobil') {
-    return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><ellipse cx="18" cy="18" rx="15" ry="11" fill="#ffffff" stroke="#0055A4" stroke-width="2.8"/><text x="18" y="21.5" text-anchor="middle" fill="#D71920" font-size="9.5" font-weight="900" font-family="system-ui,sans-serif">Mobil</text></svg>`;
-  }
-  if (brandId === 'total') {
-    return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><circle cx="18" cy="18" r="14" fill="#F8FAFC"/><path d="M9 12C15 6 26 9 27 18C27.5 23 22 28 16 27C19 25 22 21 21 17C20 13 14 12 9 12Z" fill="#ED1C24"/><path d="M10 21C11 26 16 29 22 27C17 26 13 22 14 17C14.5 14 18 12 22 12C15 11 9.2 15.5 10 21Z" fill="#0070C0"/></svg>`;
-  }
   return '';
 }
 
@@ -120,69 +108,6 @@ function FallbackStationSvg({ brandId, size }) {
         >
           BHP
         </text>
-      </svg>
-    );
-  }
-  if (brandId === 'five') {
-    return (
-      <svg viewBox="0 0 36 36" width={size} height={size} aria-label="Five">
-        <rect x="3" y="3" width="30" height="30" rx="8" fill="#D71920" />
-        <text
-          x="18"
-          y="25"
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="20"
-          fontWeight="900"
-          fontFamily="system-ui, -apple-system, sans-serif"
-        >
-          5
-        </text>
-      </svg>
-    );
-  }
-  if (brandId === 'esso') {
-    return (
-      <svg viewBox="0 0 36 36" width={size} height={size} aria-label="Esso">
-        <ellipse cx="18" cy="18" rx="15" ry="11" fill="#ffffff" stroke="#0055A4" strokeWidth="2.8" />
-        <text
-          x="18"
-          y="21.5"
-          textAnchor="middle"
-          fill="#D71920"
-          fontSize="10.5"
-          fontWeight="900"
-          fontFamily="system-ui, -apple-system, sans-serif"
-        >
-          Esso
-        </text>
-      </svg>
-    );
-  }
-  if (brandId === 'mobil') {
-    return (
-      <svg viewBox="0 0 36 36" width={size} height={size} aria-label="Mobil">
-        <ellipse cx="18" cy="18" rx="15" ry="11" fill="#ffffff" stroke="#0055A4" strokeWidth="2.8" />
-        <text
-          x="18"
-          y="21.5"
-          textAnchor="middle"
-          fill="#D71920"
-          fontSize="9.5"
-          fontWeight="900"
-          fontFamily="system-ui, -apple-system, sans-serif"
-        >
-          Mobil
-        </text>
-      </svg>
-    );
-  }
-  if (brandId === 'total') {
-    return (
-      <svg viewBox="0 0 36 36" width={size} height={size} aria-label="TotalEnergies">
-        <circle cx="18" cy="18" r="14" fill="#F8FAFC" />
-        <path d="M9 12C15 6 26 9 27 18C27.5 23 22 28 16 27C19 25 22 21 21 17C20 13 14 12 9 12Z" fill="#ED1C24" />
-        <path d="M10 21C11 26 16 29 22 27C17 26 13 22 14 17C14.5 14 18 12 22 12C15 11 9.2 15.5 10 21Z" fill="#0070C0" />
       </svg>
     );
   }
