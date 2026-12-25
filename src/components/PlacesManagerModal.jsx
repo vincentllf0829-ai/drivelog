@@ -62,6 +62,16 @@ export default function PlacesManagerModal({
     });
   }, [places, kind, historySuggestions]);
 
+  const [shaking, setShaking] = useState(false);
+
+  const triggerShake = () => {
+    setShaking(false);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(60); } catch {}
+    }
+    requestAnimationFrame(() => setShaking(true));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const rawName = (editing?.name || '').trim();
@@ -75,6 +85,7 @@ export default function PlacesManagerModal({
           ? 'Please enter a place name'
           : '请填写地点名称'
       );
+      triggerShake();
       return;
     }
     setNameError('');
@@ -97,7 +108,11 @@ export default function PlacesManagerModal({
 
   return (
     <div className="modal-backdrop" style={{ zIndex: pickerMode ? 96 : 85 }} onClick={onClose}>
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
+        onAnimationEnd={() => setShaking(false)}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h2 className="modal-title">
             {editing ? (editing.id ? editTitle : addTitle) : title}
