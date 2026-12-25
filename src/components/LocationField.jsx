@@ -45,6 +45,7 @@ export default function LocationField({
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
   const [detectedAddress, setDetectedAddress] = useState('');
+  const suppressSuggestRef = useRef(false);
 
   const parsedStation = useMemo(
     () => (isStation ? splitStationBrandAndArea(value) : { brand: '', area: value || '' }),
@@ -105,14 +106,21 @@ export default function LocationField({
   }, [matchingSaved, presetOptions]);
 
   const filteredSuggestions = useMemo(() => {
+    const selectedBrand = isStation ? parsedStation.brand.trim().toLowerCase() : '';
+    const basePool = selectedBrand
+      ? quickPills.filter((p) => splitStationBrandAndArea(p.name).brand.trim().toLowerCase() === selectedBrand)
+      : quickPills;
     const q = (isStation ? parsedStation.area : value || '').trim().toLowerCase();
-    if (!q) return quickPills.slice(0, 6);
-    const starts = quickPills.filter((p) => p.name.toLowerCase().startsWith(q));
-    const includes = quickPills.filter(
-      (p) => !p.name.toLowerCase().startsWith(q) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
+    if (!q) return basePool.slice(0, 6);
+    const starts = basePool.filter((p) => {
+      const target = isStation ? splitStationBrandAndArea(p.name).area : p.name;
+      return target.toLowerCase().startsWith(q) || p.name.toLowerCase().startsWith(q);
+    });
+    const includes = basePool.filter(
+      (p) => !starts.includes(p) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
     );
     return [...starts, ...includes].slice(0, 8);
-  }, [quickPills, isStation, parsedStation.area, value]);
+  }, [quickPills, isStation, parsedStation.brand, parsedStation.area, value]);
 
   const mapsHref = buildGoogleMapsUrl(value, {
     lat: coords?.lat,
@@ -238,6 +246,7 @@ export default function LocationField({
       address: cand.address || '',
     });
     setCandidates(null);
+    setInputFocused(false);
     setGeoError('');
   };
 
@@ -249,6 +258,7 @@ export default function LocationField({
       lng: hasCoords(pill) ? Number(pill.lng) : '',
       address: pill.address || '',
     });
+    setInputFocused(false);
     setGeoError('');
   };
 
@@ -260,6 +270,8 @@ export default function LocationField({
       lng: coords?.lng ?? '',
       address: '',
     });
+    suppressSuggestRef.current = true;
+    setInputFocused(false);
     requestAnimationFrame(() => {
       if (inputRef.current) inputRef.current.focus();
     });
@@ -404,8 +416,18 @@ export default function LocationField({
           ref={inputRef}
           className={`input ${hasError ? 'input-error' : ''}`}
           value={isStation ? parsedStation.area : value}
-          onChange={handleInputChange}
-          onFocus={() => setInputFocused(true)}
+          onChange={(e) => {
+            suppressSuggestRef.current = false;
+            setInputFocused(true);
+            handleInputChange(e);
+          }}
+          onFocus={() => {
+            if (suppressSuggestRef.current) {
+              suppressSuggestRef.current = false;
+              return;
+            }
+            setInputFocused(true);
+          }}
           onBlur={() => setTimeout(() => setInputFocused(false), 160)}
           placeholder={placeholder}
           autoComplete="off"

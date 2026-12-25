@@ -3,11 +3,7 @@ import {
   Car,
   Fuel,
   MapPin,
-  Globe,
-  Coins,
-  Gauge,
-  Moon,
-  Sun,
+  SlidersHorizontal,
   Upload,
   Download,
   FileSpreadsheet,
@@ -19,8 +15,8 @@ import {
   Cloud,
   Bell,
 } from 'lucide-react';
-import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
 import ConfirmDialog from '../components/ConfirmDialog';
+import PreferencesModal from '../components/PreferencesModal';
 
 export default function SettingsView({
   vehicles,
@@ -45,6 +41,7 @@ export default function SettingsView({
   const [includePhotos, setIncludePhotos] = useState(true);
   const [restoreText, setRestoreText] = useState(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const restoreRef = useRef(null);
 
   const handleRestoreFile = async (e) => {
@@ -61,7 +58,7 @@ export default function SettingsView({
         {t('navProfile')}
       </h1>
 
-      {/* Card 1: Vehicles & Common Items (mirrors reference grouped card layout) */}
+      {/* Card 1: Vehicles, Common Items & Preferences merged into one clean card */}
       <section className="profile-card">
         <div className="profile-card-header">
           <h2 className="profile-card-title">{t('vehicleAndPlacesSection')}</h2>
@@ -131,107 +128,28 @@ export default function SettingsView({
               <ChevronRight size={18} className="profile-row-chevron" />
             </span>
           </button>
+
+          <button
+            type="button"
+            className="profile-row"
+            id="settings-preferences-btn"
+            onClick={() => setPrefsOpen(true)}
+          >
+            <span className="profile-row-left">
+              <SlidersHorizontal size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('preferences')}</span>
+            </span>
+            <span className="profile-row-right">
+              <span className="profile-row-count num">
+                {settings.currency} · {settings.fuelUnit === 'l_100km' ? 'L/100km' : 'km/L'}
+              </span>
+              <ChevronRight size={18} className="profile-row-chevron" />
+            </span>
+          </button>
         </div>
       </section>
 
-      {/* Card 2: Preferences */}
-      <section className="profile-card">
-        <div className="profile-card-header">
-          <h2 className="profile-card-title">{t('preferences')}</h2>
-        </div>
-
-        <div className="profile-row-list">
-          <div className="profile-row static">
-            <span className="profile-row-left">
-              <Globe size={20} strokeWidth={1.85} className="profile-row-icon" />
-              <span className="profile-row-title">{t('language')}</span>
-            </span>
-            <div className="segmented">
-              <button
-                type="button"
-                className={`seg-btn ${settings.lang === 'zh' ? 'active' : ''}`}
-                onClick={() => onUpdateSetting('lang', 'zh')}
-              >
-                中文
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${settings.lang === 'en' ? 'active' : ''}`}
-                onClick={() => onUpdateSetting('lang', 'en')}
-              >
-                EN
-              </button>
-            </div>
-          </div>
-
-          <div className="profile-row static">
-            <span className="profile-row-left">
-              <Coins size={20} strokeWidth={1.85} className="profile-row-icon" />
-              <span className="profile-row-title">{t('currency')}</span>
-            </span>
-            <div className="segmented" id="settings-currency-segmented">
-              {CURRENCIES.map((c) => (
-                <button
-                  key={c.code}
-                  type="button"
-                  className={`seg-btn ${settings.currency === c.code ? 'active' : ''}`}
-                  onClick={() => onUpdateSetting('currency', c.code)}
-                >
-                  {c.code}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="profile-row static">
-            <span className="profile-row-left">
-              <Gauge size={20} strokeWidth={1.85} className="profile-row-icon" />
-              <span className="profile-row-title">{t('fuelUnit')}</span>
-            </span>
-            <div className="segmented" id="settings-fuelunit-segmented">
-              {CONSUMPTION_UNITS.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  className={`seg-btn ${settings.fuelUnit === u.id ? 'active' : ''}`}
-                  onClick={() => onUpdateSetting('fuelUnit', u.id)}
-                >
-                  {u.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="profile-row static">
-            <span className="profile-row-left">
-              {settings.theme === 'dark' ? (
-                <Moon size={20} strokeWidth={1.85} className="profile-row-icon" />
-              ) : (
-                <Sun size={20} strokeWidth={1.85} className="profile-row-icon" />
-              )}
-              <span className="profile-row-title">{t('theme')}</span>
-            </span>
-            <div className="segmented">
-              <button
-                type="button"
-                className={`seg-btn ${settings.theme === 'light' ? 'active' : ''}`}
-                onClick={() => onUpdateSetting('theme', 'light')}
-              >
-                {t('themeLight')}
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${settings.theme === 'dark' ? 'active' : ''}`}
-                onClick={() => onUpdateSetting('theme', 'dark')}
-              >
-                {t('themeDark')}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Card 3: Data & Backup */}
+      {/* Card 2: Data & Backup */}
       <section className="profile-card">
         <div className="profile-card-header">
           <h2 className="profile-card-title">{t('dataManagement')}</h2>
@@ -350,7 +268,7 @@ export default function SettingsView({
         </div>
       </section>
 
-      {/* Card 4: PWA Install Tip */}
+      {/* Card 3: PWA Install Tip */}
       <section className="profile-card">
         <div className="profile-card-header" style={{ paddingBottom: 6 }}>
           <h2 className="profile-card-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
@@ -362,6 +280,16 @@ export default function SettingsView({
           {t('installTipSub')}
         </div>
       </section>
+
+      {/* Preferences Sheet */}
+      {prefsOpen && (
+        <PreferencesModal
+          settings={settings}
+          t={t}
+          onUpdateSetting={onUpdateSetting}
+          onClose={() => setPrefsOpen(false)}
+        />
+      )}
 
       {/* Restore Mode Dialog */}
       {restoreText && (
