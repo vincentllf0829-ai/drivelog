@@ -146,7 +146,7 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 24px);
+  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 34px);
 }
 
 .topbar {
@@ -296,23 +296,34 @@ button {
    =========================== */
 .bottom-nav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 14px;
+  right: 14px;
   z-index: 45;
-  height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
-  padding: 0 8px env(safe-area-inset-bottom);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-top: 1px solid var(--border);
+  height: 64px;
+  padding: 0 6px;
+  border-radius: 32px;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 12px 34px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
   display: grid;
-  grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+  grid-template-columns: 1fr 1fr 56px 1fr 1fr;
   align-items: center;
+  gap: 2px;
 }
 
 [data-theme='dark'] .bottom-nav {
-  background: rgba(21, 27, 35, 0.94);
+  background: rgba(22, 28, 38, 0.58);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.46),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22);
 }
 
 .nav-item {
@@ -320,29 +331,40 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 56px;
-  color: var(--text-muted);
+  gap: 2.5px;
+  height: 50px;
+  color: var(--text-secondary);
   font-size: 10.5px;
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: 24px;
   position: relative;
-  transition: color 0.15s ease;
+  transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.nav-item:active {
+  transform: scale(0.95);
 }
 
 .nav-item.active {
   color: var(--accent);
+  background: rgba(11, 122, 117, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+[data-theme='dark'] .nav-item.active {
+  background: rgba(20, 184, 166, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .nav-badge {
   position: absolute;
-  top: 6px;
+  top: 5px;
   right: calc(50% - 17px);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--danger);
+  background: #F87171;
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -359,26 +381,28 @@ button {
 }
 
 .fab-btn {
-  width: 52px;
-  height: 52px;
-  border-radius: 18px;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 20px rgba(11, 122, 117, 0.35);
-  transform: translateY(-10px);
-  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  box-shadow:
+    0 6px 18px rgba(11, 122, 117, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transform: none;
+  transition: transform 0.14s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .fab-btn:hover {
   background: var(--accent-hover);
-  transform: translateY(-12px);
+  transform: scale(1.04);
 }
 
 .fab-btn:active {
-  transform: translateY(-8px) scale(0.95);
+  transform: scale(0.93);
 }
 
 /* ===========================
@@ -559,6 +583,7 @@ button {
 /* Hero Vehicle Card */
 .vehicle-hero {
   position: relative;
+  isolation: isolate;
   border-radius: var(--radius-xl);
   padding: 20px;
   color: #ffffff;
@@ -599,9 +624,8 @@ button {
 
 .hero-brand-watermark {
   position: absolute;
-  right: -12px;
-  bottom: -16px;
-  opacity: 0.14;
+  right: 4px;
+  bottom: -6px;
   pointer-events: none;
   z-index: 0;
   display: inline-flex;
@@ -609,17 +633,14 @@ button {
   justify-content: center;
 }
 
-.modal-shake {
-  animation: modalShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
 @keyframes modalShake {
   0%, 100% { transform: translateX(0); }
-  16% { transform: translateX(-8px); }
-  32% { transform: translateX(8px); }
-  48% { transform: translateX(-6px); }
-  64% { transform: translateX(6px); }
-  80% { transform: translateX(-3px); }
+  14% { transform: translateX(-10px); }
+  28% { transform: translateX(10px); }
+  42% { transform: translateX(-7px); }
+  56% { transform: translateX(7px); }
+  72% { transform: translateX(-4px); }
+  86% { transform: translateX(4px); }
 }
 
 .kpi-grid-sync {
@@ -1551,6 +1572,11 @@ button.settings-row:hover {
   }
 }
 
+.modal-sheet.modal-shake,
+.modal-shake {
+  animation: modalShake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -2361,9 +2387,9 @@ input[type='time']::-webkit-datetime-edit {
 .textarea.input-error,
 .brand-select-btn.input-error,
 .station-brand-trigger.input-error {
-  border-color: #DC2626 !important;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
-  background-color: rgba(254, 242, 242, 0.6);
+  border-color: #F87171 !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16) !important;
+  background-color: rgba(254, 242, 242, 0.72);
 }
 
 [data-theme='dark'] .input.input-error,
@@ -2371,26 +2397,37 @@ input[type='time']::-webkit-datetime-edit {
 [data-theme='dark'] .textarea.input-error,
 [data-theme='dark'] .brand-select-btn.input-error,
 [data-theme='dark'] .station-brand-trigger.input-error {
-  background-color: rgba(127, 29, 29, 0.22);
+  border-color: rgba(248, 113, 113, 0.7) !important;
+  background-color: rgba(248, 113, 113, 0.1);
 }
 
 .field-error-text {
   font-size: 11.5px;
   font-weight: 600;
-  color: #DC2626;
+  color: #EF4444;
   margin-top: 3px;
   line-height: 1.3;
+}
+
+[data-theme='dark'] .field-error-text {
+  color: #FCA5A5;
 }
 
 .form-error-banner {
   padding: 9px 12px;
   border-radius: 12px;
-  background: rgba(220, 38, 38, 0.08);
-  border: 1px solid rgba(220, 38, 38, 0.3);
-  color: #DC2626;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.34);
+  color: #EF4444;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+[data-theme='dark'] .form-error-banner {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #FCA5A5;
 }
 
 .map-station-row {

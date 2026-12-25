@@ -21,6 +21,7 @@ import {
   evaluateReminder,
 } from '../utils/calculations';
 import { getCategoryMeta, getPlatformMeta } from '../constants';
+import { getBrandHeroGradient } from '../data/carBrands';
 import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
 import StationLogo from '../components/StationLogo';
@@ -270,7 +271,7 @@ export default function OverviewView({
                 className="hero-carousel-slide vehicle-hero"
                 data-vehicle-id={v.id}
                 style={{
-                  background: 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)',
+                  background: getBrandHeroGradient(v.brand || v.name),
                 }}
               >
                 <BrandLogo brand={v.brand || v.name} size={152} watermark />

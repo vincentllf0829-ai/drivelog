@@ -179,3 +179,50 @@ export function getBrandLogoSources(brand) {
   }
   return urls;
 }
+
+const DEFAULT_HERO_GRADIENT = 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)';
+
+function parseHexRgb(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return null;
+}
+
+function mixRgb(a, b, t) {
+  const r = Math.round(a[0] + (b[0] - a[0]) * t);
+  const g = Math.round(a[1] + (b[1] - a[1]) * t);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+/**
+ * Generates a refined, high-contrast gradient derived from the brand's official color
+ * so white card text always remains crisp and legible.
+ */
+export function getBrandHeroGradient(brandName) {
+  const entry = findBrandByName(brandName);
+  const rgb = entry?.color ? parseHexRgb(entry.color) : null;
+  if (!rgb) return DEFAULT_HERO_GRADIENT;
+
+  const darkSlate = [15, 23, 42]; // #0F172A
+  // Relative luminance check to gently deepen very bright brand colors (yellow/orange/bright green)
+  const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  const startMix = lum > 0.52 ? 0.36 : lum > 0.35 ? 0.2 : 0.08;
+  const c1 = mixRgb(rgb, darkSlate, startMix);
+  const c2 = mixRgb(rgb, darkSlate, 0.44);
+  const c3 = mixRgb(rgb, darkSlate, 0.78);
+  return `linear-gradient(135deg, ${c1} 0%, ${c2} 58%, ${c3} 135%)`;
+}
