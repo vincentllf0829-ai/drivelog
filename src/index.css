@@ -2106,6 +2106,11 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--bg-subtle);
 }
 
+.map-station-logo-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
 .station-brand-dropdown {
   position: absolute;
   top: calc(100% + 6px);

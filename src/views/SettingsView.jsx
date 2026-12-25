@@ -19,6 +19,7 @@ import {
   Smartphone,
   ChevronRight,
   Cloud,
+  Bell,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS } from '../constants';
 import BrandLogo from '../components/BrandLogo';
@@ -28,12 +29,14 @@ export default function SettingsView({
   activeVehicleId,
   counts,
   placesCount = { stations: 0, locations: 0 },
+  overdueCount = 0,
   cloudConfig,
   settings,
   t,
   onSelectVehicle,
   onAddVehicle,
   onEditVehicle,
+  onOpenReminders,
   onOpenPlaces,
   onOpenCloudSync,
   onUpdateSetting,
@@ -59,8 +62,29 @@ export default function SettingsView({
   return (
     <div className="page-content">
       <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
-        {t('navSettings')}
+        {t('navProfile')}
       </h1>
+
+      {/* Reminders quick entry inside Personal/Settings */}
+      <div className="settings-group">
+        <button className="settings-row" id="settings-reminders-btn" onClick={onOpenReminders}>
+          <div className="settings-row-left">
+            <div className="settings-icon" style={{ background: overdueCount > 0 ? 'rgba(220, 38, 38, 0.12)' : 'var(--accent-soft)', color: overdueCount > 0 ? '#DC2626' : 'var(--accent)' }}>
+              <Bell size={18} />
+            </div>
+            <div>
+              <div className="settings-title">{t('navReminders')}</div>
+              <div className="settings-sub">{t('remindersSub')}</div>
+            </div>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {overdueCount > 0 && (
+              <span className="tag danger num">{overdueCount}</span>
+            )}
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </div>
+        </button>
+      </div>
 
       {/* Vehicles Management */}
       <div>
@@ -83,17 +107,7 @@ export default function SettingsView({
                 onClick={() => onSelectVehicle(v.id)}
                 style={{ cursor: 'pointer' }}
               >
-                <div
-                  style={{
-                    padding: 2.5,
-                    borderRadius: 13,
-                    background: v.color || '#0B7A75',
-                    display: 'inline-flex',
-                    flexShrink: 0,
-                  }}
-                >
-                  <BrandLogo brand={v.brand || v.name} size={40} />
-                </div>
+                <BrandLogo brand={v.brand || v.name} size={42} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                     <span style={{ fontWeight: 700, fontSize: 14.5 }}>{v.name}</span>

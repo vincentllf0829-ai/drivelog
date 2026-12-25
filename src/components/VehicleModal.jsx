@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { X, Trash2, ChevronRight } from 'lucide-react';
-import { FUEL_TYPES, VEHICLE_COLORS } from '../constants';
+import { FUEL_TYPES } from '../constants';
 import { findBrandByName } from '../data/carBrands';
 import { uid } from '../db';
 import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
-import ColorPicker256 from './ColorPicker256';
 
 export default function VehicleModal({
   vehicle,
@@ -27,7 +26,6 @@ export default function VehicleModal({
   const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
   const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
-  const [color, setColor] = useState(vehicle?.color || VEHICLE_COLORS[0]);
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
 
   const handleSubmit = (e) => {
@@ -42,7 +40,7 @@ export default function VehicleModal({
       initialOdometer: Number(initialOdometer) || 0,
       tankCapacity: Number(tankCapacity) || 40,
       fuelType,
-      color,
+      color: vehicle?.color || '',
     });
   };
 
@@ -163,8 +161,6 @@ export default function VehicleModal({
               onChange={(e) => setInitialOdometer(e.target.value)}
             />
           </div>
-
-          <ColorPicker256 value={color} onChange={setColor} t={t} />
         </div>
 
         <div className="modal-footer">

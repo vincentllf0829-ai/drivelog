@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Bell, Plus, CheckCircle2, Calendar, Gauge, Repeat, Wrench } from 'lucide-react';
+import { Bell, Plus, CheckCircle2, Calendar, Gauge, Repeat, Wrench, ChevronLeft } from 'lucide-react';
 import { evaluateReminder, formatNumber } from '../utils/calculations';
 import { getReminderTypeLabel } from '../constants';
 import MapsLink from '../components/MapsLink';
@@ -9,6 +9,7 @@ export default function RemindersView({
   currentOdo,
   lang,
   t,
+  onBack,
   onAddReminder,
   onEditReminder,
   onMarkDone,
@@ -33,10 +34,24 @@ export default function RemindersView({
 
   return (
     <div className="page-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
-          {t('navReminders')}
-        </h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {onBack && (
+            <button
+              type="button"
+              id="reminders-back-btn"
+              className="icon-btn"
+              onClick={onBack}
+              aria-label={t('navProfile')}
+              style={{ width: 34, height: 34 }}
+            >
+              <ChevronLeft size={20} />
+            </button>
+          )}
+          <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+            {t('navReminders')}
+          </h1>
+        </div>
         <button className="btn btn-primary btn-sm" onClick={onAddReminder}>
           <Plus size={16} />
           {t('typeReminder')}
