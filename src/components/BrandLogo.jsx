@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Car } from 'lucide-react';
 import { findBrandByName, getBrandLogoSources } from '../data/carBrands';
 import CustomBrandSvg, { hasCustomBrandSvg } from './CustomBrandSvg';
@@ -31,6 +31,7 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
 
   const [srcIdx, setSrcIdx] = useState(cachedIdx >= 0 ? cachedIdx : 0);
   const [loaded, setLoaded] = useState(cachedIdx >= 0);
+  const imgRef = useRef(null);
 
   const brandKey = entry?.slug || String(brand || '');
   useEffect(() => {
@@ -49,16 +50,23 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
   const isJpegUrl = Boolean(activeUrl && /\.jpe?g(\?|$)/i.test(activeUrl));
 
+  // Catch already-complete cached images whose onLoad fired before effect attached
+  useEffect(() => {
+    if (useInlineSvg || !activeUrl || loaded) return;
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      loadedLogoCache.add(activeUrl);
+      setLoaded(true);
+    }
+  }, [activeUrl, loaded, useInlineSvg]);
+
   if (watermark) {
     if (!useInlineSvg && !activeUrl) return null;
     return (
       <span
         className={`hero-brand-watermark ${className}`.trim()}
         aria-hidden="true"
-        style={{
-          width: size,
-          height: size,
-        }}
+        style={{ width: size, height: size }}
       >
         {useInlineSvg ? (
           <span
@@ -68,16 +76,19 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
               justifyContent: 'center',
               width: '100%',
               height: '100%',
+              opacity: 0.25,
               filter: 'brightness(0) invert(1)',
+              transform: 'translateZ(0)',
             }}
           >
             <CustomBrandSvg slug={entry.slug} size={size} />
           </span>
         ) : (
           <img
+            ref={imgRef}
             src={activeUrl}
             alt=""
-            decoding="async"
+            decoding="sync"
             referrerPolicy="no-referrer"
             onLoad={() => {
               loadedLogoCache.add(activeUrl);
@@ -92,10 +103,10 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
               height: '100%',
               objectFit: 'contain',
               display: 'block',
-              opacity: loaded ? (isJpegUrl ? 0.65 : 1) : 0,
-              filter: isJpegUrl ? 'grayscale(1) contrast(1.15)' : 'brightness(0) invert(1)',
-              mixBlendMode: isJpegUrl ? 'luminosity' : 'normal',
-              transition: 'opacity 0.2s ease',
+              opacity: loaded ? (isJpegUrl ? 0.22 : 0.26) : 0,
+              filter: isJpegUrl ? 'grayscale(1) contrast(1.1)' : 'brightness(0) invert(1)',
+              transform: 'translateZ(0)',
+              transition: 'opacity 0.22s ease',
             }}
           />
         )}
@@ -124,6 +135,7 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
         <>
           {activeUrl && (
             <img
+              ref={imgRef}
               src={activeUrl}
               alt={label}
               decoding="async"
