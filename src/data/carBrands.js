@@ -226,3 +226,56 @@ export function getBrandHeroGradient(brandName) {
   const c3 = mixRgb(rgb, darkSlate, 0.78);
   return `linear-gradient(135deg, ${c1} 0%, ${c2} 58%, ${c3} 135%)`;
 }
+
+function mixRgbValues(a, b, t) {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ];
+}
+
+function luminance(rgb) {
+  return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+}
+
+/**
+ * Computes accessible CSS custom properties (--accent, --accent-hover, --accent-soft, --accent-glow, --accent-ink)
+ * matching the active vehicle's brand color for both light and dark themes.
+ */
+export function getBrandThemeVars(brandName, theme = 'light') {
+  const entry = findBrandByName(brandName);
+  const baseRgb = entry?.color ? parseHexRgb(entry.color) : null;
+  if (!baseRgb) return null;
+
+  const isDark = theme === 'dark';
+  const slate = [15, 23, 42];
+  const white = [255, 255, 255];
+  const baseLum = luminance(baseRgb);
+
+  let accentRgb = baseRgb;
+  if (isDark) {
+    // Lift dark brand colors so icons/links stay crisp against #0D1117
+    if (baseLum < 0.18) accentRgb = mixRgbValues(baseRgb, white, 0.58);
+    else if (baseLum < 0.32) accentRgb = mixRgbValues(baseRgb, white, 0.42);
+    else if (baseLum < 0.45) accentRgb = mixRgbValues(baseRgb, white, 0.24);
+  } else {
+    // Deepen overly bright brand colors so text/buttons stay sharp on white surfaces
+    if (baseLum > 0.58) accentRgb = mixRgbValues(baseRgb, slate, 0.32);
+    else if (baseLum > 0.46) accentRgb = mixRgbValues(baseRgb, slate, 0.16);
+  }
+
+  const hoverRgb = isDark
+    ? mixRgbValues(accentRgb, slate, 0.14)
+    : mixRgbValues(accentRgb, slate, 0.18);
+  const accentLum = luminance(accentRgb);
+  const ink = accentLum > 0.58 ? '#0B1120' : '#FFFFFF';
+
+  return {
+    '--accent': `rgb(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]})`,
+    '--accent-hover': `rgb(${hoverRgb[0]}, ${hoverRgb[1]}, ${hoverRgb[2]})`,
+    '--accent-soft': `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, ${isDark ? 0.18 : 0.11})`,
+    '--accent-glow': `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, ${isDark ? 0.36 : 0.32})`,
+    '--accent-ink': ink,
+  };
+}

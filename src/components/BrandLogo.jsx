@@ -11,9 +11,11 @@ const loadedLogoCache = new Set();
  * - Instant offline inline SVG emblems for brands often missing from CDNs (Fuso, GAC, Aion, etc.).
  * - Open CDN datasets with in-memory loadedLogoCache for all other global brands.
  * - Clean minimalist neutral car icon while loading (zero colored monogram letters).
- * - Supports `watermark` mode (frameless oversized translucent white silhouette for Hero Card background).
+ * - Supports `heroIcon` (and legacy `watermark` alias) mode: frameless full-color official emblem
+ *   with zero white box background and soft drop shadow for Hero Card.
  */
-export default function BrandLogo({ brand, size = 36, className = '', watermark = false }) {
+export default function BrandLogo({ brand, size = 36, className = '', heroIcon = false, watermark = false }) {
+  const isHeroEmblem = Boolean(heroIcon || watermark);
   const entry = useMemo(
     () => (typeof brand === 'string' ? findBrandByName(brand) : brand),
     [brand]
@@ -48,7 +50,6 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
 
   const activeUrl = !useInlineSvg && srcIdx < sources.length ? sources[srcIdx] : null;
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
-  const isJpegUrl = Boolean(activeUrl && /\.jpe?g(\?|$)/i.test(activeUrl));
 
   // Catch already-complete cached images whose onLoad fired before effect attached
   useEffect(() => {
@@ -60,34 +61,21 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
     }
   }, [activeUrl, loaded, useInlineSvg]);
 
-  if (watermark) {
+  if (isHeroEmblem) {
     if (!useInlineSvg && !activeUrl) return null;
     return (
       <span
-        className={`hero-brand-watermark ${className}`.trim()}
-        aria-hidden="true"
+        className={`hero-brand-emblem ${className}`.trim()}
         style={{ width: size, height: size }}
+        title={label}
       >
         {useInlineSvg ? (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '100%',
-              height: '100%',
-              opacity: 0.25,
-              filter: 'brightness(0) invert(1)',
-              transform: 'translateZ(0)',
-            }}
-          >
-            <CustomBrandSvg slug={entry.slug} size={size} />
-          </span>
+          <CustomBrandSvg slug={entry.slug} size={size} />
         ) : (
           <img
             ref={imgRef}
             src={activeUrl}
-            alt=""
+            alt={label}
             decoding="sync"
             referrerPolicy="no-referrer"
             onLoad={() => {
@@ -103,10 +91,9 @@ export default function BrandLogo({ brand, size = 36, className = '', watermark 
               height: '100%',
               objectFit: 'contain',
               display: 'block',
-              opacity: loaded ? (isJpegUrl ? 0.22 : 0.26) : 0,
-              filter: isJpegUrl ? 'grayscale(1) contrast(1.1)' : 'brightness(0) invert(1)',
-              transform: 'translateZ(0)',
-              transition: 'opacity 0.22s ease',
+              opacity: loaded ? 1 : 0,
+              filter: 'drop-shadow(0 4px 12px rgba(0, 0, 0, 0.28))',
+              transition: 'opacity 0.18s ease',
             }}
           />
         )}

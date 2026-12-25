@@ -274,8 +274,8 @@ export default function OverviewView({
                   background: getBrandHeroGradient(v.brand || v.name),
                 }}
               >
-                <BrandLogo brand={v.brand || v.name} size={152} watermark />
-                <div className="vehicle-hero-top">
+                <BrandLogo brand={v.brand || v.name} size={84} heroIcon />
+                <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
                     {v.plate && <div className="plate-badge">{v.plate}</div>}
                     <h1 className="hero-vehicle-name">{v.name || 'My Vehicle'}</h1>

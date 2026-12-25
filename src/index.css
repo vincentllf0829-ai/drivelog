@@ -13,6 +13,7 @@
   --accent: #0b7a75;
   --accent-hover: #08635f;
   --accent-soft: #e6f4f3;
+  --accent-glow: rgba(11, 122, 117, 0.34);
   --accent-ink: #ffffff;
 
   --fuel: #d97706;
@@ -61,6 +62,7 @@
   --accent: #14b8a6;
   --accent-hover: #0d9488;
   --accent-soft: rgba(20, 184, 166, 0.16);
+  --accent-glow: rgba(20, 184, 166, 0.36);
   --accent-ink: #042f2e;
 
   --fuel: #f59e0b;
@@ -296,34 +298,26 @@ button {
    =========================== */
 .bottom-nav {
   position: fixed;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  left: 14px;
-  right: 14px;
+  bottom: 0;
+  left: 0;
+  right: 0;
   z-index: 45;
-  height: 64px;
-  padding: 0 6px;
-  border-radius: 32px;
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 12px 34px rgba(15, 23, 42, 0.14),
-    0 2px 6px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
+  height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+  padding: 0 8px env(safe-area-inset-bottom);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.72);
   display: grid;
-  grid-template-columns: 1fr 1fr 56px 1fr 1fr;
+  grid-template-columns: 1fr 1fr 64px 1fr 1fr;
   align-items: center;
-  gap: 2px;
 }
 
 [data-theme='dark'] .bottom-nav {
-  background: rgba(22, 28, 38, 0.58);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.46),
-    0 2px 8px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22);
+  background: rgba(18, 24, 33, 0.64);
+  border-top-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .nav-item {
@@ -331,14 +325,14 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2.5px;
-  height: 50px;
-  color: var(--text-secondary);
+  gap: 3px;
+  height: 56px;
+  color: var(--text-muted);
   font-size: 10.5px;
   font-weight: 600;
-  border-radius: 24px;
+  border-radius: 12px;
   position: relative;
-  transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+  transition: color 0.15s ease;
 }
 
 .nav-item:active {
@@ -347,18 +341,11 @@ button {
 
 .nav-item.active {
   color: var(--accent);
-  background: rgba(11, 122, 117, 0.13);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-[data-theme='dark'] .nav-item.active {
-  background: rgba(20, 184, 166, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .nav-badge {
   position: absolute;
-  top: 5px;
+  top: 6px;
   right: calc(50% - 17px);
   min-width: 16px;
   height: 16px;
@@ -381,28 +368,26 @@ button {
 }
 
 .fab-btn {
-  width: 48px;
-  height: 48px;
-  border-radius: 999px;
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
   background: var(--accent);
   color: var(--accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow:
-    0 6px 18px rgba(11, 122, 117, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  transform: none;
-  transition: transform 0.14s ease, background 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 8px 20px var(--accent-glow);
+  transform: translateY(-10px);
+  transition: transform 0.15s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .fab-btn:hover {
   background: var(--accent-hover);
-  transform: scale(1.04);
+  transform: translateY(-12px);
 }
 
 .fab-btn:active {
-  transform: scale(0.93);
+  transform: translateY(-8px) scale(0.95);
 }
 
 /* ===========================
@@ -465,7 +450,7 @@ button {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-shadow: 0 6px 16px rgba(11, 122, 117, 0.25);
+    box-shadow: 0 6px 16px var(--accent-glow);
     transition: background 0.15s ease, transform 0.12s ease;
   }
 
@@ -622,12 +607,12 @@ button {
   will-change: transform;
 }
 
-.hero-brand-watermark {
+.hero-brand-emblem {
   position: absolute;
-  right: 4px;
-  bottom: -6px;
+  top: 18px;
+  right: 18px;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -668,15 +653,15 @@ button {
   justify-content: center;
   gap: 8px;
   text-align: center;
-  background: linear-gradient(135deg, rgba(11, 122, 117, 0.1) 0%, rgba(11, 122, 117, 0.04) 100%);
-  border: 1.5px dashed rgba(11, 122, 117, 0.42);
+  background: var(--accent-soft);
+  border: 1.5px dashed var(--accent);
   color: var(--accent);
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 [data-theme='dark'] .vehicle-hero-add {
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.14) 0%, rgba(15, 23, 42, 0.5) 100%);
-  border-color: rgba(20, 184, 166, 0.4);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .vehicle-hero-add:active {

@@ -48,6 +48,7 @@ import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
 import RemindersPopover from './components/RemindersPopover';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
+import { getBrandThemeVars } from './data/carBrands';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -169,6 +170,18 @@ export default function App() {
     if (!vehicles.length) return null;
     return vehicles.find((v) => v.id === settings.activeVehicleId) || vehicles[0];
   }, [vehicles, settings.activeVehicleId]);
+
+  // Sync whole-app accent palette with active vehicle's brand color
+  useEffect(() => {
+    const root = document.documentElement;
+    const keys = ['--accent', '--accent-hover', '--accent-soft', '--accent-glow', '--accent-ink'];
+    const vars = getBrandThemeVars(activeVehicle?.brand || activeVehicle?.name, settings.theme);
+    if (vars) {
+      keys.forEach((k) => root.style.setProperty(k, vars[k]));
+    } else {
+      keys.forEach((k) => root.style.removeProperty(k));
+    }
+  }, [activeVehicle?.brand, activeVehicle?.name, settings.theme]);
 
   const vRefuels = useMemo(
     () => (activeVehicle ? refuels.filter((r) => r.vehicleId === activeVehicle.id) : []),
