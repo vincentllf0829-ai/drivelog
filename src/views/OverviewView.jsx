@@ -11,12 +11,12 @@ import {
   Paperclip,
   Plus,
   Sparkles,
-  Pencil,
 } from 'lucide-react';
 import {
   formatEconomy,
   formatMoney,
   formatNumber,
+  formatPlateNumber,
   getEconomyUnitLabel,
   monthKey,
   evaluateReminder,
@@ -295,12 +295,7 @@ export default function OverviewView({
                 <BrandLogo brand={v.brand || v.name} size={84} heroIcon />
                 <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      {v.plate && <div className="plate-badge">{v.plate}</div>}
-                      <span className="hero-edit-hint" aria-hidden="true">
-                        <Pencil size={11} />
-                      </span>
-                    </div>
+                    {v.plate && <div className="plate-badge">{formatPlateNumber(v.plate)}</div>}
                     <h1 className="hero-vehicle-name">{formatVehicleDisplayName(v)}</h1>
                     <div className="hero-vehicle-meta">
                       {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
