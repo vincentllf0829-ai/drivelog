@@ -174,6 +174,16 @@ export default function RecordFormModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Track the 2 most recently user-edited fuel fields so auto-calc never overwrites the anchor field
+  const manualFuelOrderRef = useRef(isEdit ? ['liters', 'pricePerLiter'] : []);
+
+  const touchManualFuelField = (field, val) => {
+    const num = parseFloat(val);
+    const hasVal = String(val ?? '').trim() !== '' && isFinite(num) && num > 0;
+    const rest = manualFuelOrderRef.current.filter((f) => f !== field);
+    manualFuelOrderRef.current = hasVal ? [field, ...rest].slice(0, 2) : rest;
+  };
+
   // Remember last price when user switches fuel grade in a new refuel record
   const handleFuelTypeChange = (nextFuel) => {
     const prevWasEv = fuelType === 'EV';
@@ -186,12 +196,22 @@ export default function RecordFormModal({
         setPricePerLiter(String(ppl));
         const l = parseFloat(liters);
         const tot = parseFloat(totalCost);
-        if (l > 0) setTotalCost((l * ppl).toFixed(2));
-        else if (tot > 0) setLiters((tot / ppl).toFixed(2));
+        const totIdx = manualFuelOrderRef.current.indexOf('totalCost');
+        const litIdx = manualFuelOrderRef.current.indexOf('liters');
+        const preferTotalAnchor = tot > 0 && totIdx !== -1 && (litIdx === -1 || totIdx < litIdx);
+        if (preferTotalAnchor) {
+          setLiters((tot / ppl).toFixed(2));
+        } else if (l > 0) {
+          setTotalCost((l * ppl).toFixed(2));
+        } else if (tot > 0) {
+          setLiters((tot / ppl).toFixed(2));
+        }
       } else if (nextIsEv && !prevWasEv) {
         setPricePerLiter('');
+        touchManualFuelField('pricePerLiter', '');
       } else if (prevWasEv && !nextIsEv) {
         setPricePerLiter('');
+        touchManualFuelField('pricePerLiter', '');
       }
     }
   };
@@ -266,15 +286,24 @@ export default function RecordFormModal({
     });
   };
 
-  // Auto-calculate fuel fields
+  // Auto-calculate the third fuel field without ever overwriting the user's anchor inputs
   const handleLitersChange = (val) => {
     setLiters(val);
+    touchManualFuelField('liters', val);
     clearErrors('liters', 'totalCost');
     const l = parseFloat(val);
     const p = parseFloat(pricePerLiter);
     const tot = parseFloat(totalCost);
-    if (l > 0 && p > 0) setTotalCost((l * p).toFixed(2));
-    else if (l > 0 && tot > 0) {
+    if (!(l > 0)) return;
+    const pIdx = manualFuelOrderRef.current.indexOf('pricePerLiter');
+    const totIdx = manualFuelOrderRef.current.indexOf('totalCost');
+    const useTotalAnchor = tot > 0 && totIdx !== -1 && (pIdx === -1 || totIdx < pIdx);
+    if (useTotalAnchor) {
+      setPricePerLiter((tot / l).toFixed(3));
+      clearErrors('pricePerLiter');
+    } else if (p > 0) {
+      setTotalCost((l * p).toFixed(2));
+    } else if (tot > 0) {
       setPricePerLiter((tot / l).toFixed(3));
       clearErrors('pricePerLiter');
     }
@@ -282,27 +311,48 @@ export default function RecordFormModal({
 
   const handlePriceChange = (val) => {
     setPricePerLiter(val);
+    touchManualFuelField('pricePerLiter', val);
     clearErrors('pricePerLiter');
     const p = parseFloat(val);
     const l = parseFloat(liters);
     const tot = parseFloat(totalCost);
-    if (p > 0 && l > 0) {
-      setTotalCost((l * p).toFixed(2));
-      clearErrors('totalCost');
-    } else if (p > 0 && tot > 0) {
+    if (!(p > 0)) return;
+    const totIdx = manualFuelOrderRef.current.indexOf('totalCost');
+    const litIdx = manualFuelOrderRef.current.indexOf('liters');
+    // If user typed totalCost more recently than liters (e.g. Total -> Price), keep totalCost locked and compute liters
+    const useTotalAnchor = tot > 0 && totIdx !== -1 && (litIdx === -1 || totIdx < litIdx);
+    if (useTotalAnchor) {
       setLiters((tot / p).toFixed(2));
       clearErrors('liters');
+    } else if (l > 0 && litIdx !== -1) {
+      setTotalCost((l * p).toFixed(2));
+      clearErrors('totalCost');
+    } else if (tot > 0) {
+      setLiters((tot / p).toFixed(2));
+      clearErrors('liters');
+    } else if (l > 0) {
+      setTotalCost((l * p).toFixed(2));
+      clearErrors('totalCost');
     }
   };
 
   const handleTotalChange = (val) => {
     setTotalCost(val);
+    touchManualFuelField('totalCost', val);
     clearErrors('totalCost', 'liters');
     const tot = parseFloat(val);
     const p = parseFloat(pricePerLiter);
     const l = parseFloat(liters);
-    if (tot > 0 && p > 0) setLiters((tot / p).toFixed(2));
-    else if (tot > 0 && l > 0) {
+    if (!(tot > 0)) return;
+    const pIdx = manualFuelOrderRef.current.indexOf('pricePerLiter');
+    const litIdx = manualFuelOrderRef.current.indexOf('liters');
+    const useLitersAnchor = l > 0 && litIdx !== -1 && (pIdx === -1 || litIdx < pIdx);
+    if (useLitersAnchor) {
+      setPricePerLiter((tot / l).toFixed(3));
+      clearErrors('pricePerLiter');
+    } else if (p > 0) {
+      setLiters((tot / p).toFixed(2));
+    } else if (l > 0) {
       setPricePerLiter((tot / l).toFixed(3));
       clearErrors('pricePerLiter');
     }
