@@ -176,7 +176,6 @@ export default function VehicleModal({
                 }}
                 placeholder={t('vehicleNamePlaceholder')}
               />
-              {errors.name && <span className="field-error-text">{errors.name}</span>}
             </div>
           </div>
 
