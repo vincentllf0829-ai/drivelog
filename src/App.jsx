@@ -243,6 +243,9 @@ export default function App() {
       map[v.id] = {
         odo: allVehicleOdoMap[v.id] ?? v.initialOdometer ?? 0,
         avgFuelCostPerKm: vStats.avgFuelCostPerKm ?? null,
+        avgKmPerL: vStats.avgKmPerL ?? null,
+        worstKmPerL: vStats.worstKmPerL ?? null,
+        bestKmPerL: vStats.bestKmPerL ?? null,
       };
     });
     return map;
