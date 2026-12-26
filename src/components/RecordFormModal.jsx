@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2 } from 'lucide-react';
+import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
 import {
+  CATEGORY_COLOR_PALETTE,
   FUEL_TYPES,
   PAYMENT_METHODS,
   REMINDER_TYPES,
@@ -9,7 +10,7 @@ import {
   isNonTripIncomePlatform,
 } from '../constants';
 import { uid } from '../db';
-import { todayIso, currentTimeStr, formatEconomy, formatDuration, getEconomyUnitLabel, getCurrencySymbol } from '../utils/calculations';
+import { todayIso, currentTimeStr, formatEconomy, formatDuration, getEconomyUnitLabel, getCurrencySymbol, normalizeTimeKey } from '../utils/calculations';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
@@ -37,8 +38,8 @@ function findLatestRefuel(list = [], fuelTypeFilter = null) {
     : list.filter((r) => r.fuelType || Number(r.pricePerLiter) > 0);
   if (candidates.length === 0) return null;
   return [...candidates].sort((a, b) => {
-    const ka = `${a.date || ''}T${a.time || '00:00'}`;
-    const kb = `${b.date || ''}T${b.time || '00:00'}`;
+    const ka = `${a.date || ''}T${normalizeTimeKey(a.time)}`;
+    const kb = `${b.date || ''}T${normalizeTimeKey(b.time)}`;
     if (kb !== ka) return kb.localeCompare(ka);
     return (Number(b.odometer) || 0) - (Number(a.odometer) || 0);
   })[0];
@@ -61,6 +62,7 @@ export default function RecordFormModal({
   onSavePlace,
   onDeletePlace,
   onSyncHistoryPlaces,
+  onSaveCategories,
   onClose,
 }) {
   const isEdit = Boolean(initialRecord?.id);
@@ -238,6 +240,156 @@ export default function RecordFormModal({
     () => getCategoryList('income', customCategories),
     [customCategories]
   );
+
+  const ridePlatforms = useMemo(
+    () => incomePlatforms.filter((p) => !isNonTripIncomePlatform(p.id)),
+    [incomePlatforms]
+  );
+
+  const extraPlatforms = useMemo(
+    () => incomePlatforms.filter((p) => isNonTripIncomePlatform(p.id)),
+    [incomePlatforms]
+  );
+
+  const incomeCarouselRef = useRef(null);
+  const incomeCarouselRafRef = useRef(null);
+  const [incomeSlideIdx, setIncomeSlideIdx] = useState(0);
+  const [addingCustomPlat, setAddingCustomPlat] = useState(false);
+  const [customPlatName, setCustomPlatName] = useState('');
+  const [customPlatError, setCustomPlatError] = useState('');
+
+  const scrollIncomeSlide = (idx) => {
+    const el = incomeCarouselRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.income-platform-slide');
+    const target = slides[idx];
+    if (!target) return;
+    const left = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
+    el.scrollTo({ left, behavior: 'smooth' });
+    setIncomeSlideIdx(idx);
+  };
+
+  const handleIncomeCarouselScroll = () => {
+    if (incomeCarouselRafRef.current) return;
+    incomeCarouselRafRef.current = requestAnimationFrame(() => {
+      incomeCarouselRafRef.current = null;
+      const el = incomeCarouselRef.current;
+      if (!el) return;
+      const slides = Array.from(el.querySelectorAll('.income-platform-slide'));
+      if (!slides.length) return;
+      const elCenter = el.getBoundingClientRect().left + el.clientWidth / 2;
+      let nearest = 0;
+      let minDist = Infinity;
+      slides.forEach((s, i) => {
+        const rect = s.getBoundingClientRect();
+        const dist = Math.abs(rect.left + rect.width / 2 - elCenter);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = i;
+        }
+      });
+      setIncomeSlideIdx((prev) => (prev === nearest ? prev : nearest));
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (incomeCarouselRafRef.current) cancelAnimationFrame(incomeCarouselRafRef.current);
+    };
+  }, []);
+
+  const handleCreateCustomPlatform = async () => {
+    const trimmed = customPlatName.trim();
+    if (!trimmed) {
+      setCustomPlatError(lang === 'en' ? 'Enter platform name' : '请输入平台名称');
+      return;
+    }
+    const newId = `custom_${Date.now()}`;
+    const color = CATEGORY_COLOR_PALETTE[ridePlatforms.length % CATEGORY_COLOR_PALETTE.length] || '#0B7A75';
+    const newPlat = {
+      id: newId,
+      name: trimmed,
+      zh: trimmed,
+      en: trimmed,
+      color,
+      bg: `${color}1A`,
+    };
+    const nextRide = [...incomePlatforms.filter((p) => !isNonTripIncomePlatform(p.id)), newPlat];
+    const nextExtra = incomePlatforms.filter((p) => isNonTripIncomePlatform(p.id));
+    const nextIncomeList = [...nextRide, ...nextExtra];
+
+    if (onSaveCategories) {
+      await onSaveCategories({
+        ...(customCategories || {}),
+        income: nextIncomeList,
+      });
+    }
+    setIncomeEntries((prev) => ({
+      ...prev,
+      [newId]: { amount: '', trips: '', hours: '', label: '' },
+    }));
+    setCustomPlatName('');
+    setCustomPlatError('');
+    setAddingCustomPlat(false);
+    // Scroll to the newly added slide after render
+    const newIdx = nextRide.length - 1;
+    setTimeout(() => scrollIncomeSlide(newIdx), 80);
+  };
+
+  // Compute strict prev/next odometer bounds for refuel records using zero-padded time keys
+  // Breaks same-date/time ties using the record's original odometer when editing
+  const refuelBounds = useMemo(() => {
+    if (recordType !== 'refuel') return { prevRef: null, nextRef: null };
+    const entryKey = `${date || ''}T${normalizeTimeKey(time)}`;
+    const initialKey = isEdit
+      ? `${initialRecord?.date || ''}T${normalizeTimeKey(initialRecord?.time)}`
+      : null;
+    const initialOdo =
+      isEdit && initialRecord?.odometer !== '' && initialRecord?.odometer != null
+        ? Number(initialRecord.odometer)
+        : null;
+    const sameTimestampAsInitial =
+      isEdit && initialKey === entryKey && initialOdo !== null && isFinite(initialOdo);
+
+    const otherRefuels = vehicleRefuels
+      .filter(
+        (r) =>
+          r.id !== initialRecord?.id &&
+          r.odometer !== '' &&
+          r.odometer != null &&
+          isFinite(Number(r.odometer))
+      )
+      .map((r) => ({ odo: Number(r.odometer), key: `${r.date || ''}T${normalizeTimeKey(r.time)}` }))
+      .sort((a, b) => (a.key !== b.key ? a.key.localeCompare(b.key) : a.odo - b.odo));
+
+    let prevRef = null;
+    let nextRef = null;
+    for (const r of otherRefuels) {
+      const isBefore =
+        r.key < entryKey ||
+        (r.key === entryKey && (!sameTimestampAsInitial || r.odo < initialOdo));
+      const isAfter =
+        r.key > entryKey ||
+        (r.key === entryKey && sameTimestampAsInitial && r.odo > initialOdo);
+
+      if (isBefore) {
+        prevRef = r;
+      } else if (isAfter && !nextRef) {
+        nextRef = r;
+      }
+    }
+    return { prevRef, nextRef };
+  }, [
+    recordType,
+    isEdit,
+    date,
+    time,
+    vehicleRefuels,
+    initialRecord?.id,
+    initialRecord?.date,
+    initialRecord?.time,
+    initialRecord?.odometer,
+  ]);
 
   const [incomeEntries, setIncomeEntries] = useState(() => {
     const map = {};
@@ -497,26 +649,15 @@ export default function RecordFormModal({
         nextErrors.odometer = isEn ? 'Enter odometer reading' : '请填写里程表读数';
       } else {
         const enteredOdo = Number(odoTrim);
-        const entryKey = `${date || ''}T${time || '00:00'}`;
-        const otherRefuels = vehicleRefuels
-          .filter((r) => r.id !== initialRecord?.id && r.odometer !== '' && r.odometer != null && isFinite(Number(r.odometer)))
-          .map((r) => ({ odo: Number(r.odometer), key: `${r.date || ''}T${r.time || '00:00'}` }))
-          .sort((a, b) => (a.key !== b.key ? a.key.localeCompare(b.key) : a.odo - b.odo));
-
-        let prevRef = null;
-        let nextRef = null;
-        for (const r of otherRefuels) {
-          if (r.key <= entryKey) prevRef = r;
-          else if (!nextRef) nextRef = r;
-        }
+        const { prevRef, nextRef } = refuelBounds;
         if (prevRef && enteredOdo <= prevRef.odo) {
           nextErrors.odometer = isEn
             ? `Must exceed previous odometer (${prevRef.odo.toLocaleString()} km)`
-            : `必须大于上次里程 (${prevRef.odo.toLocaleString()} km)`;
+            : `不可小于或等于上一条里程 (${prevRef.odo.toLocaleString()} km)`;
         } else if (nextRef && enteredOdo >= nextRef.odo) {
           nextErrors.odometer = isEn
             ? `Must be below next odometer (${nextRef.odo.toLocaleString()} km)`
-            : `须小于后续记录里程 (${nextRef.odo.toLocaleString()} km)`;
+            : `不可大于或等于下一条里程 (${nextRef.odo.toLocaleString()} km)`;
         }
       }
       if (!(tot > 0) && !(l > 0)) {
@@ -550,8 +691,8 @@ export default function RecordFormModal({
         incomeSummary.filled.forEach((item) => {
           if (!isNonTripIncomePlatform(item.platform) && item.trips <= 0) {
             nextErrors[`trips_${item.platform}`] = isEn
-              ? `Enter trips for ${item.displayLabel}`
-              : `请填写 ${item.displayLabel} 完成单数`;
+              ? `Enter jobs completed for ${item.displayLabel}`
+              : `请填写 ${item.displayLabel} 订单完成`;
           }
         });
       }
@@ -782,13 +923,22 @@ export default function RecordFormModal({
           {recordType === 'refuel' && (
             <>
               <div className="field">
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                   <label className="field-label">{t('odometer')} *</label>
-                  {lastOdometer > 0 && (
+                  {isEdit && (refuelBounds.prevRef || refuelBounds.nextRef) ? (
+                    <span className="field-hint num" id="refuel-odo-range-hint">
+                      {lang === 'en' ? 'Range' : '允许范围'}:{' '}
+                      {refuelBounds.prevRef && refuelBounds.nextRef
+                        ? `${refuelBounds.prevRef.odo.toLocaleString()} < x < ${refuelBounds.nextRef.odo.toLocaleString()} km`
+                        : refuelBounds.prevRef
+                        ? `> ${refuelBounds.prevRef.odo.toLocaleString()} km`
+                        : `< ${refuelBounds.nextRef.odo.toLocaleString()} km`}
+                    </span>
+                  ) : lastOdometer > 0 ? (
                     <span className="field-hint num">
                       {t('lastOdoHint')}: {lastOdometer.toLocaleString()} km
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <input
                   type="number"
@@ -1112,22 +1262,199 @@ export default function RecordFormModal({
                 </div>
               )}
 
-              <div className="income-platform-stack" id="income-platform-stack">
-                {incomePlatforms.map((p) => {
+              {/* Swipeable Ride-Hailing Platform Carousel + Add Custom tail card */}
+              <div className="income-carousel-wrap">
+                <div
+                  className="income-platform-carousel"
+                  id="income-platform-carousel"
+                  ref={incomeCarouselRef}
+                  onScroll={handleIncomeCarouselScroll}
+                >
+                  {ridePlatforms.map((p) => {
+                    const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
+                    const amtNum = parseFloat(row.amount) || 0;
+                    const active = amtNum > 0;
+                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+                    const tripErrKey = `trips_${p.id}`;
+                    const hasTripErr = Boolean(errors[tripErrKey]);
+
+                    return (
+                      <div
+                        key={p.id}
+                        id={`income-row-${p.id}`}
+                        className={`income-platform-slide income-platform-card ${active ? 'active' : ''} ${hasTripErr ? 'has-error' : ''}`}
+                        style={active ? { borderColor: p.color } : undefined}
+                      >
+                        <div className="income-platform-head">
+                          <span className="income-platform-label">
+                            <span
+                              className="income-platform-dot"
+                              style={{ background: p.color || 'var(--accent)' }}
+                            />
+                            <span>{platName}</span>
+                          </span>
+                          {active && (
+                            <span
+                              className="income-platform-badge num"
+                              style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                            >
+                              +{currency} {amtNum.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="income-platform-inputs-2">
+                          <div className="field">
+                            <label className="field-label">
+                              {t('netAmount')} ({currency})
+                            </label>
+                            <input
+                              id={`income-amt-${p.id}`}
+                              type="number"
+                              step="0.01"
+                              inputMode="decimal"
+                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
+                              value={row.amount}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { amount: e.target.value });
+                                clearErrors('incomeAny', tripErrKey);
+                              }}
+                              placeholder="0.00"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="field-label">
+                              {t('trips')} {active ? '*' : ''}
+                            </label>
+                            <input
+                              id={`income-trips-${p.id}`}
+                              type="number"
+                              inputMode="numeric"
+                              className={`input input-compact num ${hasTripErr ? 'input-error' : ''}`}
+                              value={row.trips}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { trips: e.target.value });
+                                clearErrors(tripErrKey);
+                              }}
+                              placeholder="0"
+                            />
+                          </div>
+                        </div>
+                        {hasTripErr && (
+                          <div className="field-error-text">{errors[tripErrKey]}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Tail Card: + Add Custom Platform */}
+                  <div
+                    id="income-add-custom-platform-card"
+                    className={`income-platform-slide income-platform-add-card ${addingCustomPlat ? 'editing' : ''}`}
+                  >
+                    {addingCustomPlat ? (
+                      <div className="income-add-custom-form">
+                        <div className="income-platform-head">
+                          <span className="income-platform-label">{t('addCustomPlatformTitle')}</span>
+                        </div>
+                        <input
+                          id="income-custom-platform-input"
+                          className={`input input-compact ${customPlatError ? 'input-error' : ''}`}
+                          value={customPlatName}
+                          autoFocus
+                          onChange={(e) => {
+                            setCustomPlatName(e.target.value);
+                            if (customPlatError) setCustomPlatError('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleCreateCustomPlatform();
+                            }
+                          }}
+                          placeholder={t('addCustomPlatformPh')}
+                        />
+                        {customPlatError && <div className="field-error-text">{customPlatError}</div>}
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ flex: 1 }}
+                            onClick={() => {
+                              setAddingCustomPlat(false);
+                              setCustomPlatName('');
+                              setCustomPlatError('');
+                            }}
+                          >
+                            {t('cancel')}
+                          </button>
+                          <button
+                            type="button"
+                            id="income-custom-platform-save-btn"
+                            className="btn btn-primary btn-sm"
+                            style={{ flex: 1.2 }}
+                            onClick={handleCreateCustomPlatform}
+                          >
+                            {t('save')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        id="income-add-custom-platform-btn"
+                        className="income-add-custom-trigger"
+                        onClick={() => setAddingCustomPlat(true)}
+                      >
+                        <span className="income-add-custom-icon">
+                          <Plus size={18} strokeWidth={2.5} />
+                        </span>
+                        <span className="income-add-custom-title">{t('addCustomPlatform')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Pagination Dots */}
+                <div className="income-carousel-dots" role="tablist" aria-label={t('platform')}>
+                  {ridePlatforms.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={incomeSlideIdx === idx}
+                      aria-label={lang === 'en' ? (p.en || p.name) : (p.zh || p.name)}
+                      className={`hero-dot ${incomeSlideIdx === idx ? 'active' : ''}`}
+                      onClick={() => scrollIncomeSlide(idx)}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={incomeSlideIdx === ridePlatforms.length}
+                    aria-label={t('addCustomPlatform')}
+                    className={`hero-dot add ${incomeSlideIdx === ridePlatforms.length ? 'active' : ''}`}
+                    onClick={() => scrollIncomeSlide(ridePlatforms.length)}
+                  >
+                    <Plus size={9} strokeWidth={3} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Bonus / Tips & Other Income stacked below platform carousel */}
+              <div className="income-platform-stack" id="income-extra-stack">
+                {extraPlatforms.map((p) => {
                   const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
-                  const isNonTrip = isNonTripIncomePlatform(p.id);
                   const isOther = p.id === getOtherCategoryId('income');
                   const amtNum = parseFloat(row.amount) || 0;
                   const active = amtNum > 0;
                   const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
-                  const tripErrKey = `trips_${p.id}`;
-                  const hasTripErr = Boolean(errors[tripErrKey]);
 
                   return (
                     <div
                       key={p.id}
                       id={`income-row-${p.id}`}
-                      className={`income-platform-card ${active ? 'active' : ''} ${hasTripErr ? 'has-error' : ''}`}
+                      className={`income-platform-card ${active ? 'active' : ''}`}
                       style={active ? { borderColor: p.color } : undefined}
                     >
                       <div className="income-platform-head">
@@ -1151,81 +1478,38 @@ export default function RecordFormModal({
                         )}
                       </div>
 
-                      {isNonTrip ? (
-                        <div className={isOther ? 'field-grid-2' : ''}>
-                          {isOther && (
-                            <div className="field">
-                              <label className="field-label">{t('customOtherName')}</label>
-                              <input
-                                id={`income-label-${p.id}`}
-                                className="input input-compact"
-                                value={row.label}
-                                onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
-                                placeholder={t('customOtherNamePh')}
-                              />
-                            </div>
-                          )}
+                      <div className={isOther ? 'field-grid-2' : ''}>
+                        {isOther && (
                           <div className="field">
-                            <label className="field-label">
-                              {t('netAmount')} ({currency})
-                            </label>
+                            <label className="field-label">{t('customOtherName')}</label>
                             <input
-                              id={`income-amt-${p.id}`}
-                              type="number"
-                              step="0.01"
-                              inputMode="decimal"
-                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
-                              value={row.amount}
-                              onChange={(e) => {
-                                updateIncomeEntry(p.id, { amount: e.target.value });
-                                clearErrors('incomeAny');
-                              }}
-                              placeholder="0.00"
+                              id={`income-label-${p.id}`}
+                              className="input input-compact"
+                              value={row.label}
+                              onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
+                              placeholder={t('customOtherNamePh')}
                             />
                           </div>
+                        )}
+                        <div className="field">
+                          <label className="field-label">
+                            {t('netAmount')} ({currency})
+                          </label>
+                          <input
+                            id={`income-amt-${p.id}`}
+                            type="number"
+                            step="0.01"
+                            inputMode="decimal"
+                            className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
+                            value={row.amount}
+                            onChange={(e) => {
+                              updateIncomeEntry(p.id, { amount: e.target.value });
+                              clearErrors('incomeAny');
+                            }}
+                            placeholder="0.00"
+                          />
                         </div>
-                      ) : (
-                        <div className="income-platform-inputs-2">
-                          <div className="field">
-                            <label className="field-label">
-                              {t('netAmount')} ({currency})
-                            </label>
-                            <input
-                              id={`income-amt-${p.id}`}
-                              type="number"
-                              step="0.01"
-                              inputMode="decimal"
-                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
-                              value={row.amount}
-                              onChange={(e) => {
-                                updateIncomeEntry(p.id, { amount: e.target.value });
-                                clearErrors('incomeAny', tripErrKey);
-                              }}
-                              placeholder="0.00"
-                            />
-                          </div>
-                          <div className="field">
-                            <label className="field-label">
-                              trips {active ? '*' : ''}
-                            </label>
-                            <input
-                              id={`income-trips-${p.id}`}
-                              type="number"
-                              inputMode="numeric"
-                              className={`input input-compact num ${hasTripErr ? 'input-error' : ''}`}
-                              value={row.trips}
-                              onChange={(e) => {
-                                updateIncomeEntry(p.id, { trips: e.target.value });
-                                clearErrors(tripErrKey);
-                              }}
-                              placeholder="0"
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {hasTripErr && (
-                        <div className="field-error-text">{errors[tripErrKey]}</div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
@@ -1241,7 +1525,7 @@ export default function RecordFormModal({
                       {incomeSummary.totalTrips > 0 && (
                         <>
                           <span>·</span>
-                          <span>{incomeSummary.totalTrips} trips</span>
+                          <span>{incomeSummary.totalTrips} {t('jobsShort')}</span>
                         </>
                       )}
                       {incomeSummary.totalHours > 0 && (

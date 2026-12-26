@@ -26,9 +26,9 @@ function formatDisplayDate(iso, lang = 'zh') {
   if (!p) return '';
   if (lang === 'en') {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${months[p.mo]} ${p.d}, ${p.y}`;
+    return `${p.d} ${months[p.mo]} ${p.y}`;
   }
-  return `${p.y}年${p.mo + 1}月${p.d}日`;
+  return `${p.y}-${String(p.mo + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
 }
 
 export default function DatePickerField({

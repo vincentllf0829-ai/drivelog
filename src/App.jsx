@@ -87,7 +87,8 @@ export default function App() {
   const [logFilter, setLogFilter] = useState({
     type: 'all',
     period: 'all',
-    month: '',
+    customStart: '',
+    customEnd: '',
     hasReceipt: false,
   });
   const [remindersOpen, setRemindersOpen] = useState(false);
@@ -900,7 +901,8 @@ export default function App() {
                   setLogFilter({
                     type: 'all',
                     period: 'all',
-                    month: '',
+                    customStart: '',
+                    customEnd: '',
                     hasReceipt: false,
                     ...nextFilter,
                   });
@@ -938,6 +940,7 @@ export default function App() {
                 refuelStats={refuelStats}
                 expenses={vExpenses}
                 incomes={vIncomes}
+                receipts={receipts}
                 settings={settings}
                 lang={lang}
                 t={t}
@@ -1063,6 +1066,7 @@ export default function App() {
           onSavePlace={handleSavePlace}
           onDeletePlace={handleDeletePlace}
           onSyncHistoryPlaces={handleSyncHistoryPlaces}
+          onSaveCategories={(next) => handleUpdateSetting('categories', next)}
           onClose={() => setFormState(null)}
         />
       )}

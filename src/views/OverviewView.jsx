@@ -18,7 +18,11 @@ import {
   formatNumber,
   formatPlateNumber,
   formatDuration,
+  formatMonthLabel,
+  formatShortDayLabel,
   getEconomyUnitLabel,
+  getLatestMondayIso,
+  getLocalIso,
   monthKey,
   evaluateReminder,
 } from '../utils/calculations';
@@ -148,26 +152,95 @@ export default function OverviewView({
     });
   };
 
+  const cashflowRef = useRef(null);
+  const cashflowRafRef = useRef(null);
+  const [cashflowPeriod, setCashflowPeriod] = useState('month'); // 'month' | 'week'
+
+  const scrollCashflowTo = useCallback((period) => {
+    setCashflowPeriod(period);
+    const el = cashflowRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.cashflow-slide');
+    const target = slides[period === 'week' ? 1 : 0];
+    if (!target) return;
+    const left = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
+    el.scrollTo({ left, behavior: 'smooth' });
+  }, []);
+
+  const handleCashflowScroll = () => {
+    if (cashflowRafRef.current) return;
+    cashflowRafRef.current = requestAnimationFrame(() => {
+      cashflowRafRef.current = null;
+      const el = cashflowRef.current;
+      if (!el) return;
+      const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+      setCashflowPeriod((prev) => {
+        const next = idx >= 1 ? 'week' : 'month';
+        return prev === next ? prev : next;
+      });
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cashflowRafRef.current) cancelAnimationFrame(cashflowRafRef.current);
+    };
+  }, []);
+
   const curMonth = useMemo(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }, []);
 
-  const monthStats = useMemo(() => {
-    const fuelSpend = refuels
-      .filter((r) => monthKey(r.date) === curMonth)
-      .reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
-    const expSpend = expenses
-      .filter((e) => monthKey(e.date) === curMonth)
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const monthIncomes = incomes.filter((i) => monthKey(i.date) === curMonth);
-    const incNet = monthIncomes.reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
-    const incHours = monthIncomes.reduce((s, i) => s + (Number(i.hours) || 0), 0);
-    const totalSpend = fuelSpend + expSpend;
-    return { fuelSpend, expSpend, totalSpend, incNet, incHours, net: incNet - totalSpend };
-  }, [refuels, expenses, incomes, curMonth]);
+  const curWeekRange = useMemo(() => {
+    const start = getLatestMondayIso();
+    const end = getLocalIso();
+    return { start, end };
+  }, []);
 
-  const formattedIncHours = formatDuration(monthStats.incHours) || '0h';
+  const computePeriodStats = useCallback(
+    (refuelList, expenseList, incomeList) => {
+      const fuelSpend = refuelList.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+      const expSpend = expenseList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const incNet = incomeList.reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
+      const incHours = incomeList.reduce((s, i) => s + (Number(i.hours) || 0), 0);
+      const incJobs = incomeList.reduce((s, i) => s + (Number(i.trips) || 0), 0);
+      const totalSpend = fuelSpend + expSpend;
+      return {
+        fuelSpend,
+        expSpend,
+        totalSpend,
+        incNet,
+        incHours,
+        incJobs,
+        net: incNet - totalSpend,
+      };
+    },
+    []
+  );
+
+  const monthStats = useMemo(
+    () =>
+      computePeriodStats(
+        refuels.filter((r) => monthKey(r.date) === curMonth),
+        expenses.filter((e) => monthKey(e.date) === curMonth),
+        incomes.filter((i) => monthKey(i.date) === curMonth)
+      ),
+    [refuels, expenses, incomes, curMonth, computePeriodStats]
+  );
+
+  const weekStats = useMemo(
+    () =>
+      computePeriodStats(
+        refuels.filter((r) => (r.date || '') >= curWeekRange.start && (r.date || '') <= curWeekRange.end),
+        expenses.filter((e) => (e.date || '') >= curWeekRange.start && (e.date || '') <= curWeekRange.end),
+        incomes.filter((i) => (i.date || '') >= curWeekRange.start && (i.date || '') <= curWeekRange.end)
+      ),
+    [refuels, expenses, incomes, curWeekRange, computePeriodStats]
+  );
+
+  const monthRangeLabel = formatMonthLabel(curMonth, lang);
+  const weekRangeLabel = `${formatShortDayLabel(curWeekRange.start, lang)} – ${formatShortDayLabel(curWeekRange.end, lang)}`;
 
   const reminderAlert = useMemo(() => {
     let overdue = 0;
@@ -393,17 +466,18 @@ export default function OverviewView({
         </button>
       )}
 
-      {/* 4 Key KPI Cards */}
-      <div className="kpi-grid kpi-grid-sync" key={activeVehicle?.id}>
+      {/* Avg Economy Card (Min/Worst left, Max/Best right) */}
+      <div className="kpi-section-sync" key={activeVehicle?.id}>
         <button
           type="button"
           id="kpi-avg-economy-card"
-          className="kpi-card kpi-card-btn"
+          className="kpi-card kpi-card-btn kpi-card-wide"
           onClick={() =>
             onOpenFilteredLog?.({
               type: 'refuel',
               period: 'this_month',
-              month: '',
+              customStart: '',
+              customEnd: '',
               hasReceipt: false,
             })
           }
@@ -416,16 +490,15 @@ export default function OverviewView({
           </div>
           <div className="kpi-value num">
             {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
-            <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
               {unitLabel}
             </span>
           </div>
-          <div className="kpi-sub kpi-sub-minmax num">
+          <div className="kpi-sub kpi-sub-split num">
             <span className="kpi-eco-min">
               {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}{' '}
               {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
             </span>
-            <span className="kpi-eco-sep">·</span>
             <span className="kpi-eco-max">
               {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}{' '}
               {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
@@ -433,88 +506,167 @@ export default function OverviewView({
           </div>
         </button>
 
-        <button
-          type="button"
-          id="kpi-month-expense-card"
-          className="kpi-card kpi-card-btn"
-          onClick={() =>
-            onOpenFilteredLog?.({
-              type: 'spend',
-              period: 'this_month',
-              month: '',
-              hasReceipt: false,
-            })
-          }
-        >
-          <div className="kpi-top">
-            <span className="kpi-label">{t('monthExpense')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <Fuel size={15} />
-            </span>
+        {/* Cashflow Period Switcher (Monthly <-> Weekly starting Monday) */}
+        <div className="cashflow-period-bar">
+          <span className="cashflow-range-label num">
+            {cashflowPeriod === 'week' ? weekRangeLabel : monthRangeLabel}
+          </span>
+          <div className="cashflow-toggle" role="tablist" aria-label={lang === 'en' ? 'Period' : '时间范围'}>
+            <button
+              type="button"
+              id="cashflow-toggle-month"
+              role="tab"
+              aria-selected={cashflowPeriod === 'month'}
+              className={`cashflow-toggle-btn ${cashflowPeriod === 'month' ? 'active' : ''}`}
+              onClick={() => scrollCashflowTo('month')}
+            >
+              {t('thisMonthTab')}
+            </button>
+            <button
+              type="button"
+              id="cashflow-toggle-week"
+              role="tab"
+              aria-selected={cashflowPeriod === 'week'}
+              className={`cashflow-toggle-btn ${cashflowPeriod === 'week' ? 'active' : ''}`}
+              onClick={() => scrollCashflowTo('week')}
+            >
+              {t('thisWeekTab')}
+            </button>
           </div>
-          <div className="kpi-value num">{formatMoney(monthStats.totalSpend, currency, 0)}</div>
-          <div className="kpi-sub num">
-            {t('typeRefuel')}: {formatMoney(monthStats.fuelSpend, currency, 0)}
-          </div>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          id="kpi-month-income-card"
-          className="kpi-card kpi-card-btn"
-          onClick={() =>
-            onOpenFilteredLog?.({
-              type: 'income',
-              period: 'this_month',
-              month: '',
-              hasReceipt: false,
-            })
-          }
+        {/* 2-Slide Swipeable Cashflow Carousel */}
+        <div
+          className="cashflow-carousel"
+          id="overview-cashflow-carousel"
+          ref={cashflowRef}
+          onScroll={handleCashflowScroll}
         >
-          <div className="kpi-top">
-            <span className="kpi-label">{t('monthIncome')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <TrendingUp size={15} />
-            </span>
-          </div>
-          <div className="kpi-value num" style={{ color: monthStats.incNet > 0 ? 'var(--income)' : 'var(--text)' }}>
-            {formatMoney(monthStats.incNet, currency, 0)}
-          </div>
-          <div className="kpi-sub num">
-            {t('onlineHours')}: {formattedIncHours}
-          </div>
-        </button>
+          {[
+            {
+              key: 'month',
+              filterPeriod: 'this_month',
+              stats: monthStats,
+              expLabel: t('monthExpense'),
+              incLabel: t('monthIncome'),
+              netLabel: t('monthNet'),
+              idPrefix: 'kpi-month',
+            },
+            {
+              key: 'week',
+              filterPeriod: 'this_week',
+              stats: weekStats,
+              expLabel: t('weekExpense'),
+              incLabel: t('weekIncome'),
+              netLabel: t('weekNet'),
+              idPrefix: 'kpi-week',
+            },
+          ].map((slide) => {
+            const formattedHours = formatDuration(slide.stats.incHours) || '0h';
+            return (
+              <div key={slide.key} className="cashflow-slide" data-period={slide.key}>
+                <div className="kpi-grid">
+                  <button
+                    type="button"
+                    id={`${slide.idPrefix}-expense-card`}
+                    className="kpi-card kpi-card-btn"
+                    onClick={() =>
+                      onOpenFilteredLog?.({
+                        type: 'spend',
+                        period: slide.filterPeriod,
+                        customStart: '',
+                        customEnd: '',
+                        hasReceipt: false,
+                      })
+                    }
+                  >
+                    <div className="kpi-top">
+                      <span className="kpi-label">{slide.expLabel}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <Fuel size={15} />
+                      </span>
+                    </div>
+                    <div className="kpi-value num">{formatMoney(slide.stats.totalSpend, currency, 0)}</div>
+                    <div className="kpi-sub num">
+                      {t('typeRefuel')}: {formatMoney(slide.stats.fuelSpend, currency, 0)}
+                    </div>
+                  </button>
 
-        <button
-          type="button"
-          id="kpi-month-net-card"
-          className="kpi-card kpi-card-btn"
-          onClick={() =>
-            onOpenFilteredLog?.({
-              type: 'all',
-              period: 'this_month',
-              month: '',
-              hasReceipt: false,
-            })
-          }
-        >
-          <div className="kpi-top">
-            <span className="kpi-label">{t('monthNet')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <Wallet size={15} />
-            </span>
-          </div>
-          <div
-            className="kpi-value num"
-            style={{ color: monthStats.net >= 0 ? 'var(--income)' : 'var(--danger)' }}
-          >
-            {monthStats.net > 0 ? '+' : ''}
-            {formatMoney(monthStats.net, currency, 0)}
-          </div>
-          <div className="kpi-sub num">
-            {formatNumber(refuelStats.totalMeasuredDistance)} km
-          </div>
-        </button>
+                  <button
+                    type="button"
+                    id={`${slide.idPrefix}-income-card`}
+                    className="kpi-card kpi-card-btn"
+                    onClick={() =>
+                      onOpenFilteredLog?.({
+                        type: 'income',
+                        period: slide.filterPeriod,
+                        customStart: '',
+                        customEnd: '',
+                        hasReceipt: false,
+                      })
+                    }
+                  >
+                    <div className="kpi-top">
+                      <span className="kpi-label">{slide.incLabel}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <TrendingUp size={15} />
+                      </span>
+                    </div>
+                    <div
+                      className="kpi-value num"
+                      style={{ color: slide.stats.incNet > 0 ? 'var(--income)' : 'var(--text)' }}
+                    >
+                      {formatMoney(slide.stats.incNet, currency, 0)}
+                    </div>
+                    <div className="kpi-sub kpi-sub-split num">
+                      <span>Jobs {slide.stats.incJobs}</span>
+                      <span>{formattedHours}</span>
+                    </div>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  id={`${slide.idPrefix}-net-card`}
+                  className="kpi-card kpi-card-btn kpi-net-wide"
+                  onClick={() =>
+                    onOpenFilteredLog?.({
+                      type: 'all',
+                      period: slide.filterPeriod,
+                      customStart: '',
+                      customEnd: '',
+                      hasReceipt: false,
+                    })
+                  }
+                >
+                  <div className="kpi-net-left">
+                    <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                      <Wallet size={15} />
+                    </span>
+                    <div>
+                      <div className="kpi-label">{slide.netLabel}</div>
+                      <div className="kpi-sub num">
+                        {formatNumber(refuelStats.totalMeasuredDistance)} km
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className="kpi-value num"
+                    style={{ color: slide.stats.net >= 0 ? 'var(--income)' : 'var(--danger)' }}
+                  >
+                    {slide.stats.net > 0 ? '+' : ''}
+                    {formatMoney(slide.stats.net, currency, 0)}
+                  </div>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="cashflow-dots" aria-hidden="true">
+          <span className={`hero-dot ${cashflowPeriod === 'month' ? 'active' : ''}`} />
+          <span className={`hero-dot ${cashflowPeriod === 'week' ? 'active' : ''}`} />
+        </div>
       </div>
 
       {/* Recent Activity Card */}
@@ -658,7 +810,7 @@ export default function OverviewView({
                       {Number(r.trips) > 0 ? (
                         <>
                           <span>·</span>
-                          <span>{r.trips} trips</span>
+                          <span>{r.trips} {t('jobsShort')}</span>
                         </>
                       ) : null}
                       {Number(r.hours) > 0 ? (

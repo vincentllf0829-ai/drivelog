@@ -13,19 +13,24 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
+import { SlidersHorizontal, X } from 'lucide-react';
 import {
+  DEFAULT_FILTER_STATE,
   formatMoney,
   formatNumber,
   formatEconomy,
+  formatShortDayLabel,
   convertEconomyNumber,
   getEconomyUnitLabel,
-  getRangeStartDate,
+  getFilterDateBounds,
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
 import { getCategoryMeta, getIncomeBreakdownEntries } from '../constants';
 import MapsLink from '../components/MapsLink';
 import StationLogo from '../components/StationLogo';
+import FilterSheet from '../components/FilterSheet';
+import BackToTopButton from '../components/BackToTopButton';
 
 const CHART_COLORS = [
   '#D97706',
@@ -43,29 +48,55 @@ export default function AnalyticsView({
   refuelStats,
   expenses,
   incomes,
+  receipts = [],
   settings,
   lang,
   t,
 }) {
-  const [range, setRange] = useState('6m');
+  const [filterState, setFilterState] = useState({
+    ...DEFAULT_FILTER_STATE,
+    period: '6m',
+  });
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
   const unitLabel = getEconomyUnitLabel(fuelUnit);
 
-  const startDate = useMemo(() => getRangeStartDate(range), [range]);
+  const receiptSet = useMemo(() => new Set((receipts || []).map((r) => r.id)), [receipts]);
+
+  const { start, end } = useMemo(() => getFilterDateBounds(filterState), [filterState]);
+  const fType = filterState.type || 'all';
+  const hasReceiptOnly = Boolean(filterState.hasReceipt);
+
+  const matchCommon = (rec, kind) => {
+    if (fType !== 'all') {
+      if (fType === 'spend') {
+        if (kind !== 'refuel' && kind !== 'expense' && kind !== 'service') return false;
+      } else if (fType !== kind) {
+        return false;
+      }
+    }
+    if (start && (rec.date || '') < start) return false;
+    if (end && (rec.date || '') > end) return false;
+    if (hasReceiptOnly && !(rec.receiptIds || []).some((id) => receiptSet.has(id))) return false;
+    return true;
+  };
 
   const fRefuels = useMemo(
-    () =>
-      refuelStats.enrichedSorted.filter((r) => (!startDate ? true : r.date >= startDate)),
-    [refuelStats, startDate]
+    () => refuelStats.enrichedSorted.filter((r) => matchCommon(r, 'refuel')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [refuelStats, fType, start, end, hasReceiptOnly, receiptSet]
   );
   const fExpenses = useMemo(
-    () => expenses.filter((e) => (!startDate ? true : e.date >= startDate)),
-    [expenses, startDate]
+    () => expenses.filter((e) => matchCommon(e, e.type === 'service' ? 'service' : 'expense')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [expenses, fType, start, end, hasReceiptOnly, receiptSet]
   );
   const fIncomes = useMemo(
-    () => incomes.filter((i) => (!startDate ? true : i.date >= startDate)),
-    [incomes, startDate]
+    () => incomes.filter((i) => matchCommon(i, 'income')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [incomes, fType, start, end, hasReceiptOnly, receiptSet]
   );
 
   const summary = useMemo(() => {
@@ -163,7 +194,7 @@ export default function AnalyticsView({
       .sort((a, b) => b.value - a.value);
   }, [summary.fuelSpend, fExpenses, lang, t, settings.categories]);
 
-  // Platform income breakdown (supports both single and combined multi-platform records)
+  // Platform income breakdown
   const platformStats = useMemo(() => {
     const map = new Map();
     fIncomes.forEach((i) => {
@@ -211,32 +242,97 @@ export default function AnalyticsView({
     return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
   }, [fRefuels, lang]);
 
-  const ranges = [
-    { id: '1m', label: t('range1M') },
-    { id: '3m', label: t('range3M') },
-    { id: '6m', label: t('range6M') },
-    { id: '1y', label: t('range1Y') },
-    { id: 'all', label: t('rangeAll') },
-  ];
+  const periodLabels = {
+    this_week: t('filterThisWeek'),
+    this_month: t('filterThisMonth'),
+    last_month: t('filterLastMonth'),
+    '3m': t('filter3M'),
+    '6m': t('filter6M'),
+    this_year: t('filterThisYear'),
+  };
+  const typeLabels = {
+    spend: t('filterSpend'),
+    refuel: t('typeRefuel'),
+    expense: t('typeExpense'),
+    service: t('typeService'),
+    income: t('typeIncome'),
+  };
+
+  const hasCustomDates = Boolean(filterState.customStart || filterState.customEnd);
+  const periodLabel = hasCustomDates
+    ? `${filterState.customStart ? formatShortDayLabel(filterState.customStart, lang) : '…'} ~ ${filterState.customEnd ? formatShortDayLabel(filterState.customEnd, lang) : '…'}`
+    : filterState.period && filterState.period !== 'all'
+    ? periodLabels[filterState.period] || filterState.period
+    : '';
+
+  const activeFilterCount =
+    (periodLabel ? 1 : 0) + (fType !== 'all' ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
 
   return (
     <div className="page-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
           {t('navStats')}
         </h1>
-        <div className="segmented">
-          {ranges.map((r) => (
-            <button
-              key={r.id}
-              className={`seg-btn ${range === r.id ? 'active' : ''}`}
-              onClick={() => setRange(r.id)}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          id="stats-filter-btn"
+          className={`log-filter-btn prominent ${activeFilterCount > 0 ? 'active' : ''}`}
+          onClick={() => setFilterModalOpen(true)}
+          aria-label={t('filterBtn')}
+          title={t('filterTitle')}
+        >
+          <SlidersHorizontal size={14} strokeWidth={2.4} />
+          <span>{t('filterBtn')}</span>
+          {activeFilterCount > 0 && (
+            <span className="log-filter-badge num">{activeFilterCount}</span>
+          )}
+        </button>
       </div>
+
+      {activeFilterCount > 0 && (
+        <div className="log-active-filters" style={{ marginTop: -4 }}>
+          {periodLabel && (
+            <button
+              type="button"
+              className="log-filter-pill"
+              onClick={() =>
+                setFilterState((prev) => ({ ...prev, period: 'all', customStart: '', customEnd: '' }))
+              }
+            >
+              <span>{periodLabel}</span>
+              <X size={12} />
+            </button>
+          )}
+          {fType !== 'all' && (
+            <button
+              type="button"
+              className="log-filter-pill"
+              onClick={() => setFilterState((prev) => ({ ...prev, type: 'all' }))}
+            >
+              <span>{typeLabels[fType] || fType}</span>
+              <X size={12} />
+            </button>
+          )}
+          {hasReceiptOnly && (
+            <button
+              type="button"
+              className="log-filter-pill"
+              onClick={() => setFilterState((prev) => ({ ...prev, hasReceipt: false }))}
+            >
+              <span>{t('receiptAttached')}</span>
+              <X size={12} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="log-filter-clear"
+            onClick={() => setFilterState({ ...DEFAULT_FILTER_STATE })}
+          >
+            {t('filterClearAll')}
+          </button>
+        </div>
+      )}
 
       {/* Summary KPIs */}
       <div className="kpi-grid">
@@ -253,7 +349,7 @@ export default function AnalyticsView({
             {formatMoney(summary.totalIncome, currency, 0)}
           </div>
           <div className="kpi-sub num">
-            {summary.totalTrips > 0 ? `${summary.totalTrips} trips` : 'Grab / inDrive / AirAsia'}
+            {summary.totalTrips > 0 ? `${summary.totalTrips} ${t('jobsShort')}` : 'Grab / inDrive / AirAsia'}
           </div>
         </div>
         <div className="kpi-card">
@@ -462,7 +558,7 @@ export default function AnalyticsView({
                       <div className="progress-fill" style={{ width: `${pct}%`, background: p.color }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }} className="num">
-                      <span>{p.trips > 0 ? `${p.trips} trips` : '—'}</span>
+                      <span>{p.trips > 0 ? `${p.trips} ${t('jobsShort')}` : '—'}</span>
                       <span>
                         {p.trips > 0 ? `${t('earnPerTrip')}: ${formatMoney(p.net / p.trips, currency)}` : ''}
                       </span>
@@ -520,6 +616,22 @@ export default function AnalyticsView({
           )}
         </div>
       </div>
+
+      <BackToTopButton id="stats-top-btn" lang={lang} />
+
+      <FilterSheet
+        open={filterModalOpen}
+        value={filterState}
+        showCategory
+        showReceiptToggle
+        lang={lang}
+        t={t}
+        onConfirm={(next) => {
+          setFilterState(next);
+          setFilterModalOpen(false);
+        }}
+        onClose={() => setFilterModalOpen(false)}
+      />
     </div>
   );
 }
