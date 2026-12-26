@@ -18,7 +18,7 @@ import {
   monthKey,
   formatMonthLabel,
 } from '../utils/calculations';
-import { getCategoryMeta, getIncomeRecordTitle, getIncomeBreakdownEntries, isNonTripIncomePlatform } from '../constants';
+import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries, isNonTripIncomePlatform } from '../constants';
 import StationLogo from '../components/StationLogo';
 
 const DEFAULT_FILTER = {
@@ -349,7 +349,7 @@ export default function TimelineView({
                         <div className="record-main">
                           <div className="record-title">
                             <span>{r.station || t('typeRefuel')}</span>
-                            <span className="tag fuel compact-tag">{r.fuelType}</span>
+                            <span className={`tag fuel compact-tag ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
                             {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
                             {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
                             {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
@@ -427,10 +427,7 @@ export default function TimelineView({
                   const isNonTrip = !isCombined && isNonTripIncomePlatform(r.platform);
                   const hasTrips = !isNonTrip && Number(r.trips) > 0;
                   const durLabel = !isNonTrip ? formatDuration(r.hours) : '';
-                  const metaParts = [];
-                  if (hasTrips) metaParts.push(`${r.trips} trips`);
-                  if (durLabel) metaParts.push(durLabel);
-                  if (Number(r.distance) > 0) metaParts.push(`${formatNumber(r.distance)} km`);
+                  const hasDist = Number(r.distance) > 0;
                   return (
                     <button
                       key={item.id}
@@ -456,17 +453,15 @@ export default function TimelineView({
                         <div className="record-title">
                           <span>{incomeTitle}</span>
                           {isCombined && (
-                            <span className="tag income compact-tag">{breakdownEntries.length}</span>
+                            <span className="tag accent compact-tag">{breakdownEntries.length}</span>
                           )}
                           {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
                         </div>
-                        {metaParts.length > 0 && (
-                          <div className="record-meta num" style={{ columnGap: 8 }}>
-                            {metaParts.map((part, i) => (
-                              <span key={i} className="nowrap">
-                                {part}
-                              </span>
-                            ))}
+                        {(hasTrips || durLabel || hasDist) && (
+                          <div className="record-meta num" style={{ gap: 5 }}>
+                            {hasTrips && <span className="tag accent compact-tag">{r.trips} trips</span>}
+                            {durLabel && <span className="tag danger compact-tag">{durLabel}</span>}
+                            {hasDist && <span className="record-hours-pill num">{formatNumber(r.distance)} km</span>}
                           </div>
                         )}
                         {r.notes && (
