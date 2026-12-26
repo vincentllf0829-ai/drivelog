@@ -235,7 +235,7 @@ export default function OverviewView({
         raw: i,
       })),
     ];
-    return all.sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 7);
+    return all.sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 5);
   }, [refuels, refuelStats, expenses, incomes]);
 
   const receiptSet = useMemo(() => new Set(receipts.map((r) => r.id)), [receipts]);

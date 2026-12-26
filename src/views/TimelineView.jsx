@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Fuel,
@@ -8,6 +8,7 @@ import {
   Paperclip,
   SlidersHorizontal,
   X,
+  ArrowUp,
 } from 'lucide-react';
 import {
   formatEconomy,
@@ -20,6 +21,8 @@ import {
 } from '../utils/calculations';
 import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries, isNonTripIncomePlatform } from '../constants';
 import StationLogo from '../components/StationLogo';
+
+const PAGE_SIZE = 50;
 
 const DEFAULT_FILTER = {
   type: 'all',
@@ -74,6 +77,8 @@ export default function TimelineView({
 }) {
   const [localFilter, setLocalFilter] = useState(DEFAULT_FILTER);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [showTopBtn, setShowTopBtn] = useState(false);
 
   const activeFilter = filterState || localFilter;
   const setFilterState = onChangeFilterState || setLocalFilter;
@@ -90,6 +95,25 @@ export default function TimelineView({
   const period = activeFilter.period || 'all';
   const selectedMonth = activeFilter.month || '';
   const hasReceiptOnly = Boolean(activeFilter.hasReceipt);
+
+  // Reset pagination when filters or search change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [filter, period, selectedMonth, hasReceiptOnly, query]);
+
+  // Show floating TOP button after scrolling down or near the bottom
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const docH = document.documentElement.scrollHeight || 0;
+      const winH = window.innerHeight || 0;
+      const nearBottom = docH > winH + 120 && y + winH >= docH - 220;
+      setShowTopBtn(y > 320 || nearBottom);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
@@ -192,9 +216,17 @@ export default function TimelineView({
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
   }, [allItems, filter, period, selectedMonth, hasReceiptOnly, receiptMap, query]);
 
+  const visibleItems = useMemo(
+    () => items.slice(0, visibleCount),
+    [items, visibleCount]
+  );
+
+  const hasMore = items.length > visibleItems.length;
+  const remainingCount = Math.max(0, items.length - visibleItems.length);
+
   const groups = useMemo(() => {
     const map = new Map();
-    items.forEach((it) => {
+    visibleItems.forEach((it) => {
       const mk = monthKey(it.date);
       if (!map.has(mk)) map.set(mk, { mk, rows: [], spend: 0, income: 0 });
       const g = map.get(mk);
@@ -203,7 +235,7 @@ export default function TimelineView({
       g.income += it.income;
     });
     return Array.from(map.values());
-  }, [items]);
+  }, [visibleItems]);
 
   const filters = [
     { id: 'all', label: t('filterAll') },
@@ -295,7 +327,7 @@ export default function TimelineView({
           )}
         </div>
         <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }} className="num">
-          {items.length} {t('resultsCount')}
+          {hasMore ? `${visibleItems.length} / ${items.length}` : items.length} {t('resultsCount')}
         </span>
       </div>
 
@@ -487,6 +519,35 @@ export default function TimelineView({
             </div>
           </div>
         ))
+      )}
+
+      {hasMore && (
+        <div className="timeline-load-more-wrap">
+          <button
+            type="button"
+            id="timeline-load-more-btn"
+            className="timeline-load-more-btn num"
+            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+          >
+            {lang === 'en'
+              ? `Load more (${remainingCount} left)`
+              : `继续载入更多（剩余 ${remainingCount} 条）`}
+          </button>
+        </div>
+      )}
+
+      {showTopBtn && (
+        <button
+          type="button"
+          id="timeline-top-btn"
+          className="timeline-top-btn"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label={lang === 'en' ? 'Back to top' : '返回顶部'}
+          title={lang === 'en' ? 'Back to top' : '返回顶部'}
+        >
+          <ArrowUp size={15} strokeWidth={2.6} />
+          <span>TOP</span>
+        </button>
       )}
 
       {filterModalOpen && (
