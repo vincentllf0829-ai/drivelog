@@ -52,7 +52,13 @@ export default function CategoriesView({
     e.preventDefault();
     const clean = (editing?.name || '').trim();
     if (!clean) {
-      setNameError(lang === 'en' ? 'Enter a category name' : '请输入分类名称');
+      setNameError(
+        lang === 'en'
+          ? 'Enter a category name'
+          : lang === 'ms'
+            ? 'Masukkan nama kategori'
+            : '请输入分类名称'
+      );
       return;
     }
     setNameError('');
@@ -172,7 +178,12 @@ export default function CategoriesView({
       {/* Full-page cards list */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {list.map((c) => {
-          const label = lang === 'en' ? (c.en || c.zh) : (c.zh || c.en);
+          const label =
+            lang === 'en'
+              ? c.en || c.zh
+              : lang === 'ms'
+                ? c.ms || c.en || c.zh
+                : c.zh || c.en;
           const isProtected = c.id === otherId;
           const color = c.color || CATEGORY_COLOR_PALETTE[0];
           return (
@@ -217,7 +228,7 @@ export default function CategoriesView({
               </div>
               {isProtected && (
                 <span className="tag compact-tag" style={{ flexShrink: 0 }}>
-                  {lang === 'en' ? 'Default' : '默认保留'}
+                  {lang === 'en' ? 'Default' : lang === 'ms' ? 'Asal' : '默认保留'}
                 </span>
               )}
               {!isProtected && (
@@ -270,7 +281,9 @@ export default function CategoriesView({
                 </div>
 
                 <div className="field">
-                  <label className="field-label">{lang === 'en' ? 'Color' : '颜色'}</label>
+                  <label className="field-label">
+                    {lang === 'en' ? 'Color' : lang === 'ms' ? 'Warna' : '颜色'}
+                  </label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     {CATEGORY_COLOR_PALETTE.map((hex) => {
                       const active = editing.color === hex;

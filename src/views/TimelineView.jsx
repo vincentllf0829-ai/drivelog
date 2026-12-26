@@ -40,7 +40,13 @@ function formatRowDateParts(dateStr, lang = 'zh') {
   if (Number.isNaN(d.getTime())) return { day, sub: '' };
   const weekdaysZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const weekdaysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const sub = lang === 'en' ? weekdaysEn[d.getDay()] : weekdaysZh[d.getDay()];
+  const weekdaysMs = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+  const sub =
+    lang === 'en'
+      ? weekdaysEn[d.getDay()]
+      : lang === 'ms'
+        ? weekdaysMs[d.getDay()]
+        : weekdaysZh[d.getDay()];
   return { day, sub };
 }
 
@@ -517,7 +523,13 @@ export default function TimelineView({
 
       {hasMore && (
         <div ref={sentinelRef} className="timeline-sentinel" id="timeline-scroll-sentinel">
-          <span>{lang === 'en' ? 'Loading more…' : '滑动继续加载更多…'}</span>
+          <span>
+            {lang === 'en'
+              ? 'Loading more…'
+              : lang === 'ms'
+                ? 'Memuatkan lagi…'
+                : '滑动继续加载更多…'}
+          </span>
         </div>
       )}
 

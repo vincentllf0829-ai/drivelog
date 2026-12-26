@@ -242,6 +242,10 @@ export function formatMonthLabel(mk, lang = 'zh') {
     const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${names[mNum - 1] || m} ${y}`;
   }
+  if (lang === 'ms') {
+    const names = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+    return `${names[mNum - 1] || m} ${y}`;
+  }
   return `${y}年${mNum}月`;
 }
 

@@ -196,6 +196,11 @@ export default function MapPickerModal({
     }
   }, []);
 
+  const tr = useCallback(
+    (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh),
+    [lang]
+  );
+
   const attachTileLayerRef = useRef(null);
 
   const attachTileLayer = useCallback(
@@ -220,16 +225,22 @@ export default function MapPickerModal({
         const nextIdx = idx + 1;
         if (nextIdx >= TILE_PROVIDERS.length) {
           showNotice(
-            lang === 'en' ? 'Map tiles blocked or slow — try switching layer' : '地图底图加载较慢，可点右侧切换图源',
+            tr(
+              '地图底图加载较慢，可点右侧切换图源',
+              'Map tiles blocked or slow — try switching layer',
+              'Peta lambat dimuatkan — cuba tukar lapisan'
+            ),
             4000
           );
           return;
         }
         fellBack = true;
         showNotice(
-          lang === 'en'
-            ? `Switching map to ${TILE_PROVIDERS[nextIdx].label}...`
-            : `正在切换备用地图 (${TILE_PROVIDERS[nextIdx].label})...`,
+          tr(
+            `正在切换备用地图 (${TILE_PROVIDERS[nextIdx].label})...`,
+            `Switching map to ${TILE_PROVIDERS[nextIdx].label}...`,
+            `Menukar peta ke ${TILE_PROVIDERS[nextIdx].label}...`
+          ),
           2200
         );
         setProviderIdx(nextIdx);
@@ -259,7 +270,7 @@ export default function MapPickerModal({
         }, 4500);
       }
     },
-    [lang, showNotice]
+    [showNotice, tr]
   );
 
   useEffect(() => {
@@ -381,14 +392,14 @@ export default function MapPickerModal({
       queueMicrotask(() => {
         if (cancelled) return;
         setLocating(true);
-        showNotice(lang === 'en' ? 'Locating your position...' : '正在自动定位所在地...', 4000);
+        showNotice(tr('正在自动定位所在地...', 'Locating your position...', 'Mengesan lokasi semasa...'), 4000);
       });
       detectCurrentPosition(10000)
         .then((pos) => {
           if (cancelled || userMovedRef.current) return;
           const next = { lat: pos.lat, lng: pos.lng };
           setCenterCoords(next);
-          showNotice(lang === 'en' ? 'Centered on your location' : '已定位到当前所在地', 1800);
+          showNotice(tr('已定位到当前所在地', 'Centered on your location', 'Dipusatkan ke lokasi anda'), 1800);
           if (mapRef.current) {
             mapRef.current.setView([next.lat, next.lng], 17, { animate: true });
             mapRef.current.invalidateSize();
@@ -402,7 +413,11 @@ export default function MapPickerModal({
             showNotice(t('geoPermissionDenied'), 3500);
           } else {
             showNotice(
-              lang === 'en' ? 'Could not auto-locate — tap GPS button to retry' : '暂时无法自动定位，可点右下角定位图标重试',
+              tr(
+                '暂时无法自动定位，可点右下角定位图标重试',
+                'Could not auto-locate — tap GPS button to retry',
+                'Gagal kesan automatik — tekan butang GPS untuk cuba lagi'
+              ),
               3200
             );
           }
@@ -493,9 +508,11 @@ export default function MapPickerModal({
     setProviderIdx(nextIdx);
     attachTileLayer(nextIdx, false);
     showNotice(
-      lang === 'en'
-        ? `Map layer: ${TILE_PROVIDERS[nextIdx].label}`
-        : `已切换图源：${TILE_PROVIDERS[nextIdx].label}`,
+      tr(
+        `已切换图源：${TILE_PROVIDERS[nextIdx].label}`,
+        `Map layer: ${TILE_PROVIDERS[nextIdx].label}`,
+        `Lapisan peta: ${TILE_PROVIDERS[nextIdx].label}`
+      ),
       1800
     );
   };
@@ -643,7 +660,7 @@ export default function MapPickerModal({
                     }}
                   >
                     <RefreshCw size={14} />
-                    <span>{lang === 'en' ? 'Retry' : '重试加载地图'}</span>
+                    <span>{tr('重试加载地图', 'Retry', 'Cuba lagi')}</span>
                   </button>
                 </>
               ) : (
@@ -673,7 +690,7 @@ export default function MapPickerModal({
               id="map-layer-switch-btn"
               className="map-layer-float"
               onClick={handleCycleLayer}
-              title={lang === 'en' ? 'Switch map tiles' : '切换图源'}
+              title={tr('切换图源', 'Switch map tiles', 'Tukar lapisan peta')}
             >
               <Layers size={13} />
               <span>{currentProvider.label}</span>
@@ -752,13 +769,17 @@ export default function MapPickerModal({
                 {scanning
                   ? t('mapScanning')
                   : nearbyStations.length > 0
-                  ? lang === 'en'
-                    ? `${nearbyStations.length} stations found${scanMeta.source ? ` · ${scanMeta.source}` : ''}`
-                    : `已扫描到 ${nearbyStations.length} 个油站${scanMeta.source ? ` · ${scanMeta.source}` : ''}`
+                  ? tr(
+                      `已扫描到 ${nearbyStations.length} 个油站${scanMeta.source ? ` · ${scanMeta.source}` : ''}`,
+                      `${nearbyStations.length} stations found${scanMeta.source ? ` · ${scanMeta.source}` : ''}`,
+                      `${nearbyStations.length} stesen ditemui${scanMeta.source ? ` · ${scanMeta.source}` : ''}`
+                    )
                   : scanMeta.scanned && !scanMeta.anyOk
-                  ? lang === 'en'
-                    ? 'Scan service unavailable or timed out'
-                    : '油站扫描服务暂时无响应，可点右侧重试'
+                  ? tr(
+                      '油站扫描服务暂时无响应，可点右侧重试',
+                      'Scan service unavailable or timed out',
+                      'Perkhidmatan imbasan tidak bertindak balas'
+                    )
                   : t('dragToScanStations')}
               </span>
               <button
@@ -781,7 +802,7 @@ export default function MapPickerModal({
                 }}
               >
                 <RefreshCw size={12} className={scanning ? 'spin' : ''} />
-                <span>{lang === 'en' ? 'Rescan' : '重新扫描'}</span>
+                <span>{tr('重新扫描', 'Rescan', 'Imbas semula')}</span>
               </button>
             </div>
           )}
@@ -830,7 +851,7 @@ export default function MapPickerModal({
                         flexShrink: 0,
                       }}
                     >
-                      {lang === 'en' ? 'Saved' : '已保存'}
+                      {tr('已保存', 'Saved', 'Disimpan')}
                     </span>
                   )}
                 </div>
@@ -847,7 +868,7 @@ export default function MapPickerModal({
                   lat={st.lat}
                   lng={st.lng}
                   compact
-                  label={lang === 'en' ? 'Nav' : '导航'}
+                  label={tr('导航', 'Nav', 'Pandu')}
                   title={t('openInMaps')}
                 />
               </div>
@@ -857,12 +878,16 @@ export default function MapPickerModal({
           {isStation && !scanning && scanMeta.scanned && nearbyStations.length === 0 && (
             <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
               {scanMeta.anyOk
-                ? lang === 'en'
-                  ? 'No stations found within 5 km on OSM. Drag the map or enter manually.'
-                  : '5 公里内暂未在 OSM 收录到油站，可拖动地图、点「重新扫描」或手动添加。'
-                : lang === 'en'
-                ? 'Could not reach OSM station APIs. Tap Rescan or add manually.'
-                : '暂时连不上免费油站扫描接口，可点「重新扫描」或手动输入油站名。'}
+                ? tr(
+                    '5 公里内暂未在 OSM 收录到油站，可拖动地图、点「重新扫描」或手动添加。',
+                    'No stations found within 5 km on OSM. Drag the map or enter manually.',
+                    'Tiada stesen dalam 5 km pada OSM. Seret peta atau masukkan manual.'
+                  )
+                : tr(
+                    '暂时连不上免费油站扫描接口，可点「重新扫描」或手动输入油站名。',
+                    'Could not reach OSM station APIs. Tap Rescan or add manually.',
+                    'Tidak dapat capai API imbasan stesen. Tekan Imbas semula atau tambah manual.'
+                  )}
             </div>
           )}
         </div>

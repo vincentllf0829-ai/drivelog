@@ -125,7 +125,7 @@ function FilterSheetContent({
                   value={draft.customStart || ''}
                   lang={lang}
                   allowClear
-                  placeholder={isEn ? 'Start date' : '选择开始日期'}
+                  placeholder={isEn ? 'Start date' : lang === 'ms' ? 'Pilih tarikh mula' : '选择开始日期'}
                   onChange={(next) => patchDraft({ customStart: next, period: 'all' })}
                 />
               </div>
@@ -138,7 +138,7 @@ function FilterSheetContent({
                   value={draft.customEnd || ''}
                   lang={lang}
                   allowClear
-                  placeholder={isEn ? 'End date' : '选择结束日期'}
+                  placeholder={isEn ? 'End date' : lang === 'ms' ? 'Pilih tarikh tamat' : '选择结束日期'}
                   onChange={(next) => patchDraft({ customEnd: next, period: 'all' })}
                 />
               </div>

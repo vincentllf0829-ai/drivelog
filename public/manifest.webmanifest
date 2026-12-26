@@ -1,6 +1,6 @@
 {
-  "name": "DriveLog 车账本",
-  "short_name": "DriveLog",
+  "name": "MyJalan",
+  "short_name": "MyJalan",
   "description": "个人车辆油耗、费用保养、到期提醒与网约车收入管理应用",
   "start_url": "./",
   "scope": "./",

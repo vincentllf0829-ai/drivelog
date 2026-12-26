@@ -49,7 +49,7 @@ export async function pushToCloud(rawConfig) {
   const now = new Date().toISOString();
 
   const payload = {
-    app: 'DriveLog',
+    app: 'MyJalan',
     version: 2,
     updatedAt: now,
     vehicles: data.vehicles,
@@ -64,6 +64,9 @@ export async function pushToCloud(rawConfig) {
       fuelUnit: data.settings.fuelUnit,
       theme: data.settings.theme,
       activeVehicleId: data.settings.activeVehicleId,
+      hiddenIncomePlatforms: data.settings.hiddenIncomePlatforms,
+      categories: data.settings.categories,
+      incomePlatformsResetV2: data.settings.incomePlatformsResetV2,
     },
   };
 

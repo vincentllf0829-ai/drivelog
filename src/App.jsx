@@ -33,7 +33,7 @@ import {
   addMonthsIso,
 } from './utils/calculations';
 import { buildSampleDataset } from './utils/sampleData';
-import { VEHICLE_COLORS } from './constants';
+import { VEHICLE_COLORS, DEFAULT_HIDDEN_INCOME_PLATFORMS } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
@@ -73,7 +73,7 @@ export default function App() {
     theme: 'light',
     activeVehicleId: null,
     cloudConfig: null,
-    hiddenIncomePlatforms: [],
+    hiddenIncomePlatforms: DEFAULT_HIDDEN_INCOME_PLATFORMS,
     isSampleData: false,
     initialized: false,
   });
@@ -109,6 +109,11 @@ export default function App() {
     document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light';
   }, [settings.theme]);
 
+  // Apply html lang attribute
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : lang === 'ms' ? 'ms' : 'zh-Hans';
+  }, [lang]);
+
   const navigateTab = useCallback((nextTab) => {
     setRemindersOpen(false);
     setTab(nextTab);
@@ -123,6 +128,9 @@ export default function App() {
     ...s,
     currency: s.currency === 'SGD' ? 'SGD' : 'RM',
     fuelUnit: s.fuelUnit === 'l_100km' ? 'l_100km' : 'km_l',
+    hiddenIncomePlatforms: Array.isArray(s.hiddenIncomePlatforms)
+      ? s.hiddenIncomePlatforms
+      : DEFAULT_HIDDEN_INCOME_PLATFORMS,
   });
 
   const reloadFromDb = useCallback(async () => {
@@ -138,7 +146,7 @@ export default function App() {
     return data;
   }, []);
 
-  // Initial load + seed realistic sample dataset on very first visit
+  // Initial load + seed realistic sample dataset on very first visit + one-time income platform reset
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -154,19 +162,35 @@ export default function App() {
             putMany('reminders', sample.reminders),
             putMany('places', sample.places || []),
             saveSetting('activeVehicleId', sample.vehicles[0].id),
+            saveSetting('hiddenIncomePlatforms', DEFAULT_HIDDEN_INCOME_PLATFORMS),
+            saveSetting('incomePlatformsResetV2', true),
             saveSetting('isSampleData', true),
             saveSetting('initialized', true),
           ]);
           if (mounted) await reloadFromDb();
-        } else if (mounted) {
-          setVehicles(data.vehicles);
-          setRefuels(data.refuels);
-          setExpenses(data.expenses);
-          setIncomes(data.incomes);
-          setReminders(data.reminders);
-          setPlaces(data.places || []);
-          setReceipts(data.receipts);
-          setSettings(normalizeSettings(data.settings));
+        } else {
+          let nextSettings = data.settings;
+          if (!data.settings.incomePlatformsResetV2) {
+            await Promise.all([
+              saveSetting('hiddenIncomePlatforms', DEFAULT_HIDDEN_INCOME_PLATFORMS),
+              saveSetting('incomePlatformsResetV2', true),
+            ]);
+            nextSettings = {
+              ...data.settings,
+              hiddenIncomePlatforms: DEFAULT_HIDDEN_INCOME_PLATFORMS,
+              incomePlatformsResetV2: true,
+            };
+          }
+          if (mounted) {
+            setVehicles(data.vehicles);
+            setRefuels(data.refuels);
+            setExpenses(data.expenses);
+            setIncomes(data.incomes);
+            setReminders(data.reminders);
+            setPlaces(data.places || []);
+            setReceipts(data.receipts);
+            setSettings(normalizeSettings(nextSettings));
+          }
         }
       } finally {
         if (mounted) setLoading(false);
@@ -286,12 +310,6 @@ export default function App() {
     [allActiveReminders]
   );
 
-  // Setting updates (optimistic for instant KPI/carousel sync)
-  const handleUpdateSetting = async (key, value) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    await saveSetting(key, value);
-  };
-
   const maybeAutoSyncCloud = useCallback(async (overrideCfg) => {
     const cfg = normalizeCloudConfig(overrideCfg ?? settings.cloudConfig);
     if (!cfg.enabled || !cfg.autoSync || !cfg.endpoint?.trim()) return;
@@ -304,6 +322,15 @@ export default function App() {
       // Keep local save successful even if background cloud sync fails offline
     }
   }, [settings.cloudConfig]);
+
+  // Setting updates (optimistic for instant KPI/carousel sync)
+  const handleUpdateSetting = async (key, value) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+    await saveSetting(key, value);
+    if (key === 'hiddenIncomePlatforms' || key === 'categories') {
+      maybeAutoSyncCloud();
+    }
+  };
 
   const handleSaveCloudConfig = async (cfg) => {
     await saveSetting('cloudConfig', cfg);
@@ -726,10 +753,10 @@ export default function App() {
         <div className="splash-logo">
           <img
             src={settings.theme === 'dark' ? './icons/logo-dark.png' : './icons/logo-light.png'}
-            alt="DriveLog"
+            alt="MyJalan"
           />
         </div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>DriveLog</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>MyJalan</div>
       </div>
     );
   }
@@ -767,7 +794,7 @@ export default function App() {
           style={{ textAlign: 'left', width: '100%' }}
         >
           <div className="brand-mark">
-            <img src={appLogoSrc} alt="DriveLog" />
+            <img src={appLogoSrc} alt="MyJalan" />
           </div>
           <div>
             <div className="sidebar-brand-title">{t('appShort')}</div>
@@ -819,10 +846,10 @@ export default function App() {
               aria-label="Refresh"
               title="Refresh"
             >
-              <img src={appLogoSrc} alt="DriveLog" />
+              <img src={appLogoSrc} alt="MyJalan" />
             </button>
 
-            {!isProfileSection && (
+            {tab === 'log' ? (
               <div className="topbar-search">
                 <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                 <input
@@ -858,6 +885,10 @@ export default function App() {
                   </button>
                 )}
               </div>
+            ) : (
+              <span className="topbar-app-name" id="topbar-app-name">
+                {t('appShort')}
+              </span>
             )}
           </div>
 
@@ -986,7 +1017,11 @@ export default function App() {
               <Suspense
                 fallback={
                   <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
-                    {lang === 'en' ? 'Loading charts...' : '图表加载中...'}
+                    {lang === 'en'
+                      ? 'Loading charts...'
+                      : lang === 'ms'
+                        ? 'Memuatkan carta...'
+                        : '图表加载中...'}
                   </div>
                 }
               >
@@ -1211,6 +1246,7 @@ export default function App() {
               : []
           }
           canDelete={vehicles.length > 1}
+          lang={lang}
           t={t}
           onSave={handleSaveVehicle}
           onDelete={handleDeleteVehicle}

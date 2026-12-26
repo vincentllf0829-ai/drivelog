@@ -169,7 +169,7 @@ export default function SettingsView({
               <Globe size={20} strokeWidth={1.85} className="profile-row-icon" />
               <span className="profile-row-title">{t('language')}</span>
             </span>
-            <div className="segmented">
+            <div className="segmented" id="settings-language-segmented">
               <button
                 type="button"
                 className={`seg-btn ${settings.lang === 'zh' ? 'active' : ''}`}
@@ -183,6 +183,13 @@ export default function SettingsView({
                 onClick={() => onUpdateSetting('lang', 'en')}
               >
                 EN
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${settings.lang === 'ms' ? 'active' : ''}`}
+                onClick={() => onUpdateSetting('lang', 'ms')}
+              >
+                BM
               </button>
             </div>
           </div>

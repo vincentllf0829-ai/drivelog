@@ -200,7 +200,7 @@ export async function compressImageFile(file) {
 export async function buildBackupJson(includePhotos = true) {
   const data = await loadAllData();
   const payload = {
-    app: 'DriveLog',
+    app: 'MyJalan',
     version: 2,
     exportedAt: new Date().toISOString(),
     vehicles: data.vehicles,
@@ -216,6 +216,9 @@ export async function buildBackupJson(includePhotos = true) {
       fuelUnit: data.settings.fuelUnit,
       theme: data.settings.theme,
       activeVehicleId: data.settings.activeVehicleId,
+      hiddenIncomePlatforms: data.settings.hiddenIncomePlatforms,
+      categories: data.settings.categories,
+      incomePlatformsResetV2: data.settings.incomePlatformsResetV2,
     },
   };
   return JSON.stringify(payload, null, 2);
@@ -224,7 +227,7 @@ export async function buildBackupJson(includePhotos = true) {
 export async function restoreFromBackupJson(jsonText, mode = 'merge') {
   const parsed = JSON.parse(jsonText);
   if (!parsed || (!Array.isArray(parsed.vehicles) && !Array.isArray(parsed.refuels))) {
-    throw new Error('Invalid DriveLog backup file');
+    throw new Error('Invalid MyJalan backup file');
   }
   if (mode === 'replace') {
     await clearAllStores();
