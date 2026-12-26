@@ -10,7 +10,8 @@ import {
   scanNearbyFuelStationsWithMeta,
   searchPlacesOnline,
 } from '../utils/maps';
-import StationLogo, { getStationLogoSvgHtml } from './StationLogo';
+import StationLogo from './StationLogo';
+import { getStationLogoSvgHtml } from '../utils/stationLogoHtml';
 import MapsLink from './MapsLink';
 
 const DEFAULT_CENTER = { lat: 1.4927, lng: 103.7414 }; // Johor Bahru default fallback
@@ -195,6 +196,8 @@ export default function MapPickerModal({
     }
   }, []);
 
+  const attachTileLayerRef = useRef(null);
+
   const attachTileLayer = useCallback(
     (idx, allowAutoFallback = true) => {
       const L = window.L;
@@ -230,7 +233,7 @@ export default function MapPickerModal({
           2200
         );
         setProviderIdx(nextIdx);
-        attachTileLayer(nextIdx, true);
+        attachTileLayerRef.current?.(nextIdx, true);
       };
 
       const layer = L.tileLayer(provider.url, provider.options);
@@ -258,6 +261,10 @@ export default function MapPickerModal({
     },
     [lang, showNotice]
   );
+
+  useEffect(() => {
+    attachTileLayerRef.current = attachTileLayer;
+  }, [attachTileLayer]);
 
   const scanAtCenter = useCallback(
     async (lat, lng) => {
@@ -358,19 +365,24 @@ export default function MapPickerModal({
     let resizeObs = null;
     const timers = [];
     userMovedRef.current = false;
-    setMapError('');
-    setMapReady(false);
-
     const startCenter = hasCoords(initialCoords)
       ? { lat: Number(initialCoords.lat), lng: Number(initialCoords.lng) }
       : DEFAULT_CENTER;
 
-    setCenterCoords(startCenter);
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setMapError('');
+      setMapReady(false);
+      setCenterCoords(startCenter);
+    });
 
     // Kick off GPS in parallel so it never delays map rendering
     if (!hasCoords(initialCoords)) {
-      setLocating(true);
-      showNotice(lang === 'en' ? 'Locating your position...' : '正在自动定位所在地...', 4000);
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setLocating(true);
+        showNotice(lang === 'en' ? 'Locating your position...' : '正在自动定位所在地...', 4000);
+      });
       detectCurrentPosition(10000)
         .then((pos) => {
           if (cancelled || userMovedRef.current) return;

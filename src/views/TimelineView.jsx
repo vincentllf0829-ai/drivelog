@@ -60,7 +60,7 @@ export default function TimelineView({
 }) {
   const [localFilter, setLocalFilter] = useState(DEFAULT_FILTER_STATE);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE);
+  const [pagination, setPagination] = useState({ key: '', count: INITIAL_PAGE_SIZE });
   const sentinelRef = useRef(null);
 
   const activeFilter = filterState || localFilter;
@@ -79,11 +79,8 @@ export default function TimelineView({
   const customStart = activeFilter.customStart || '';
   const customEnd = activeFilter.customEnd || '';
   const hasReceiptOnly = Boolean(activeFilter.hasReceipt);
-
-  // Reset pagination back to 40 when filters or search change
-  useEffect(() => {
-    setVisibleCount(INITIAL_PAGE_SIZE);
-  }, [filter, period, customStart, customEnd, hasReceiptOnly, query]);
+  const filterKey = `${filter}|${period}|${customStart}|${customEnd}|${hasReceiptOnly}|${query}`;
+  const visibleCount = pagination.key === filterKey ? pagination.count : INITIAL_PAGE_SIZE;
 
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
@@ -179,13 +176,19 @@ export default function TimelineView({
   // Auto-load +20 more records when scrolling near the bottom
   useEffect(() => {
     if (!hasMore) return undefined;
+    const loadMore = () => {
+      setPagination((prev) => {
+        const cur = prev.key === filterKey ? prev.count : INITIAL_PAGE_SIZE;
+        return { key: filterKey, count: Math.min(items.length, cur + LOAD_MORE_STEP) };
+      });
+    };
     const node = sentinelRef.current;
     let observer = null;
     if (node && typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
-            setVisibleCount((c) => Math.min(items.length, c + LOAD_MORE_STEP));
+            loadMore();
           }
         },
         { rootMargin: '160px 0px' }
@@ -197,7 +200,7 @@ export default function TimelineView({
       const winH = window.innerHeight || 0;
       const docH = document.documentElement.scrollHeight || 0;
       if (docH > winH && y + winH >= docH - 180) {
-        setVisibleCount((c) => Math.min(items.length, c + LOAD_MORE_STEP));
+        loadMore();
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -205,7 +208,7 @@ export default function TimelineView({
       if (observer) observer.disconnect();
       window.removeEventListener('scroll', onScroll);
     };
-  }, [hasMore, items.length]);
+  }, [filterKey, hasMore, items.length]);
 
   const groups = useMemo(() => {
     const map = new Map();

@@ -1,0 +1,55 @@
+/**
+ * Slugs for car/truck/motorcycle brands that have offline inline SVG emblems
+ * in CustomBrandSvg.jsx (brands often missing or flaky on open CDNs).
+ */
+export const CUSTOM_BRAND_SLUGS = new Set([
+  'fuso',
+  'gac',
+  'aion',
+  'hino',
+  'foton',
+  'maxus',
+  'jetour',
+  'jaecoo',
+  'omoda',
+  'leapmotor',
+  'neta',
+  'zeekr',
+  'denza',
+  'hongqi',
+  'gwm',
+  'great-wall',
+  'haval',
+  'ora',
+  'tank',
+  'kgm',
+  'ud-trucks',
+  'isuzu',
+  'scania',
+  'man',
+  'iveco',
+  'xpeng',
+  'li-auto',
+  'nio',
+  'wuling',
+  'changan',
+  'chery',
+  'vinfast',
+  'lynk-and-co',
+  'modenas',
+  'naza',
+  'sym',
+  'sinotruk',
+  'jac',
+  'jmc',
+  'baic',
+  'dongfeng',
+  'piaggio',
+  'range-rover',
+  'yamaha',
+  'kawasaki',
+]);
+
+export function hasCustomBrandSvg(slug = '') {
+  return CUSTOM_BRAND_SLUGS.has(String(slug || '').toLowerCase());
+}

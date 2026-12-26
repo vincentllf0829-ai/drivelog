@@ -1,10 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X, Paperclip } from 'lucide-react';
 import { DEFAULT_FILTER_STATE, formatShortDayLabel, getLatestMondayIso } from '../utils/calculations';
 import DatePickerField from './DatePickerField';
 
-export default function FilterSheet({
-  open,
+export default function FilterSheet(props) {
+  if (!props.open) return null;
+  return <FilterSheetContent {...props} />;
+}
+
+function FilterSheetContent({
   value,
   onConfirm,
   onClose,
@@ -14,16 +18,6 @@ export default function FilterSheet({
   t,
 }) {
   const [draft, setDraft] = useState(() => ({ ...DEFAULT_FILTER_STATE, ...(value || {}) }));
-
-  // Clone live filter into draft only when opening; changes are NOT applied until clicking "确认"
-  useEffect(() => {
-    if (open) {
-      setDraft({ ...DEFAULT_FILTER_STATE, ...(value || {}) });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  if (!open) return null;
 
   const isEn = lang === 'en';
   const mondayLabel = formatShortDayLabel(getLatestMondayIso(), lang);

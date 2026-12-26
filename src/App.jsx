@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   Home,
   List,
@@ -37,7 +37,6 @@ import { VEHICLE_COLORS } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
-import AnalyticsView from './views/AnalyticsView';
 import RemindersView from './views/RemindersView';
 import VehiclesView from './views/VehiclesView';
 import PlacesView from './views/PlacesView';
@@ -45,12 +44,14 @@ import CategoriesView from './views/CategoriesView';
 import SettingsView from './views/SettingsView';
 
 import QuickAddSheet from './components/QuickAddSheet';
-import RecordFormModal from './components/RecordFormModal';
 import VehicleModal from './components/VehicleModal';
-import DrivvoImportModal from './components/DrivvoImportModal';
-import PlacesManagerModal from './components/PlacesManagerModal';
-import CloudSyncModal from './components/CloudSyncModal';
 import RemindersPopover from './components/RemindersPopover';
+
+const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
+const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
+const DrivvoImportModal = lazy(() => import('./components/DrivvoImportModal'));
+const PlacesManagerModal = lazy(() => import('./components/PlacesManagerModal'));
+const CloudSyncModal = lazy(() => import('./components/CloudSyncModal'));
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
 
@@ -108,10 +109,14 @@ export default function App() {
     document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light';
   }, [settings.theme]);
 
-  // Reset scroll position and popovers when navigating between tabs
+  const navigateTab = useCallback((nextTab) => {
+    setRemindersOpen(false);
+    setTab(nextTab);
+  }, []);
+
+  // Reset scroll position when navigating between tabs
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setRemindersOpen(false);
   }, [tab]);
 
   const normalizeSettings = (s = {}) => ({
@@ -616,7 +621,7 @@ export default function App() {
     ]);
     await reloadFromDb();
     showToast(t('importSuccess'));
-    setTab('log');
+    navigateTab('log');
   };
 
   // Backup / Restore / Export / Sample / Clear
@@ -691,7 +696,7 @@ export default function App() {
       saveSetting('initialized', true),
     ]);
     await reloadFromDb();
-    setTab('home');
+    navigateTab('home');
     showToast(t('savedToast'));
   };
 
@@ -701,7 +706,7 @@ export default function App() {
     await saveSetting('isSampleData', false);
     await saveSetting('initialized', true);
     await reloadFromDb();
-    setTab('home');
+    navigateTab('home');
     showToast(t('deletedToast'));
   };
 
@@ -784,7 +789,7 @@ export default function App() {
               <button
                 key={item.id}
                 className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => setTab(item.id)}
+                onClick={() => navigateTab(item.id)}
               >
                 <span className="sidebar-nav-item-left">
                   <Icon size={19} />
@@ -829,13 +834,13 @@ export default function App() {
                     setSearchQuery(val);
                     if (val.trim() && tab !== 'log') {
                       setRemindersOpen(false);
-                      setTab('log');
+                      navigateTab('log');
                     }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && tab !== 'log') {
                       setRemindersOpen(false);
-                      setTab('log');
+                      navigateTab('log');
                     }
                   }}
                   placeholder={t('searchPlaceholder')}
@@ -884,11 +889,11 @@ export default function App() {
                     handleUpdateSetting('activeVehicleId', item.vehicleId);
                   }
                   setRemindersOpen(false);
-                  setTab('reminders');
+                  navigateTab('reminders');
                 }}
                 onManage={() => {
                   setRemindersOpen(false);
-                  setTab('reminders');
+                  navigateTab('reminders');
                 }}
                 onClose={() => setRemindersOpen(false)}
               />
@@ -940,7 +945,7 @@ export default function App() {
                 settings={settings}
                 lang={lang}
                 t={t}
-                onNavigate={setTab}
+                onNavigate={navigateTab}
                 onOpenFilteredLog={(nextFilter) => {
                   setLogFilter({
                     type: 'all',
@@ -950,7 +955,7 @@ export default function App() {
                     hasReceipt: false,
                     ...nextFilter,
                   });
-                  setTab('log');
+                  navigateTab('log');
                 }}
                 onEditRecord={(type, record) => setFormState({ type, record })}
                 onSelectVehicle={handleSelectVehicle}
@@ -978,17 +983,25 @@ export default function App() {
             )}
 
             {tab === 'stats' && (
-              <AnalyticsView
-                refuelStats={refuelStats}
-                expenses={vExpenses}
-                incomes={vIncomes}
-                receipts={receipts}
-                filterState={statsFilter}
-                onChangeFilterState={setStatsFilter}
-                settings={settings}
-                lang={lang}
-                t={t}
-              />
+              <Suspense
+                fallback={
+                  <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
+                    {lang === 'en' ? 'Loading charts...' : '图表加载中...'}
+                  </div>
+                }
+              >
+                <AnalyticsView
+                  refuelStats={refuelStats}
+                  expenses={vExpenses}
+                  incomes={vIncomes}
+                  receipts={receipts}
+                  filterState={statsFilter}
+                  onChangeFilterState={setStatsFilter}
+                  settings={settings}
+                  lang={lang}
+                  t={t}
+                />
+              </Suspense>
             )}
 
             {tab === 'reminders' && (
@@ -997,7 +1010,7 @@ export default function App() {
                 currentOdo={currentOdo}
                 lang={lang}
                 t={t}
-                onBack={() => setTab('settings')}
+                onBack={() => navigateTab('settings')}
                 onAddReminder={() => setFormState({ type: 'reminder', record: null })}
                 onEditReminder={(record) => setFormState({ type: 'reminder', record })}
                 onMarkDone={handleMarkReminderDone}
@@ -1011,7 +1024,7 @@ export default function App() {
                 vehicleStatsMap={vehicleCardStatsMap}
                 currency={settings.currency || 'RM'}
                 t={t}
-                onBack={() => setTab('settings')}
+                onBack={() => navigateTab('settings')}
                 onSelectVehicle={handleSelectVehicle}
                 onAddVehicle={() => setVehicleModal({ vehicle: null })}
                 onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
@@ -1033,7 +1046,7 @@ export default function App() {
                         .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
                 }
                 t={t}
-                onBack={() => setTab('settings')}
+                onBack={() => navigateTab('settings')}
                 onAddPlace={(prefillName) =>
                   setPlaceFormModal({
                     kind: tab === 'stations' ? 'station' : 'location',
@@ -1055,7 +1068,7 @@ export default function App() {
                 customCategories={settings.categories || null}
                 lang={lang}
                 t={t}
-                onBack={() => setTab('settings')}
+                onBack={() => navigateTab('settings')}
                 onSaveCategories={(nextCategories) => handleUpdateSetting('categories', nextCategories)}
               />
             )}
@@ -1071,10 +1084,10 @@ export default function App() {
                 overdueCount={overdueCount}
                 settings={settings}
                 t={t}
-                onOpenVehicles={() => setTab('vehicles')}
-                onOpenReminders={() => setTab('reminders')}
-                onOpenPlaces={(kind) => setTab(kind === 'station' ? 'stations' : 'locations')}
-                onOpenCategories={() => setTab('categories')}
+                onOpenVehicles={() => navigateTab('vehicles')}
+                onOpenReminders={() => navigateTab('reminders')}
+                onOpenPlaces={(kind) => navigateTab(kind === 'station' ? 'stations' : 'locations')}
+                onOpenCategories={() => navigateTab('categories')}
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => setCloudSyncOpen(true)}
                 onUpdateSetting={handleUpdateSetting}
@@ -1094,14 +1107,14 @@ export default function App() {
       <nav className="bottom-nav">
         <button
           className={`nav-item ${tab === 'home' ? 'active' : ''}`}
-          onClick={() => setTab('home')}
+          onClick={() => navigateTab('home')}
         >
           <Home size={21} strokeWidth={tab === 'home' ? 2.5 : 1.85} />
           <span>{t('navHome')}</span>
         </button>
         <button
           className={`nav-item ${tab === 'log' ? 'active' : ''}`}
-          onClick={() => setTab('log')}
+          onClick={() => navigateTab('log')}
         >
           <List size={21} strokeWidth={tab === 'log' ? 2.5 : 1.85} />
           <span>{t('navLog')}</span>
@@ -1120,7 +1133,7 @@ export default function App() {
 
         <button
           className={`nav-item ${tab === 'stats' ? 'active' : ''}`}
-          onClick={() => setTab('stats')}
+          onClick={() => navigateTab('stats')}
         >
           <BarChart3 size={21} strokeWidth={tab === 'stats' ? 2.5 : 1.85} />
           <span>{t('navStats')}</span>
@@ -1128,7 +1141,7 @@ export default function App() {
         <button
           id="nav-profile-btn"
           className={`nav-item ${isProfileSection ? 'active' : ''}`}
-          onClick={() => setTab('settings')}
+          onClick={() => navigateTab('settings')}
         >
           <User size={21} strokeWidth={isProfileSection ? 2.5 : 1.85} />
           <span>{t('navProfile')}</span>
@@ -1148,44 +1161,46 @@ export default function App() {
         />
       )}
 
-      {formState && (
-        <RecordFormModal
-          recordType={formState.type}
-          initialRecord={formState.record}
-          activeVehicle={activeVehicle}
-          lastOdometer={currentOdo}
-          allReceipts={receipts}
-          places={places}
-          recentRefuels={vRefuels.length > 0 ? vRefuels : refuels}
-          vehicleRefuels={vRefuels}
-          settings={settings}
-          lang={lang}
-          t={t}
-          onSave={handleSaveRecord}
-          onDelete={handleDeleteRecord}
-          onSavePlace={handleSavePlace}
-          onDeletePlace={handleDeletePlace}
-          onSyncHistoryPlaces={handleSyncHistoryPlaces}
-          onSaveCategories={(next) => handleUpdateSetting('categories', next)}
-          onSaveHiddenPlatforms={(next) => handleUpdateSetting('hiddenIncomePlatforms', next)}
-          onClose={() => setFormState(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {formState && (
+          <RecordFormModal
+            recordType={formState.type}
+            initialRecord={formState.record}
+            activeVehicle={activeVehicle}
+            lastOdometer={currentOdo}
+            allReceipts={receipts}
+            places={places}
+            recentRefuels={vRefuels.length > 0 ? vRefuels : refuels}
+            vehicleRefuels={vRefuels}
+            settings={settings}
+            lang={lang}
+            t={t}
+            onSave={handleSaveRecord}
+            onDelete={handleDeleteRecord}
+            onSavePlace={handleSavePlace}
+            onDeletePlace={handleDeletePlace}
+            onSyncHistoryPlaces={handleSyncHistoryPlaces}
+            onSaveCategories={(next) => handleUpdateSetting('categories', next)}
+            onSaveHiddenPlatforms={(next) => handleUpdateSetting('hiddenIncomePlatforms', next)}
+            onClose={() => setFormState(null)}
+          />
+        )}
 
-      {placeFormModal && (
-        <PlacesManagerModal
-          kind={placeFormModal.kind}
-          places={places}
-          initialEditing={placeFormModal.editing}
-          formOnly
-          lang={lang}
-          t={t}
-          onSavePlace={handleSavePlace}
-          onDeletePlace={handleDeletePlace}
-          onSyncHistory={handleSyncHistoryPlaces}
-          onClose={() => setPlaceFormModal(null)}
-        />
-      )}
+        {placeFormModal && (
+          <PlacesManagerModal
+            kind={placeFormModal.kind}
+            places={places}
+            initialEditing={placeFormModal.editing}
+            formOnly
+            lang={lang}
+            t={t}
+            onSavePlace={handleSavePlace}
+            onDeletePlace={handleDeletePlace}
+            onSyncHistory={handleSyncHistoryPlaces}
+            onClose={() => setPlaceFormModal(null)}
+          />
+        )}
+      </Suspense>
 
       {vehicleModal && (
         <VehicleModal
@@ -1203,25 +1218,27 @@ export default function App() {
         />
       )}
 
-      {importOpen && (
-        <DrivvoImportModal
-          vehicles={vehicles}
-          activeVehicleId={activeVehicle?.id}
-          t={t}
-          onImport={handleDrivvoImport}
-          onClose={() => setImportOpen(false)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {importOpen && (
+          <DrivvoImportModal
+            vehicles={vehicles}
+            activeVehicleId={activeVehicle?.id}
+            t={t}
+            onImport={handleDrivvoImport}
+            onClose={() => setImportOpen(false)}
+          />
+        )}
 
-      {cloudSyncOpen && (
-        <CloudSyncModal
-          config={normalizeCloudConfig(settings.cloudConfig)}
-          t={t}
-          onSaveConfig={handleSaveCloudConfig}
-          onPulled={reloadFromDb}
-          onClose={() => setCloudSyncOpen(false)}
-        />
-      )}
+        {cloudSyncOpen && (
+          <CloudSyncModal
+            config={normalizeCloudConfig(settings.cloudConfig)}
+            t={t}
+            onSaveConfig={handleSaveCloudConfig}
+            onPulled={reloadFromDb}
+            onClose={() => setCloudSyncOpen(false)}
+          />
+        )}
+      </Suspense>
 
       {toast && <div className="toast">{toast}</div>}
     </div>
