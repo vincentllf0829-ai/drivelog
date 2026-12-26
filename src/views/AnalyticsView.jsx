@@ -326,6 +326,7 @@ export default function AnalyticsView({
           )}
           <button
             type="button"
+            id="stats-clear-filters-btn"
             className="log-filter-clear"
             onClick={() => setFilterState({ ...DEFAULT_FILTER_STATE })}
           >
