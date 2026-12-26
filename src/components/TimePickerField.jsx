@@ -46,18 +46,47 @@ export default function TimePickerField({
     setOpen(true);
   };
 
+  const syncHourFromScroll = () => {
+    const el = hourColRef.current;
+    if (!el) return;
+    const idx = Math.min(23, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    setDraftH((prev) => (prev === idx ? prev : idx));
+  };
+
+  const syncMinFromScroll = () => {
+    const el = minColRef.current;
+    if (!el) return;
+    const idx = Math.min(59, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    setDraftM((prev) => (prev === idx ? prev : idx));
+  };
+
   useEffect(() => {
     if (!open) return undefined;
+    const hEl = hourColRef.current;
+    const mEl = minColRef.current;
     const raf = requestAnimationFrame(() => {
-      if (hourColRef.current) {
-        hourColRef.current.scrollTop = draftH * ITEM_HEIGHT;
-      }
-      if (minColRef.current) {
-        minColRef.current.scrollTop = draftM * ITEM_HEIGHT;
-      }
+      if (hEl) hEl.scrollTop = draftH * ITEM_HEIGHT;
+      if (mEl) mEl.scrollTop = draftM * ITEM_HEIGHT;
     });
-    return () => cancelAnimationFrame(raf);
-    // Only snap scroll position when modal opens
+
+    const onHourScrollEnd = () => {
+      if (hourScrollTimer.current) clearTimeout(hourScrollTimer.current);
+      syncHourFromScroll();
+    };
+    const onMinScrollEnd = () => {
+      if (minScrollTimer.current) clearTimeout(minScrollTimer.current);
+      syncMinFromScroll();
+    };
+
+    if (hEl && 'onscrollend' in window) hEl.addEventListener('scrollend', onHourScrollEnd, { passive: true });
+    if (mEl && 'onscrollend' in window) mEl.addEventListener('scrollend', onMinScrollEnd, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (hEl && 'onscrollend' in window) hEl.removeEventListener('scrollend', onHourScrollEnd);
+      if (mEl && 'onscrollend' in window) mEl.removeEventListener('scrollend', onMinScrollEnd);
+    };
+    // Only snap scroll position and bind scrollend when modal opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -70,25 +99,16 @@ export default function TimePickerField({
 
   const handleHourScroll = () => {
     if (hourScrollTimer.current) clearTimeout(hourScrollTimer.current);
-    hourScrollTimer.current = setTimeout(() => {
-      const el = hourColRef.current;
-      if (!el) return;
-      const idx = Math.min(23, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
-      setDraftH(idx);
-    }, 60);
+    hourScrollTimer.current = setTimeout(syncHourFromScroll, 150);
   };
 
   const handleMinScroll = () => {
     if (minScrollTimer.current) clearTimeout(minScrollTimer.current);
-    minScrollTimer.current = setTimeout(() => {
-      const el = minColRef.current;
-      if (!el) return;
-      const idx = Math.min(59, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
-      setDraftM(idx);
-    }, 60);
+    minScrollTimer.current = setTimeout(syncMinFromScroll, 150);
   };
 
   const pickHour = (h) => {
+    if (hourScrollTimer.current) clearTimeout(hourScrollTimer.current);
     setDraftH(h);
     if (hourColRef.current) {
       hourColRef.current.scrollTo({ top: h * ITEM_HEIGHT, behavior: 'smooth' });
@@ -96,6 +116,7 @@ export default function TimePickerField({
   };
 
   const pickMinute = (m) => {
+    if (minScrollTimer.current) clearTimeout(minScrollTimer.current);
     setDraftM(m);
     if (minColRef.current) {
       minColRef.current.scrollTo({ top: m * ITEM_HEIGHT, behavior: 'smooth' });
@@ -103,7 +124,13 @@ export default function TimePickerField({
   };
 
   const handleConfirm = () => {
-    onChange(formatTime(draftH, draftM));
+    const h = hourColRef.current
+      ? Math.min(23, Math.max(0, Math.round(hourColRef.current.scrollTop / ITEM_HEIGHT)))
+      : draftH;
+    const m = minColRef.current
+      ? Math.min(59, Math.max(0, Math.round(minColRef.current.scrollTop / ITEM_HEIGHT)))
+      : draftM;
+    onChange(formatTime(h, m));
     setOpen(false);
   };
 

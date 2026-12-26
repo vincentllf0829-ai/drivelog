@@ -50,14 +50,47 @@ export default function DurationPickerField({
     setOpen(true);
   };
 
+  const syncHourFromScroll = () => {
+    const el = hourColRef.current;
+    if (!el) return;
+    const idx = Math.min(24, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    setDraftH((prev) => (prev === idx ? prev : idx));
+  };
+
+  const syncMinFromScroll = () => {
+    const el = minColRef.current;
+    if (!el) return;
+    const idx = Math.min(MINUTES.length - 1, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    setDraftMIdx((prev) => (prev === idx ? prev : idx));
+  };
+
   useEffect(() => {
     if (!open) return undefined;
+    const hEl = hourColRef.current;
+    const mEl = minColRef.current;
     const raf = requestAnimationFrame(() => {
-      if (hourColRef.current) hourColRef.current.scrollTop = draftH * ITEM_HEIGHT;
-      if (minColRef.current) minColRef.current.scrollTop = draftMIdx * ITEM_HEIGHT;
+      if (hEl) hEl.scrollTop = draftH * ITEM_HEIGHT;
+      if (mEl) mEl.scrollTop = draftMIdx * ITEM_HEIGHT;
     });
-    return () => cancelAnimationFrame(raf);
-    // Snap scroll only when modal opens
+
+    const onHourScrollEnd = () => {
+      if (hourTimer.current) clearTimeout(hourTimer.current);
+      syncHourFromScroll();
+    };
+    const onMinScrollEnd = () => {
+      if (minTimer.current) clearTimeout(minTimer.current);
+      syncMinFromScroll();
+    };
+
+    if (hEl && 'onscrollend' in window) hEl.addEventListener('scrollend', onHourScrollEnd, { passive: true });
+    if (mEl && 'onscrollend' in window) mEl.addEventListener('scrollend', onMinScrollEnd, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (hEl && 'onscrollend' in window) hEl.removeEventListener('scrollend', onHourScrollEnd);
+      if (mEl && 'onscrollend' in window) mEl.removeEventListener('scrollend', onMinScrollEnd);
+    };
+    // Snap scroll and bind scrollend only when modal opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -70,25 +103,16 @@ export default function DurationPickerField({
 
   const handleHourScroll = () => {
     if (hourTimer.current) clearTimeout(hourTimer.current);
-    hourTimer.current = setTimeout(() => {
-      const el = hourColRef.current;
-      if (!el) return;
-      const idx = Math.min(24, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
-      setDraftH(idx);
-    }, 60);
+    hourTimer.current = setTimeout(syncHourFromScroll, 150);
   };
 
   const handleMinScroll = () => {
     if (minTimer.current) clearTimeout(minTimer.current);
-    minTimer.current = setTimeout(() => {
-      const el = minColRef.current;
-      if (!el) return;
-      const idx = Math.min(MINUTES.length - 1, Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)));
-      setDraftMIdx(idx);
-    }, 60);
+    minTimer.current = setTimeout(syncMinFromScroll, 150);
   };
 
   const pickHour = (h) => {
+    if (hourTimer.current) clearTimeout(hourTimer.current);
     setDraftH(h);
     if (hourColRef.current) {
       hourColRef.current.scrollTo({ top: h * ITEM_HEIGHT, behavior: 'smooth' });
@@ -96,6 +120,7 @@ export default function DurationPickerField({
   };
 
   const pickMinIdx = (idx) => {
+    if (minTimer.current) clearTimeout(minTimer.current);
     setDraftMIdx(idx);
     if (minColRef.current) {
       minColRef.current.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
@@ -103,7 +128,13 @@ export default function DurationPickerField({
   };
 
   const handleConfirm = () => {
-    onChange(toDecimalHours(draftH, draftMIdx));
+    const h = hourColRef.current
+      ? Math.min(24, Math.max(0, Math.round(hourColRef.current.scrollTop / ITEM_HEIGHT)))
+      : draftH;
+    const mIdx = minColRef.current
+      ? Math.min(MINUTES.length - 1, Math.max(0, Math.round(minColRef.current.scrollTop / ITEM_HEIGHT)))
+      : draftMIdx;
+    onChange(toDecimalHours(h, mIdx));
     setOpen(false);
   };
 
