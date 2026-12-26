@@ -357,9 +357,6 @@ export default function OverviewView({
             const vOdo = Math.max(0, Math.round(Number(vStats.odo ?? v.initialOdometer ?? 0) || 0));
             const vOdoDigits = String(vOdo).padStart(6, '0').split('');
             const vCostPerKm = vStats.avgFuelCostPerKm ?? null;
-            const vAvgEco = vStats.avgKmPerL ?? null;
-            const vWorstEco = vStats.worstKmPerL ?? null;
-            const vBestEco = vStats.bestKmPerL ?? null;
             return (
               <div
                 key={v.id}
@@ -421,44 +418,6 @@ export default function OverviewView({
                     </div>
                   )}
                 </div>
-
-                {/* Integrated Avg Economy Strip */}
-                <button
-                  type="button"
-                  id={v.id === activeVehicle?.id ? 'kpi-avg-economy-card' : undefined}
-                  className="hero-eco-strip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenFilteredLog?.({
-                      type: 'refuel',
-                      period: 'this_month',
-                      customStart: '',
-                      customEnd: '',
-                      hasReceipt: false,
-                    });
-                  }}
-                >
-                  <div className="hero-eco-left">
-                    <span className="hero-eco-icon">
-                      <Gauge size={13} />
-                    </span>
-                    <span className="hero-eco-label">{t('avgEconomy')}</span>
-                    <span className="hero-eco-val num">
-                      {formatEconomy(vAvgEco, fuelUnit)}
-                    </span>
-                    <span className="hero-eco-unit">{unitLabel}</span>
-                  </div>
-                  <div className="hero-eco-minmax num">
-                    <span className="hero-eco-badge min">
-                      {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}{' '}
-                      {formatEconomy(vWorstEco, fuelUnit, 1)}
-                    </span>
-                    <span className="hero-eco-badge max">
-                      {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}{' '}
-                      {formatEconomy(vBestEco, fuelUnit, 1)}
-                    </span>
-                  </div>
-                </button>
               </div>
             );
           })}
@@ -534,8 +493,46 @@ export default function OverviewView({
         </button>
       )}
 
-      {/* Cashflow Section: Sliding Pill Toggle + Single-Row 3-Card Carousel */}
+      {/* KPI Section: Avg Economy Card + Sliding Toggle + Single-Row 3-Card Carousel */}
       <div className="kpi-section-sync" key={activeVehicle?.id}>
+        <button
+          type="button"
+          id="kpi-avg-economy-card"
+          className="kpi-card kpi-card-btn kpi-card-wide"
+          onClick={() =>
+            onOpenFilteredLog?.({
+              type: 'refuel',
+              period: 'this_month',
+              customStart: '',
+              customEnd: '',
+              hasReceipt: false,
+            })
+          }
+        >
+          <div className="kpi-top">
+            <span className="kpi-label">{t('avgEconomy')}</span>
+            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+              <Gauge size={15} />
+            </span>
+          </div>
+          <div className="kpi-value num">
+            {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+              {unitLabel}
+            </span>
+          </div>
+          <div className="kpi-sub kpi-sub-split num">
+            <span className="kpi-eco-min">
+              {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}{' '}
+              {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
+            </span>
+            <span className="kpi-eco-max">
+              {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}{' '}
+              {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
+            </span>
+          </div>
+        </button>
+
         <div className="cashflow-period-bar">
           <span className="cashflow-range-label num">
             {cashflowPeriod === 'week' ? weekRangeLabel : monthRangeLabel}
