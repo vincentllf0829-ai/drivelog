@@ -229,20 +229,6 @@ export function evaluateReminder(reminder, currentOdo = 0) {
   return { status, daysLeft, kmLeft };
 }
 
-export function getRangeStartDate(rangeKey) {
-  if (rangeKey === 'all') return null;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  if (rangeKey === '1m') now.setMonth(now.getMonth() - 1);
-  else if (rangeKey === '3m') now.setMonth(now.getMonth() - 3);
-  else if (rangeKey === '6m') now.setMonth(now.getMonth() - 6);
-  else if (rangeKey === '1y') now.setFullYear(now.getFullYear() - 1);
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 export function monthKey(dateStr) {
   if (!dateStr || dateStr.length < 7) return 'Unknown';
   return dateStr.slice(0, 7);

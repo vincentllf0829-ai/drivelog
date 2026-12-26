@@ -48,7 +48,6 @@ export default function OverviewView({
   t,
   onNavigate,
   onOpenFilteredLog,
-  onQuickAdd,
   onEditRecord,
   onSelectVehicle,
   onEditVehicle,
