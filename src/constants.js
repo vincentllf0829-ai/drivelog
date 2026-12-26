@@ -58,6 +58,9 @@ export const INCOME_PLATFORMS = [
   { id: 'grab', name: 'Grab', zh: 'Grab', en: 'Grab', color: '#00B14F', bg: '#E6F7EE' },
   { id: 'indrive', name: 'inDrive', zh: 'inDrive', en: 'inDrive', color: '#78AD0A', bg: '#F2F8E3' },
   { id: 'airasia', name: 'AirAsia Ride', zh: 'AirAsia Ride', en: 'AirAsia Ride', color: '#E53935', bg: '#FCEAEA' },
+  { id: 'maxim', name: 'Maxim', zh: 'Maxim', en: 'Maxim', color: '#D97706', bg: '#FEF3C7' },
+  { id: 'bolt', name: 'Bolt', zh: 'Bolt', en: 'Bolt', color: '#10B981', bg: '#D1FAE5' },
+  { id: 'lalamove', name: 'Lalamove', zh: 'Lalamove', en: 'Lalamove', color: '#F97316', bg: '#FFEDD5' },
   { id: 'bonus', name: 'Bonus / Tips', zh: '奖励 / 小费', en: 'Bonus / Tips', color: '#D97706', bg: '#FEF3C7' },
   { id: 'other_income', name: 'Other', zh: '其他收入', en: 'Other Income', color: '#475569', bg: '#EEF2F6' },
 ];
