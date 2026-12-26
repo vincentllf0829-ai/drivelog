@@ -352,9 +352,48 @@ export default function RecordFormModal({
     });
   };
 
+  const extraCarouselRef = useRef(null);
+  const extraCarouselRafRef = useRef(null);
+  const [extraSlideIdx, setExtraSlideIdx] = useState(0);
+
+  const scrollExtraSlide = (idx) => {
+    const el = extraCarouselRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.income-extra-slide');
+    const target = slides[idx];
+    if (!target) return;
+    const left = el.scrollLeft + (target.getBoundingClientRect().left - el.getBoundingClientRect().left);
+    el.scrollTo({ left, behavior: 'smooth' });
+    setExtraSlideIdx(idx);
+  };
+
+  const handleExtraCarouselScroll = () => {
+    if (extraCarouselRafRef.current) return;
+    extraCarouselRafRef.current = requestAnimationFrame(() => {
+      extraCarouselRafRef.current = null;
+      const el = extraCarouselRef.current;
+      if (!el) return;
+      const slides = Array.from(el.querySelectorAll('.income-extra-slide'));
+      if (!slides.length) return;
+      const elCenter = el.getBoundingClientRect().left + el.clientWidth / 2;
+      let nearest = 0;
+      let minDist = Infinity;
+      slides.forEach((s, i) => {
+        const rect = s.getBoundingClientRect();
+        const dist = Math.abs(rect.left + rect.width / 2 - elCenter);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = i;
+        }
+      });
+      setExtraSlideIdx((prev) => (prev === nearest ? prev : nearest));
+    });
+  };
+
   useEffect(() => {
     return () => {
       if (incomeCarouselRafRef.current) cancelAnimationFrame(incomeCarouselRafRef.current);
+      if (extraCarouselRafRef.current) cancelAnimationFrame(extraCarouselRafRef.current);
     };
   }, []);
 
@@ -1565,85 +1604,100 @@ export default function RecordFormModal({
                 </div>
               </div>
 
-              {/* Bonus / Tips & Other Income side by side on ONE row below platform carousel */}
-              <div className="income-extra-grid" id="income-extra-stack">
-                {extraPlatforms.map((p) => {
-                  const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
-                  const isOther = p.id === getOtherCategoryId('income');
-                  const amtNum = parseFloat(row.amount) || 0;
-                  const active = amtNum > 0;
-                  const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+              {/* Bonus / Tips & Other Income swipeable horizontal carousel below platform carousel */}
+              <div className="income-carousel-wrap" id="income-extra-stack">
+                <div
+                  className="income-platform-carousel"
+                  id="income-extra-carousel"
+                  ref={extraCarouselRef}
+                  onScroll={handleExtraCarouselScroll}
+                >
+                  {extraPlatforms.map((p) => {
+                    const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
+                    const isOther = p.id === getOtherCategoryId('income');
+                    const amtNum = parseFloat(row.amount) || 0;
+                    const active = amtNum > 0;
+                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
 
-                  return (
-                    <div
-                      key={p.id}
-                      id={`income-row-${p.id}`}
-                      className={`income-platform-card income-extra-card ${active ? 'active' : ''}`}
-                      style={active ? { borderColor: p.color } : undefined}
-                    >
-                      <div className="income-platform-head">
-                        <span className="income-platform-label" style={{ minWidth: 0 }}>
-                          <span
-                            className="income-platform-dot"
-                            style={{ background: p.color || 'var(--accent)' }}
-                          />
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {platName}
+                    return (
+                      <div
+                        key={p.id}
+                        id={`income-row-${p.id}`}
+                        className={`income-platform-slide income-extra-slide income-platform-card ${active ? 'active' : ''}`}
+                        style={active ? { borderColor: p.color } : undefined}
+                      >
+                        <div className="income-platform-head">
+                          <span className="income-platform-label">
+                            <span
+                              className="income-platform-dot"
+                              style={{ background: p.color || 'var(--accent)' }}
+                            />
+                            <span>{platName}</span>
+                            {p.id === 'bonus' && (
+                              <span className="income-optional-badge">{t('optionalLabel')}</span>
+                            )}
                           </span>
-                        </span>
-                        {p.id === 'bonus' && !active && (
-                          <span className="income-optional-badge">{t('optionalLabel')}</span>
-                        )}
-                        {active && (
-                          <span
-                            className="income-platform-badge num"
-                            style={{
-                              color: p.color || 'var(--income)',
-                              background: p.bg || 'var(--income-soft)',
-                              fontSize: 10.5,
-                              padding: '1px 6px',
-                            }}
-                          >
-                            +{amtNum.toFixed(0)}
-                          </span>
-                        )}
-                      </div>
+                          {active && (
+                            <span
+                              className="income-platform-badge num"
+                              style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                            >
+                              +{currency} {amtNum.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="income-extra-fields">
-                        {isOther && (
+                        <div className={isOther ? 'field-grid-2' : ''}>
+                          {isOther && (
+                            <div className="field">
+                              <label className="field-label">{t('customOtherName')}</label>
+                              <input
+                                id={`income-label-${p.id}`}
+                                className="input input-compact"
+                                value={row.label}
+                                onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
+                                placeholder={t('customOtherNamePh')}
+                              />
+                            </div>
+                          )}
                           <div className="field">
+                            <label className="field-label">
+                              {t('netAmount')} ({currency})
+                            </label>
                             <input
-                              id={`income-label-${p.id}`}
-                              className="input input-compact"
-                              value={row.label}
-                              onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
-                              placeholder={t('customOtherNamePh')}
-                              aria-label={t('customOtherName')}
+                              id={`income-amt-${p.id}`}
+                              type="number"
+                              step="0.01"
+                              inputMode="decimal"
+                              className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
+                              value={row.amount}
+                              onChange={(e) => {
+                                updateIncomeEntry(p.id, { amount: e.target.value });
+                                clearErrors('incomeAny');
+                              }}
+                              placeholder="0.00"
                             />
                           </div>
-                        )}
-                        <div className="field" style={{ marginTop: 'auto' }}>
-                          <label className="field-label">
-                            {t('netAmount')} ({currency})
-                          </label>
-                          <input
-                            id={`income-amt-${p.id}`}
-                            type="number"
-                            step="0.01"
-                            inputMode="decimal"
-                            className={`input input-compact num ${errors.incomeAny ? 'input-error' : ''}`}
-                            value={row.amount}
-                            onChange={(e) => {
-                              updateIncomeEntry(p.id, { amount: e.target.value });
-                              clearErrors('incomeAny');
-                            }}
-                            placeholder="0.00"
-                          />
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+
+                {/* Pagination Dots */}
+                <div className="income-carousel-dots" role="tablist" aria-label={lang === 'en' ? 'Extra Income' : '其他收入项'}>
+                  {extraPlatforms.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={extraSlideIdx === idx}
+                      aria-label={lang === 'en' ? (p.en || p.name) : (p.zh || p.name)}
+                      className={`hero-dot ${extraSlideIdx === idx ? 'active' : ''}`}
+                      onClick={() => scrollExtraSlide(idx)}
+                    />
+                  ))}
+                </div>
               </div>
 
               {/* Live Income Summary Card */}
