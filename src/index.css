@@ -2058,6 +2058,11 @@ button.settings-row:hover {
   animation: fadeIn 0.15s ease;
 }
 
+.modal-backdrop.modal-center {
+  align-items: center;
+  padding: 20px;
+}
+
 @media (min-width: 680px) {
   .modal-backdrop {
     align-items: center;
@@ -2081,6 +2086,18 @@ button.settings-row:hover {
   box-shadow: var(--shadow-lg);
   animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
+}
+
+.modal-sheet.modal-center-sheet {
+  max-width: 400px;
+  max-height: 84vh;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  animation: confirmPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-sheet.modal-center-sheet .modal-footer {
+  padding: 12px 18px 14px;
 }
 
 @media (min-width: 680px) {

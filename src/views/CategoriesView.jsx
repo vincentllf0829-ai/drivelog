@@ -239,10 +239,10 @@ export default function CategoriesView({
         })}
       </div>
 
-      {/* Add / Edit Category Modal */}
+      {/* Add / Edit Category Modal (Centered on screen) */}
       {editing && (
-        <div className="modal-backdrop" style={{ zIndex: 95 }} onClick={() => setEditing(null)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop modal-center" style={{ zIndex: 95 }} onClick={() => setEditing(null)}>
+          <div className="modal-sheet modal-center-sheet" id="category-edit-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">
                 {editing.id ? t('editCategory') : t('addCategory')}
