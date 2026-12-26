@@ -4740,5 +4740,70 @@ input[type='time']::-webkit-datetime-edit {
   white-space: nowrap;
 }
 
+/* Timeline Load More & Floating TOP Button */
+.timeline-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 10px;
+}
+
+.timeline-load-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.timeline-load-more-btn:active {
+  transform: scale(0.97);
+}
+
+.timeline-top-btn {
+  position: fixed;
+  right: 16px;
+  bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px var(--accent-glow);
+  cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.18s ease, background 0.15s ease;
+}
+
+.timeline-top-btn:hover {
+  background: var(--accent-hover);
+}
+
+.timeline-top-btn:active {
+  transform: scale(0.94);
+}
+
+@media (min-width: 900px) {
+  .timeline-top-btn {
+    right: 28px;
+    bottom: 28px;
+  }
+}
+
+
 
 
