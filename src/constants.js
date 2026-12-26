@@ -9,6 +9,15 @@ export const FUEL_TYPES = [
   { id: 'Other', label: 'Other', zh: '其他', en: 'Other' },
 ];
 
+export function getFuelTagClass(fuelType = '') {
+  const s = String(fuelType || '').toLowerCase().replace(/\s+/g, '');
+  if (s.includes('ron95')) return 'fuel-ron95';
+  if (s.includes('ron97')) return 'fuel-ron97';
+  if (s.includes('ron100')) return 'fuel-ron100';
+  if (s.includes('diesel')) return 'fuel-diesel';
+  return '';
+}
+
 export const GAS_STATIONS = [
   'Petronas',
   'Shell',

@@ -22,7 +22,7 @@ import {
   monthKey,
   evaluateReminder,
 } from '../utils/calculations';
-import { getCategoryMeta, getIncomeRecordTitle, getIncomeBreakdownEntries } from '../constants';
+import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries } from '../constants';
 import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
 import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
@@ -558,7 +558,7 @@ export default function OverviewView({
                     <div className="record-main">
                       <div className="record-title">
                         <span>{r.station || t('typeRefuel')}</span>
-                        <span className="tag fuel">{r.fuelType}</span>
+                        <span className={`tag fuel ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
                         {r.station && (
                           <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
                         )}
