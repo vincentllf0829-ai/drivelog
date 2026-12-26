@@ -49,15 +49,17 @@ export default function AnalyticsView({
   expenses,
   incomes,
   receipts = [],
+  filterState: filterStateProp,
+  onChangeFilterState,
   settings,
   lang,
   t,
 }) {
-  const [filterState, setFilterState] = useState({
-    ...DEFAULT_FILTER_STATE,
-    period: '6m',
-  });
+  const [localFilter, setLocalFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+
+  const filterState = filterStateProp || localFilter;
+  const setFilterState = onChangeFilterState || setLocalFilter;
 
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
