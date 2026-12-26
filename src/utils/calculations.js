@@ -278,3 +278,15 @@ export function addMonthsIso(dateStr, months) {
   const d = String(base.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+export function formatDuration(hoursVal) {
+  const num = Number(hoursVal);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const totalMins = Math.round(num * 60);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+

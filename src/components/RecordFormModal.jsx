@@ -9,7 +9,7 @@ import {
   isNonTripIncomePlatform,
 } from '../constants';
 import { uid } from '../db';
-import { todayIso, currentTimeStr, formatEconomy, getEconomyUnitLabel, getCurrencySymbol } from '../utils/calculations';
+import { todayIso, currentTimeStr, formatEconomy, formatDuration, getEconomyUnitLabel, getCurrencySymbol } from '../utils/calculations';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
@@ -29,6 +29,7 @@ import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
 import DatePickerField from './DatePickerField';
 import TimePickerField from './TimePickerField';
+import DurationPickerField from './DurationPickerField';
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -1218,7 +1219,7 @@ export default function RecordFormModal({
                       {incomeSummary.totalHours > 0 && (
                         <>
                           <span>·</span>
-                          <span>{incomeSummary.totalHours}h</span>
+                          <span>{formatDuration(incomeSummary.totalHours)}</span>
                         </>
                       )}
                       {incomeSummary.totalDistance > 0 && (
@@ -1256,15 +1257,11 @@ export default function RecordFormModal({
               <div className="field-grid-2" id="income-hours-distance-row">
                 <div className="field">
                   <label className="field-label">{t('totalOnlineHours')}</label>
-                  <input
-                    id="income-total-hours-input"
-                    type="number"
-                    step="0.5"
-                    inputMode="decimal"
-                    className="input num"
+                  <DurationPickerField
+                    id="income-total-hours-picker"
                     value={totalIncomeHours}
-                    onChange={(e) => setTotalIncomeHours(e.target.value)}
-                    placeholder="8.5"
+                    lang={lang}
+                    onChange={setTotalIncomeHours}
                   />
                 </div>
                 <div className="field">

@@ -17,6 +17,7 @@ import {
   formatMoney,
   formatNumber,
   formatPlateNumber,
+  formatDuration,
   getEconomyUnitLabel,
   monthKey,
   evaluateReminder,
@@ -166,9 +167,7 @@ export default function OverviewView({
     return { fuelSpend, expSpend, totalSpend, incNet, incHours, net: incNet - totalSpend };
   }, [refuels, expenses, incomes, curMonth]);
 
-  const formattedIncHours = Number.isInteger(monthStats.incHours)
-    ? String(monthStats.incHours)
-    : monthStats.incHours.toFixed(1).replace(/\.0$/, '');
+  const formattedIncHours = formatDuration(monthStats.incHours) || '0h';
 
   const reminderAlert = useMemo(() => {
     let overdue = 0;
@@ -482,7 +481,7 @@ export default function OverviewView({
             {formatMoney(monthStats.incNet, currency, 0)}
           </div>
           <div className="kpi-sub num">
-            {t('onlineHours')}: {formattedIncHours}h
+            {t('onlineHours')}: {formattedIncHours}
           </div>
         </button>
 
@@ -665,7 +664,13 @@ export default function OverviewView({
                       {Number(r.hours) > 0 ? (
                         <>
                           <span>·</span>
-                          <span>{r.hours}h</span>
+                          <span>{formatDuration(r.hours)}</span>
+                        </>
+                      ) : null}
+                      {Number(r.distance) > 0 ? (
+                        <>
+                          <span>·</span>
+                          <span>{formatNumber(r.distance)} km</span>
                         </>
                       ) : null}
                     </div>

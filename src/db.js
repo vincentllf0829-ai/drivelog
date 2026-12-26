@@ -107,8 +107,14 @@ export async function loadAllData() {
   settingsArr.forEach((s) => {
     settingsMap[s.id] = s.value;
   });
+  const sortedVehicles = [...vehicles].sort((a, b) => {
+    const oa = typeof a.sortOrder === 'number' ? a.sortOrder : Number.MAX_SAFE_INTEGER;
+    const ob = typeof b.sortOrder === 'number' ? b.sortOrder : Number.MAX_SAFE_INTEGER;
+    if (oa !== ob) return oa - ob;
+    return 0;
+  });
   return {
-    vehicles,
+    vehicles: sortedVehicles,
     refuels,
     expenses,
     incomes,

@@ -4642,4 +4642,78 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--accent-ink);
 }
 
+/* Vehicle Reorder Buttons (Option A) */
+.vehicle-reorder-btns {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.vehicle-order-btn {
+  width: 26px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.vehicle-order-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.vehicle-order-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.record-row-aligned .record-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-row-aligned .record-right {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.record-row-aligned .record-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.record-row-aligned .record-title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.record-row-aligned .record-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.record-row-aligned .record-amount {
+  white-space: nowrap;
+}
+
+
 
