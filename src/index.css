@@ -290,9 +290,11 @@ button {
   z-index: 45;
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
   padding: 0 8px env(safe-area-inset-bottom);
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  isolation: isolate;
+  transform: translateZ(0);
   border-top: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.72);
   display: grid;
@@ -301,9 +303,19 @@ button {
 }
 
 [data-theme='dark'] .bottom-nav {
-  background: rgba(18, 24, 33, 0.64);
+  background: rgba(18, 24, 33, 0.88);
   border-top-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bottom-nav {
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  [data-theme='dark'] .bottom-nav {
+    background: rgba(18, 24, 33, 0.96);
+  }
 }
 
 .nav-item {
@@ -3746,9 +3758,7 @@ input[type='time']::-webkit-datetime-edit {
   position: fixed;
   inset: 0;
   z-index: 160;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4124,6 +4134,7 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--surface-2);
   border: 1px solid var(--border);
   overflow: hidden;
+  contain: layout style;
 }
 
 .tp-highlight-band {
@@ -4144,6 +4155,9 @@ input[type='time']::-webkit-datetime-edit {
   z-index: 1;
   height: 200px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  will-change: scroll-position;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -4170,13 +4184,11 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--text-muted);
   background: transparent;
   cursor: pointer;
-  transition: color 0.14s ease, transform 0.14s ease;
 }
 
 .tp-wheel-item.active {
   color: var(--accent);
   font-weight: 800;
-  transform: scale(1.08);
 }
 
 .tp-wheel-sep {
