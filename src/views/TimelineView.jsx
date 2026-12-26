@@ -1,54 +1,37 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
-  Fuel,
   Receipt,
   Wrench,
   TrendingUp,
   Paperclip,
   SlidersHorizontal,
   X,
-  ArrowUp,
 } from 'lucide-react';
 import {
+  DEFAULT_FILTER_STATE,
   formatEconomy,
   formatMoney,
-  formatNumber,
   formatDuration,
+  formatShortDayLabel,
   getEconomyUnitLabel,
+  getFilterDateBounds,
   monthKey,
   formatMonthLabel,
 } from '../utils/calculations';
-import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries, isNonTripIncomePlatform } from '../constants';
+import {
+  getCategoryMeta,
+  getFuelTagClass,
+  getIncomeRecordTitle,
+  getIncomeBreakdownEntries,
+  isNonTripIncomePlatform,
+} from '../constants';
 import StationLogo from '../components/StationLogo';
+import FilterSheet from '../components/FilterSheet';
+import BackToTopButton from '../components/BackToTopButton';
 
-const PAGE_SIZE = 50;
-
-const DEFAULT_FILTER = {
-  type: 'all',
-  period: 'all',
-  month: '',
-  hasReceipt: false,
-};
-
-function getCurrentMonthKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function getLastMonthKey() {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function getMonthsAgoStartIso(months) {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setMonth(d.getMonth() - months);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+const INITIAL_PAGE_SIZE = 40;
+const LOAD_MORE_STEP = 20;
 
 function formatRowDateParts(dateStr, lang = 'zh') {
   if (!dateStr || dateStr.length < 10) return { day: '—', sub: '' };
@@ -75,45 +58,32 @@ export default function TimelineView({
   t,
   onEditRecord,
 }) {
-  const [localFilter, setLocalFilter] = useState(DEFAULT_FILTER);
+  const [localFilter, setLocalFilter] = useState(DEFAULT_FILTER_STATE);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [showTopBtn, setShowTopBtn] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE);
+  const sentinelRef = useRef(null);
 
   const activeFilter = filterState || localFilter;
   const setFilterState = onChangeFilterState || setLocalFilter;
 
   const updateFilter = (patch) => {
-    setFilterState((prev) => ({ ...(prev || DEFAULT_FILTER), ...patch }));
+    setFilterState((prev) => ({ ...(prev || DEFAULT_FILTER_STATE), ...patch }));
   };
 
   const resetAllFilters = () => {
-    setFilterState({ ...DEFAULT_FILTER });
+    setFilterState({ ...DEFAULT_FILTER_STATE });
   };
 
   const filter = activeFilter.type || 'all';
   const period = activeFilter.period || 'all';
-  const selectedMonth = activeFilter.month || '';
+  const customStart = activeFilter.customStart || '';
+  const customEnd = activeFilter.customEnd || '';
   const hasReceiptOnly = Boolean(activeFilter.hasReceipt);
 
-  // Reset pagination when filters or search change
+  // Reset pagination back to 40 when filters or search change
   useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [filter, period, selectedMonth, hasReceiptOnly, query]);
-
-  // Show floating TOP button after scrolling down or near the bottom
-  useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY || document.documentElement.scrollTop || 0;
-      const docH = document.documentElement.scrollHeight || 0;
-      const winH = window.innerHeight || 0;
-      const nearBottom = docH > winH + 120 && y + winH >= docH - 220;
-      setShowTopBtn(y > 320 || nearBottom);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    setVisibleCount(INITIAL_PAGE_SIZE);
+  }, [filter, period, customStart, customEnd, hasReceiptOnly, query]);
 
   const currency = settings.currency || 'RM';
   const fuelUnit = settings.fuelUnit || 'km_l';
@@ -176,22 +146,9 @@ export default function TimelineView({
     ];
   }, [refuels, refuelStats, expenses, incomes, lang, customCategories]);
 
-  const availableMonths = useMemo(() => {
-    const set = new Set([getCurrentMonthKey()]);
-    allItems.forEach((it) => {
-      const mk = monthKey(it.date);
-      if (mk && mk !== 'Unknown') set.add(mk);
-    });
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [allItems]);
-
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const curMk = getCurrentMonthKey();
-    const lastMk = getLastMonthKey();
-    const curYear = String(new Date().getFullYear());
-    const start3M = getMonthsAgoStartIso(3);
-    const start6M = getMonthsAgoStartIso(6);
+    const { start, end } = getFilterDateBounds(activeFilter);
 
     return allItems
       .filter((it) => {
@@ -200,12 +157,8 @@ export default function TimelineView({
         return it.kind === filter;
       })
       .filter((it) => {
-        if (selectedMonth) return monthKey(it.date) === selectedMonth;
-        if (period === 'this_month') return monthKey(it.date) === curMk;
-        if (period === 'last_month') return monthKey(it.date) === lastMk;
-        if (period === '3m') return (it.date || '') >= start3M;
-        if (period === '6m') return (it.date || '') >= start6M;
-        if (period === 'this_year') return (it.date || '').startsWith(`${curYear}-`);
+        if (start && (it.date || '') < start) return false;
+        if (end && (it.date || '') > end) return false;
         return true;
       })
       .filter((it) => {
@@ -214,7 +167,7 @@ export default function TimelineView({
       })
       .filter((it) => (!q ? true : it.searchText.includes(q)))
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [allItems, filter, period, selectedMonth, hasReceiptOnly, receiptMap, query]);
+  }, [allItems, activeFilter, filter, hasReceiptOnly, receiptMap, query]);
 
   const visibleItems = useMemo(
     () => items.slice(0, visibleCount),
@@ -222,7 +175,37 @@ export default function TimelineView({
   );
 
   const hasMore = items.length > visibleItems.length;
-  const remainingCount = Math.max(0, items.length - visibleItems.length);
+
+  // Auto-load +20 more records when scrolling near the bottom
+  useEffect(() => {
+    if (!hasMore) return undefined;
+    const node = sentinelRef.current;
+    let observer = null;
+    if (node && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setVisibleCount((c) => Math.min(items.length, c + LOAD_MORE_STEP));
+          }
+        },
+        { rootMargin: '160px 0px' }
+      );
+      observer.observe(node);
+    }
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const winH = window.innerHeight || 0;
+      const docH = document.documentElement.scrollHeight || 0;
+      if (docH > winH && y + winH >= docH - 180) {
+        setVisibleCount((c) => Math.min(items.length, c + LOAD_MORE_STEP));
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [hasMore, items.length]);
 
   const groups = useMemo(() => {
     const map = new Map();
@@ -246,23 +229,24 @@ export default function TimelineView({
     { id: 'income', label: t('typeIncome') },
   ];
 
-  const periodOptions = [
-    { id: 'all', label: t('filterAllTime') },
-    { id: 'this_month', label: t('filterThisMonth') },
-    { id: 'last_month', label: t('filterLastMonth') },
-    { id: '3m', label: t('filter3M') },
-    { id: '6m', label: t('filter6M') },
-    { id: 'this_year', label: t('filterThisYear') },
-  ];
+  const periodLabels = {
+    this_week: t('filterThisWeek'),
+    this_month: t('filterThisMonth'),
+    last_month: t('filterLastMonth'),
+    '3m': t('filter3M'),
+    '6m': t('filter6M'),
+    this_year: t('filterThisYear'),
+  };
+
+  const hasCustomDates = Boolean(customStart || customEnd);
+  const periodLabel = hasCustomDates
+    ? `${customStart ? formatShortDayLabel(customStart, lang) : '…'} ~ ${customEnd ? formatShortDayLabel(customEnd, lang) : '…'}`
+    : period !== 'all'
+    ? periodLabels[period] || period
+    : '';
 
   const advancedFilterCount =
-    (period !== 'all' || selectedMonth ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
-
-  const periodLabel = selectedMonth
-    ? formatMonthLabel(selectedMonth, lang)
-    : period !== 'all'
-    ? periodOptions.find((o) => o.id === period)?.label || period
-    : '';
+    (period !== 'all' || hasCustomDates ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
 
   return (
     <div className="page-content">
@@ -281,12 +265,13 @@ export default function TimelineView({
         <button
           type="button"
           id="timeline-filter-btn"
-          className={`log-filter-btn ${advancedFilterCount > 0 ? 'active' : ''}`}
+          className={`log-filter-btn prominent ${advancedFilterCount > 0 ? 'active' : ''}`}
           onClick={() => setFilterModalOpen(true)}
           aria-label={t('filterBtn')}
           title={t('filterTitle')}
         >
-          <SlidersHorizontal size={15} />
+          <SlidersHorizontal size={14} strokeWidth={2.4} />
+          <span>{t('filterBtn')}</span>
           {advancedFilterCount > 0 && (
             <span className="log-filter-badge num">{advancedFilterCount}</span>
           )}
@@ -299,7 +284,7 @@ export default function TimelineView({
             <button
               type="button"
               className="log-filter-pill"
-              onClick={() => updateFilter({ period: 'all', month: '' })}
+              onClick={() => updateFilter({ period: 'all', customStart: '', customEnd: '' })}
             >
               <span>{periodLabel}</span>
               <X size={12} />
@@ -327,7 +312,7 @@ export default function TimelineView({
           )}
         </div>
         <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }} className="num">
-          {hasMore ? `${visibleItems.length} / ${items.length}` : items.length} {t('resultsCount')}
+          {items.length} {t('resultsCount')}
         </span>
       </div>
 
@@ -446,7 +431,7 @@ export default function TimelineView({
                         <div className="record-right">
                           <div className="record-amount num">-{formatMoney(r.amount, currency)}</div>
                           {r.odometer ? (
-                            <div className="record-sub num">{formatNumber(r.odometer)} km</div>
+                            <div className="record-sub num">{Math.round(Number(r.odometer))}km</div>
                           ) : null}
                         </div>
                       </div>
@@ -491,9 +476,15 @@ export default function TimelineView({
                         </div>
                         {(hasTrips || durLabel || hasDist) && (
                           <div className="record-meta num" style={{ gap: 5 }}>
-                            {hasTrips && <span className="tag accent compact-tag">{r.trips} trips</span>}
+                            {hasTrips && (
+                              <span className="tag accent compact-tag">
+                                {r.trips} {t('jobsShort')}
+                              </span>
+                            )}
                             {durLabel && <span className="tag danger compact-tag">{durLabel}</span>}
-                            {hasDist && <span className="record-hours-pill num">{formatNumber(r.distance)} km</span>}
+                            {hasDist && (
+                              <span className="record-hours-pill num">{Math.round(Number(r.distance))}km</span>
+                            )}
                           </div>
                         )}
                         {r.notes && (
@@ -522,188 +513,26 @@ export default function TimelineView({
       )}
 
       {hasMore && (
-        <div className="timeline-load-more-wrap">
-          <button
-            type="button"
-            id="timeline-load-more-btn"
-            className="timeline-load-more-btn num"
-            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-          >
-            {lang === 'en'
-              ? `Load more (${remainingCount} left)`
-              : `继续载入更多（剩余 ${remainingCount} 条）`}
-          </button>
+        <div ref={sentinelRef} className="timeline-sentinel" id="timeline-scroll-sentinel">
+          <span>{lang === 'en' ? 'Loading more…' : '滑动继续加载更多…'}</span>
         </div>
       )}
 
-      {showTopBtn && (
-        <button
-          type="button"
-          id="timeline-top-btn"
-          className="timeline-top-btn"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label={lang === 'en' ? 'Back to top' : '返回顶部'}
-          title={lang === 'en' ? 'Back to top' : '返回顶部'}
-        >
-          <ArrowUp size={15} strokeWidth={2.6} />
-          <span>TOP</span>
-        </button>
-      )}
+      <BackToTopButton id="timeline-top-btn" lang={lang} />
 
-      {filterModalOpen && (
-        <div
-          className="modal-backdrop"
-          style={{ zIndex: 90 }}
-          onClick={() => setFilterModalOpen(false)}
-        >
-          <div
-            className="modal-sheet"
-            id="timeline-filter-sheet"
-            style={{ maxHeight: '82vh' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h2 className="modal-title">{t('filterTitle')}</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setFilterModalOpen(false)}
-                aria-label={t('close')}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="modal-body" style={{ gap: 18 }}>
-              <div className="field">
-                <label className="field-label">{t('filterPeriod')}</label>
-                <div className="pill-grid">
-                  {periodOptions.map((opt) => {
-                    const active = !selectedMonth && period === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`choice-pill ${active ? 'active' : ''}`}
-                        onClick={() => updateFilter({ period: opt.id, month: '' })}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {availableMonths.length > 0 && (
-                <div className="field">
-                  <label className="field-label">{t('filterByMonth')}</label>
-                  <div className="pill-grid">
-                    {availableMonths.map((mk) => (
-                      <button
-                        key={mk}
-                        type="button"
-                        className={`choice-pill num ${selectedMonth === mk ? 'active' : ''}`}
-                        onClick={() =>
-                          updateFilter({
-                            month: selectedMonth === mk ? '' : mk,
-                            period: selectedMonth === mk ? period : 'all',
-                          })
-                        }
-                      >
-                        {formatMonthLabel(mk, lang)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="field">
-                <label className="field-label">{t('category')}</label>
-                <div className="pill-grid">
-                  {filters.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`choice-pill ${filter === f.id ? 'active' : ''}`}
-                      onClick={() => updateFilter({ type: f.id })}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className={`toggle-row ${hasReceiptOnly ? 'active' : ''}`}
-                onClick={() => updateFilter({ hasReceipt: !hasReceiptOnly })}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  padding: '12px 14px',
-                  borderRadius: 12,
-                  border: `1px solid ${hasReceiptOnly ? 'var(--accent)' : 'var(--border)'}`,
-                  background: hasReceiptOnly ? 'var(--accent-soft)' : 'var(--surface-2)',
-                  color: 'var(--text)',
-                  fontWeight: 600,
-                  fontSize: 13.5,
-                }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <Paperclip size={15} color={hasReceiptOnly ? 'var(--accent)' : 'var(--text-muted)'} />
-                  {t('filterReceiptOnly')}
-                </span>
-                <span
-                  style={{
-                    width: 38,
-                    height: 22,
-                    borderRadius: 999,
-                    background: hasReceiptOnly ? 'var(--accent)' : 'var(--border-strong)',
-                    position: 'relative',
-                    transition: 'background 0.2s',
-                    flexShrink: 0,
-                  }}
-                >
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: 2,
-                      left: hasReceiptOnly ? 18 : 2,
-                      width: 18,
-                      height: 18,
-                      borderRadius: '50%',
-                      background: '#fff',
-                      transition: 'left 0.2s',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                    }}
-                  />
-                </span>
-              </button>
-            </div>
-
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ flex: 1 }}
-                onClick={resetAllFilters}
-              >
-                {t('filterReset')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ flex: 1.4 }}
-                onClick={() => setFilterModalOpen(false)}
-              >
-                {t('filterDone')} ({items.length})
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FilterSheet
+        open={filterModalOpen}
+        value={activeFilter}
+        showCategory
+        showReceiptToggle
+        lang={lang}
+        t={t}
+        onConfirm={(next) => {
+          setFilterState(next);
+          setFilterModalOpen(false);
+        }}
+        onClose={() => setFilterModalOpen(false)}
+      />
     </div>
   );
 }

@@ -4804,6 +4804,250 @@ input[type='time']::-webkit-datetime-edit {
   }
 }
 
+/* Prominent Filter Pill Button (Timeline & Stats) */
+.log-filter-btn.prominent {
+  width: auto;
+  height: 36px;
+  padding: 0 13px;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.log-filter-btn.prominent.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.log-filter-btn.prominent.active .log-filter-badge {
+  background: var(--accent-ink);
+  color: var(--accent);
+}
+
+/* Auto-load scroll sentinel */
+.timeline-sentinel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Overview Avg Economy & Swipeable Monthly/Weekly Cashflow */
+.kpi-section-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kpi-card-wide {
+  width: 100%;
+  padding: 14px 15px;
+}
+
+.kpi-sub-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.cashflow-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.cashflow-range-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cashflow-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.cashflow-toggle-btn {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cashflow-toggle-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 2px 6px var(--accent-glow);
+}
+
+.cashflow-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.cashflow-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.cashflow-slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kpi-net-wide {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+}
+
+.kpi-net-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cashflow-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+/* Swipeable Income Platform Carousel */
+.income-carousel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.income-platform-carousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 0 4px;
+}
+
+.income-platform-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.income-platform-slide {
+  flex: 0 0 calc(100% - 34px);
+  min-width: calc(100% - 34px);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.income-platform-add-card {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 106px;
+}
+
+.income-platform-add-card.editing {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.income-add-custom-trigger {
+  width: 100%;
+  height: 100%;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.income-add-custom-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.income-add-custom-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.income-add-custom-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.income-carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+
 
 
 

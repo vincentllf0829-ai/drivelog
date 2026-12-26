@@ -290,3 +290,83 @@ export function formatDuration(hoursVal) {
   return `${m}m`;
 }
 
+export function getLocalIso(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Returns the ISO date string (YYYY-MM-DD) for the most recent Monday (week starts Monday).
+ */
+export function getLatestMondayIso(baseDate = new Date()) {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  const dow = d.getDay(); // 0=Sun, 1=Mon, ...
+  const diffToMon = dow === 0 ? -6 : 1 - dow;
+  d.setDate(d.getDate() + diffToMon);
+  return getLocalIso(d);
+}
+
+export function formatShortDayLabel(iso, lang = 'zh') {
+  if (!iso || iso.length < 10) return iso || '';
+  const [, m, day] = iso.split('-');
+  return lang === 'en' ? `${Number(m)}/${Number(day)}` : `${Number(m)}/${Number(day)}`;
+}
+
+export const DEFAULT_FILTER_STATE = {
+  type: 'all',
+  period: 'all',
+  customStart: '',
+  customEnd: '',
+  hasReceipt: false,
+};
+
+/**
+ * Computes inclusive [startIso, endIso] bounds for a filter state object.
+ */
+export function getFilterDateBounds(filterState = DEFAULT_FILTER_STATE) {
+  const period = filterState?.period || 'all';
+  const customStart = filterState?.customStart || '';
+  const customEnd = filterState?.customEnd || '';
+  if (customStart || customEnd) {
+    return { start: customStart || '', end: customEnd || '' };
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (period === 'this_week') {
+    return { start: getLatestMondayIso(now), end: getLocalIso(now) };
+  }
+  if (period === 'this_month') {
+    return {
+      start: `${y}-${String(m + 1).padStart(2, '0')}-01`,
+      end: getLocalIso(new Date(y, m + 1, 0)),
+    };
+  }
+  if (period === 'last_month') {
+    const first = new Date(y, m - 1, 1);
+    const last = new Date(y, m, 0);
+    return { start: getLocalIso(first), end: getLocalIso(last) };
+  }
+  if (period === '3m') {
+    const d = new Date(y, m - 3, now.getDate());
+    return { start: getLocalIso(d), end: '' };
+  }
+  if (period === '6m') {
+    const d = new Date(y, m - 6, now.getDate());
+    return { start: getLocalIso(d), end: '' };
+  }
+  if (period === 'this_year') {
+    return { start: `${y}-01-01`, end: `${y}-12-31` };
+  }
+  return { start: '', end: '' };
+}
+
+export function normalizeTimeKey(timeStr = '00:00') {
+  const match = String(timeStr || '').match(/^(\d{1,2}):(\d{1,2})/);
+  if (!match) return '00:00';
+  return `${String(Number(match[1]) || 0).padStart(2, '0')}:${String(Number(match[2]) || 0).padStart(2, '0')}`;
+}
+
+
