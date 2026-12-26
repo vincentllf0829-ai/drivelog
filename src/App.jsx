@@ -25,6 +25,7 @@ import {
 } from './db';
 import { createT } from './i18n';
 import {
+  DEFAULT_FILTER_STATE,
   computeRefuelStats,
   getCurrentOdometer,
   evaluateReminder,
@@ -84,13 +85,8 @@ export default function App() {
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [logFilter, setLogFilter] = useState({
-    type: 'all',
-    period: 'all',
-    customStart: '',
-    customEnd: '',
-    hasReceipt: false,
-  });
+  const [logFilter, setLogFilter] = useState({ ...DEFAULT_FILTER_STATE });
+  const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -944,6 +940,8 @@ export default function App() {
                 expenses={vExpenses}
                 incomes={vIncomes}
                 receipts={receipts}
+                filterState={statsFilter}
+                onChangeFilterState={setStatsFilter}
                 settings={settings}
                 lang={lang}
                 t={t}
