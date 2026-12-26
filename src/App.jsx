@@ -41,6 +41,7 @@ import AnalyticsView from './views/AnalyticsView';
 import RemindersView from './views/RemindersView';
 import VehiclesView from './views/VehiclesView';
 import PlacesView from './views/PlacesView';
+import CategoriesView from './views/CategoriesView';
 import SettingsView from './views/SettingsView';
 
 import QuickAddSheet from './components/QuickAddSheet';
@@ -50,7 +51,6 @@ import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
 import RemindersPopover from './components/RemindersPopover';
-import CategoriesManagerModal from './components/CategoriesManagerModal';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
 
@@ -72,6 +72,7 @@ export default function App() {
     theme: 'light',
     activeVehicleId: null,
     cloudConfig: null,
+    hiddenIncomePlatforms: [],
     isSampleData: false,
     initialized: false,
   });
@@ -81,7 +82,6 @@ export default function App() {
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
-  const [categoriesManagerOpen, setCategoriesManagerOpen] = useState(false);
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -453,6 +453,38 @@ export default function App() {
         });
       }
     }
+    if ((type === 'expense' || type === 'service' || type === 'reminder') && record.vendor && record.vendor.trim()) {
+      const vendorName = record.vendor.trim();
+      const existing = places.find(
+        (p) => p.kind === 'location' && p.name.trim().toLowerCase() === vendorName.toLowerCase()
+      );
+      const hasCoords = record.lat !== '' && record.lat != null && record.lng !== '' && record.lng != null;
+      if (existing) {
+        const nextLat = hasCoords ? record.lat : existing.lat ?? '';
+        const nextLng = hasCoords ? record.lng : existing.lng ?? '';
+        if (
+          String(nextLat) !== String(existing.lat ?? '') ||
+          String(nextLng) !== String(existing.lng ?? '')
+        ) {
+          await putItem('places', {
+            ...existing,
+            lat: nextLat,
+            lng: nextLng,
+          });
+        }
+      } else {
+        await putItem('places', {
+          id: uid('plc'),
+          kind: 'location',
+          name: vendorName,
+          address: '',
+          lat: hasCoords ? record.lat : '',
+          lng: hasCoords ? record.lng : '',
+          notes: '',
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
     if (newReceipts.length > 0) {
       await putMany('receipts', newReceipts);
     }
@@ -698,6 +730,14 @@ export default function App() {
   }
 
   const appLogoSrc = settings.theme === 'dark' ? './icons/logo-dark.png' : './icons/logo-light.png';
+  const isProfileSection = [
+    'settings',
+    'reminders',
+    'vehicles',
+    'stations',
+    'locations',
+    'categories',
+  ].includes(tab);
 
   const sidebarItems = [
     { id: 'home', label: t('navHome'), icon: Home },
@@ -739,9 +779,7 @@ export default function App() {
           {sidebarItems.map((item) => {
             const Icon = item.icon;
             const isActive =
-              tab === item.id ||
-              (item.id === 'settings' &&
-                ['reminders', 'vehicles', 'stations', 'locations'].includes(tab));
+              tab === item.id || (item.id === 'settings' && isProfileSection);
             return (
               <button
                 key={item.id}
@@ -779,41 +817,43 @@ export default function App() {
               <img src={appLogoSrc} alt="DriveLog" />
             </button>
 
-            <div className="topbar-search">
-              <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-              <input
-                id="topbar-search-input"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSearchQuery(val);
-                  if (val.trim() && tab !== 'log') {
-                    setRemindersOpen(false);
-                    setTab('log');
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && tab !== 'log') {
-                    setRemindersOpen(false);
-                    setTab('log');
-                  }
-                }}
-                placeholder={t('searchPlaceholder')}
-                aria-label={t('searchPlaceholder')}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  id="topbar-search-clear-btn"
-                  className="topbar-search-clear"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
+            {!isProfileSection && (
+              <div className="topbar-search">
+                <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                <input
+                  id="topbar-search-input"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (val.trim() && tab !== 'log') {
+                      setRemindersOpen(false);
+                      setTab('log');
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && tab !== 'log') {
+                      setRemindersOpen(false);
+                      setTab('log');
+                    }
+                  }}
+                  placeholder={t('searchPlaceholder')}
+                  aria-label={t('searchPlaceholder')}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    id="topbar-search-clear-btn"
+                    className="topbar-search-clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="topbar-actions" style={{ position: 'relative' }}>
@@ -1013,6 +1053,16 @@ export default function App() {
               />
             )}
 
+            {tab === 'categories' && (
+              <CategoriesView
+                customCategories={settings.categories || null}
+                lang={lang}
+                t={t}
+                onBack={() => setTab('settings')}
+                onSaveCategories={(nextCategories) => handleUpdateSetting('categories', nextCategories)}
+              />
+            )}
+
             {tab === 'settings' && (
               <SettingsView
                 vehicles={vehicles}
@@ -1027,7 +1077,7 @@ export default function App() {
                 onOpenVehicles={() => setTab('vehicles')}
                 onOpenReminders={() => setTab('reminders')}
                 onOpenPlaces={(kind) => setTab(kind === 'station' ? 'stations' : 'locations')}
-                onOpenCategories={() => setCategoriesManagerOpen(true)}
+                onOpenCategories={() => setTab('categories')}
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => setCloudSyncOpen(true)}
                 onUpdateSetting={handleUpdateSetting}
@@ -1080,10 +1130,10 @@ export default function App() {
         </button>
         <button
           id="nav-profile-btn"
-          className={`nav-item ${['settings', 'reminders', 'vehicles', 'stations', 'locations'].includes(tab) ? 'active' : ''}`}
+          className={`nav-item ${isProfileSection ? 'active' : ''}`}
           onClick={() => setTab('settings')}
         >
-          <User size={21} strokeWidth={['settings', 'reminders', 'vehicles', 'stations', 'locations'].includes(tab) ? 2.5 : 1.85} />
+          <User size={21} strokeWidth={isProfileSection ? 2.5 : 1.85} />
           <span>{t('navProfile')}</span>
           {overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}
         </button>
@@ -1120,6 +1170,7 @@ export default function App() {
           onDeletePlace={handleDeletePlace}
           onSyncHistoryPlaces={handleSyncHistoryPlaces}
           onSaveCategories={(next) => handleUpdateSetting('categories', next)}
+          onSaveHiddenPlatforms={(next) => handleUpdateSetting('hiddenIncomePlatforms', next)}
           onClose={() => setFormState(null)}
         />
       )}
@@ -1136,16 +1187,6 @@ export default function App() {
           onDeletePlace={handleDeletePlace}
           onSyncHistory={handleSyncHistoryPlaces}
           onClose={() => setPlaceFormModal(null)}
-        />
-      )}
-
-      {categoriesManagerOpen && (
-        <CategoriesManagerModal
-          customCategories={settings.categories || null}
-          lang={lang}
-          t={t}
-          onSaveCategories={(nextCategories) => handleUpdateSetting('categories', nextCategories)}
-          onClose={() => setCategoriesManagerOpen(false)}
         />
       )}
 

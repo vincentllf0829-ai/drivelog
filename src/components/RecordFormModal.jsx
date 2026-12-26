@@ -63,6 +63,7 @@ export default function RecordFormModal({
   onDeletePlace,
   onSyncHistoryPlaces,
   onSaveCategories,
+  onSaveHiddenPlatforms,
   onClose,
 }) {
   const isEdit = Boolean(initialRecord?.id);
@@ -246,6 +247,65 @@ export default function RecordFormModal({
     [incomePlatforms]
   );
 
+  // Remember which platform cards user dismissed via "×" (persisted in settings.hiddenIncomePlatforms)
+  const [hiddenPlatformIds, setHiddenPlatformIds] = useState(() =>
+    Array.isArray(settings.hiddenIncomePlatforms) ? settings.hiddenIncomePlatforms : []
+  );
+
+  // Platforms already present in the edited record stay visible so historical amounts are never hidden
+  const initialIncomePlatformIds = useMemo(() => {
+    const s = new Set();
+    if (recordType === 'income' && initialRecord) {
+      if (Array.isArray(initialRecord.breakdown)) {
+        initialRecord.breakdown.forEach((it) => {
+          if (it?.platform && Number(it.amount) > 0) s.add(it.platform);
+        });
+      } else if (initialRecord.platform && initialRecord.platform !== 'combined') {
+        s.add(initialRecord.platform);
+      }
+    }
+    return s;
+  }, [recordType, initialRecord]);
+
+  const visibleRidePlatforms = useMemo(
+    () =>
+      ridePlatforms.filter(
+        (p) => !hiddenPlatformIds.includes(p.id) || initialIncomePlatformIds.has(p.id)
+      ),
+    [ridePlatforms, hiddenPlatformIds, initialIncomePlatformIds]
+  );
+
+  const hiddenRidePlatforms = useMemo(
+    () =>
+      ridePlatforms.filter(
+        (p) => hiddenPlatformIds.includes(p.id) && !initialIncomePlatformIds.has(p.id)
+      ),
+    [ridePlatforms, hiddenPlatformIds, initialIncomePlatformIds]
+  );
+
+  const handleHidePlatform = (platId) => {
+    // Clear draft inputs for dismissed card so hidden values aren't silently included in total
+    updateIncomeEntry(platId, { amount: '', trips: '', hours: '', label: '' });
+    clearErrors('incomeAny', `trips_${platId}`);
+    const nextHidden = Array.from(new Set([...hiddenPlatformIds, platId]));
+    setHiddenPlatformIds(nextHidden);
+    onSaveHiddenPlatforms?.(nextHidden);
+    setIncomeSlideIdx((prev) => Math.max(0, Math.min(prev, Math.max(0, visibleRidePlatforms.length - 1))));
+  };
+
+  const handleRestorePlatform = (platId) => {
+    const nextHidden = hiddenPlatformIds.filter((id) => id !== platId);
+    setHiddenPlatformIds(nextHidden);
+    onSaveHiddenPlatforms?.(nextHidden);
+    const nextList = ridePlatforms.filter(
+      (p) => !nextHidden.includes(p.id) || initialIncomePlatformIds.has(p.id)
+    );
+    const targetIdx = nextList.findIndex((p) => p.id === platId);
+    if (targetIdx >= 0) {
+      setTimeout(() => scrollIncomeSlide(targetIdx), 70);
+    }
+  };
+
   const extraPlatforms = useMemo(
     () => incomePlatforms.filter((p) => isNonTripIncomePlatform(p.id)),
     [incomePlatforms]
@@ -332,7 +392,10 @@ export default function RecordFormModal({
     setCustomPlatError('');
     setAddingCustomPlat(false);
     // Scroll to the newly added slide after render
-    const newIdx = nextRide.length - 1;
+    const nextVisible = nextRide.filter(
+      (p) => !hiddenPlatformIds.includes(p.id) || p.id === newId
+    );
+    const newIdx = Math.max(0, nextVisible.length - 1);
     setTimeout(() => scrollIncomeSlide(newIdx), 80);
   };
 
@@ -1270,7 +1333,7 @@ export default function RecordFormModal({
                   ref={incomeCarouselRef}
                   onScroll={handleIncomeCarouselScroll}
                 >
-                  {ridePlatforms.map((p) => {
+                  {visibleRidePlatforms.map((p) => {
                     const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
                     const amtNum = parseFloat(row.amount) || 0;
                     const active = amtNum > 0;
@@ -1293,14 +1356,26 @@ export default function RecordFormModal({
                             />
                             <span>{platName}</span>
                           </span>
-                          {active && (
-                            <span
-                              className="income-platform-badge num"
-                              style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                            {active && (
+                              <span
+                                className="income-platform-badge num"
+                                style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                              >
+                                +{currency} {amtNum.toFixed(2)}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              id={`income-hide-${p.id}`}
+                              className="income-plat-close-btn"
+                              onClick={() => handleHidePlatform(p.id)}
+                              aria-label={lang === 'en' ? `Hide ${platName}` : `隐藏 ${platName}`}
+                              title={lang === 'en' ? 'Hide card (keeps category)' : '隐藏此卡片（不影响分类）'}
                             >
-                              +{currency} {amtNum.toFixed(2)}
-                            </span>
-                          )}
+                              <X size={13} strokeWidth={2.4} />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="income-platform-inputs-2">
@@ -1347,13 +1422,38 @@ export default function RecordFormModal({
                     );
                   })}
 
-                  {/* Tail Card: + Add Custom Platform */}
+                  {/* Tail Card: Restore Hidden Platforms + Add Custom Platform */}
                   <div
                     id="income-add-custom-platform-card"
                     className={`income-platform-slide income-platform-add-card ${addingCustomPlat ? 'editing' : ''}`}
                   >
                     {addingCustomPlat ? (
                       <div className="income-add-custom-form">
+                        {hiddenRidePlatforms.length > 0 && (
+                          <div className="income-restore-chips" id="income-restore-chips">
+                            {hiddenRidePlatforms.map((hp) => {
+                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
+                              return (
+                                <button
+                                  key={hp.id}
+                                  type="button"
+                                  id={`income-restore-${hp.id}`}
+                                  className="income-restore-chip"
+                                  onClick={() => {
+                                    handleRestorePlatform(hp.id);
+                                    setAddingCustomPlat(false);
+                                  }}
+                                >
+                                  <span
+                                    className="income-platform-dot"
+                                    style={{ background: hp.color || 'var(--accent)' }}
+                                  />
+                                  <span>+ {hpName}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                         <div className="income-platform-head">
                           <span className="income-platform-label">{t('addCustomPlatformTitle')}</span>
                         </div>
@@ -1400,24 +1500,48 @@ export default function RecordFormModal({
                         </div>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        id="income-add-custom-platform-btn"
-                        className="income-add-custom-trigger"
-                        onClick={() => setAddingCustomPlat(true)}
-                      >
-                        <span className="income-add-custom-icon">
-                          <Plus size={18} strokeWidth={2.5} />
-                        </span>
-                        <span className="income-add-custom-title">{t('addCustomPlatform')}</span>
-                      </button>
+                      <div className="income-tail-idle">
+                        {hiddenRidePlatforms.length > 0 && (
+                          <div className="income-restore-chips" id="income-restore-chips-idle">
+                            {hiddenRidePlatforms.map((hp) => {
+                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
+                              return (
+                                <button
+                                  key={hp.id}
+                                  type="button"
+                                  id={`income-restore-${hp.id}`}
+                                  className="income-restore-chip"
+                                  onClick={() => handleRestorePlatform(hp.id)}
+                                >
+                                  <span
+                                    className="income-platform-dot"
+                                    style={{ background: hp.color || 'var(--accent)' }}
+                                  />
+                                  <span>+ {hpName}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          id="income-add-custom-platform-btn"
+                          className={`income-add-custom-trigger ${hiddenRidePlatforms.length > 0 ? 'compact' : ''}`}
+                          onClick={() => setAddingCustomPlat(true)}
+                        >
+                          <span className="income-add-custom-icon">
+                            <Plus size={16} strokeWidth={2.5} />
+                          </span>
+                          <span className="income-add-custom-title">{t('addCustomPlatform')}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
 
                 {/* Pagination Dots */}
                 <div className="income-carousel-dots" role="tablist" aria-label={t('platform')}>
-                  {ridePlatforms.map((p, idx) => (
+                  {visibleRidePlatforms.map((p, idx) => (
                     <button
                       key={p.id}
                       type="button"
@@ -1431,18 +1555,18 @@ export default function RecordFormModal({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={incomeSlideIdx === ridePlatforms.length}
+                    aria-selected={incomeSlideIdx === visibleRidePlatforms.length}
                     aria-label={t('addCustomPlatform')}
-                    className={`hero-dot add ${incomeSlideIdx === ridePlatforms.length ? 'active' : ''}`}
-                    onClick={() => scrollIncomeSlide(ridePlatforms.length)}
+                    className={`hero-dot add ${incomeSlideIdx === visibleRidePlatforms.length ? 'active' : ''}`}
+                    onClick={() => scrollIncomeSlide(visibleRidePlatforms.length)}
                   >
                     <Plus size={9} strokeWidth={3} />
                   </button>
                 </div>
               </div>
 
-              {/* Bonus / Tips & Other Income stacked below platform carousel */}
-              <div className="income-platform-stack" id="income-extra-stack">
+              {/* Bonus / Tips & Other Income side by side on ONE row below platform carousel */}
+              <div className="income-extra-grid" id="income-extra-stack">
                 {extraPlatforms.map((p) => {
                   const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
                   const isOther = p.id === getOtherCategoryId('income');
@@ -1454,44 +1578,51 @@ export default function RecordFormModal({
                     <div
                       key={p.id}
                       id={`income-row-${p.id}`}
-                      className={`income-platform-card ${active ? 'active' : ''}`}
+                      className={`income-platform-card income-extra-card ${active ? 'active' : ''}`}
                       style={active ? { borderColor: p.color } : undefined}
                     >
                       <div className="income-platform-head">
-                        <span className="income-platform-label">
+                        <span className="income-platform-label" style={{ minWidth: 0 }}>
                           <span
                             className="income-platform-dot"
                             style={{ background: p.color || 'var(--accent)' }}
                           />
-                          <span>{platName}</span>
-                          {p.id === 'bonus' && (
-                            <span className="income-optional-badge">{t('optionalLabel')}</span>
-                          )}
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {platName}
+                          </span>
                         </span>
+                        {p.id === 'bonus' && !active && (
+                          <span className="income-optional-badge">{t('optionalLabel')}</span>
+                        )}
                         {active && (
                           <span
                             className="income-platform-badge num"
-                            style={{ color: p.color || 'var(--income)', background: p.bg || 'var(--income-soft)' }}
+                            style={{
+                              color: p.color || 'var(--income)',
+                              background: p.bg || 'var(--income-soft)',
+                              fontSize: 10.5,
+                              padding: '1px 6px',
+                            }}
                           >
-                            +{currency} {amtNum.toFixed(2)}
+                            +{amtNum.toFixed(0)}
                           </span>
                         )}
                       </div>
 
-                      <div className={isOther ? 'field-grid-2' : ''}>
+                      <div className="income-extra-fields">
                         {isOther && (
                           <div className="field">
-                            <label className="field-label">{t('customOtherName')}</label>
                             <input
                               id={`income-label-${p.id}`}
                               className="input input-compact"
                               value={row.label}
                               onChange={(e) => updateIncomeEntry(p.id, { label: e.target.value })}
                               placeholder={t('customOtherNamePh')}
+                              aria-label={t('customOtherName')}
                             />
                           </div>
                         )}
-                        <div className="field">
+                        <div className="field" style={{ marginTop: 'auto' }}>
                           <label className="field-label">
                             {t('netAmount')} ({currency})
                           </label>

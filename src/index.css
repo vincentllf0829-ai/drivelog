@@ -5412,6 +5412,100 @@ input[type='time']::-webkit-datetime-edit {
   gap: 6px;
 }
 
+/* Income Platform Card Hide × Button */
+.income-plat-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.income-plat-close-btn:hover,
+.income-plat-close-btn:active {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* Tail Card: Hidden Platform Restore Chips */
+.income-tail-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+}
+
+.income-restore-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+
+.income-restore-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.income-restore-chip:hover,
+.income-restore-chip:active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.income-add-custom-trigger.compact {
+  min-height: 36px;
+  flex-direction: row;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.income-add-custom-trigger.compact .income-add-custom-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Bonus / Tips & Other Income Side-by-Side 2-Column Row */
+.income-extra-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.income-extra-card {
+  padding: 10px;
+  min-width: 0;
+  height: 100%;
+}
+
+.income-extra-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
 
 
 
