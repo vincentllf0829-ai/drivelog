@@ -750,6 +750,34 @@ export default function RecordFormModal({
             </div>
           )}
 
+          {/* Income: online hours & today distance directly below Date */}
+          {recordType === 'income' && (
+            <div className="field-grid-2" id="income-hours-distance-row">
+              <div className="field">
+                <label className="field-label">{t('totalOnlineHours')}</label>
+                <DurationPickerField
+                  id="income-total-hours-picker"
+                  value={totalIncomeHours}
+                  lang={lang}
+                  onChange={setTotalIncomeHours}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">{t('todayDistance')}</label>
+                <input
+                  id="income-today-distance-input"
+                  type="number"
+                  step="0.1"
+                  inputMode="decimal"
+                  className="input num"
+                  value={todayDistance}
+                  onChange={(e) => setTodayDistance(e.target.value)}
+                  placeholder="180"
+                />
+              </div>
+            </div>
+          )}
+
           {/* REFUEL FORM */}
           {recordType === 'refuel' && (
             <>
@@ -1251,32 +1279,6 @@ export default function RecordFormModal({
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* Merged total online hours (left) & today distance (right) below summary */}
-              <div className="field-grid-2" id="income-hours-distance-row">
-                <div className="field">
-                  <label className="field-label">{t('totalOnlineHours')}</label>
-                  <DurationPickerField
-                    id="income-total-hours-picker"
-                    value={totalIncomeHours}
-                    lang={lang}
-                    onChange={setTotalIncomeHours}
-                  />
-                </div>
-                <div className="field">
-                  <label className="field-label">{t('todayDistance')}</label>
-                  <input
-                    id="income-today-distance-input"
-                    type="number"
-                    step="0.1"
-                    inputMode="decimal"
-                    className="input num"
-                    value={todayDistance}
-                    onChange={(e) => setTodayDistance(e.target.value)}
-                    placeholder="180"
-                  />
-                </div>
               </div>
             </>
           )}

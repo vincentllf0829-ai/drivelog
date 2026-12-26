@@ -349,15 +349,15 @@ export default function TimelineView({
                         <div className="record-main">
                           <div className="record-title">
                             <span>{r.station || t('typeRefuel')}</span>
+                            {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
+                          </div>
+                          <div className="record-meta num" style={{ gap: 5 }}>
                             <span className={`tag fuel compact-tag ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
                             {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
                             {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
-                            {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
                           </div>
-                          <div className="record-meta num">
-                            <span className="nowrap">{formatNumber(r.odometer)} km</span>
-                            <span className="nowrap">{Number(r.liters).toFixed(1)} L</span>
-                            <span className="nowrap">@{Number(r.pricePerLiter).toFixed(2)}</span>
+                          <div className="record-meta num" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                            <span>{`${Math.round(Number(r.odometer) || 0)}km · ${Number(r.liters).toFixed(1)}L · @${Number(r.pricePerLiter).toFixed(2)}`}</span>
                           </div>
                         </div>
                         <div className="record-right">
