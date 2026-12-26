@@ -952,7 +952,6 @@ export default function App() {
                   });
                   setTab('log');
                 }}
-                onQuickAdd={(type) => setFormState({ type, record: null })}
                 onEditRecord={(type, record) => setFormState({ type, record })}
                 onSelectVehicle={handleSelectVehicle}
                 onEditVehicle={(v) => setVehicleModal({ vehicle: v })}
@@ -980,7 +979,6 @@ export default function App() {
 
             {tab === 'stats' && (
               <AnalyticsView
-                refuels={vRefuels}
                 refuelStats={refuelStats}
                 expenses={vExpenses}
                 incomes={vIncomes}
@@ -1034,7 +1032,6 @@ export default function App() {
                         .filter((e) => e.vendor && e.vendor.trim())
                         .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
                 }
-                lang={lang}
                 t={t}
                 onBack={() => setTab('settings')}
                 onAddPlace={(prefillName) =>

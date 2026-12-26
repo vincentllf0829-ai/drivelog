@@ -73,13 +73,6 @@ export function isGenericStationName(name = '') {
   return ['petronas', 'shell', 'petron', 'caltex', 'bhpetrol', 'bhp', 'other'].includes(s);
 }
 
-const STATION_INITIAL_MAP = {
-  s: 'Shell',
-  p: 'Petronas',
-  c: 'Caltex',
-  b: 'BHPetrol',
-};
-
 export const QUICK_STATION_PREFIXES = [
   'Petronas',
   'Shell',
@@ -87,44 +80,6 @@ export const QUICK_STATION_PREFIXES = [
   'Caltex',
   'BHPetrol',
 ];
-
-/**
- * When typing the first letter of a fuel station brand into an empty field
- * (e.g. "s" or "S"), auto-expand to "Shell - " so user can type the area name.
- * Never triggers while deleting/backspacing or after text already exists.
- */
-export function expandStationBrandPrefix(nextValue = '', prevValue = '') {
-  const prev = String(prevValue || '');
-  const next = String(nextValue || '');
-  if (prev.trim().length > 0) return null;
-  if (next.length !== 1) return null;
-  const brand = STATION_INITIAL_MAP[next.toLowerCase()];
-  if (!brand) return null;
-  return `${brand} - `;
-}
-
-/**
- * Swap or insert a station brand prefix while preserving any typed area name.
- */
-export function swapStationBrandPrefix(currentValue = '', brandName = '') {
-  const brand = String(brandName || '').trim();
-  if (!brand) return String(currentValue || '');
-  const cur = String(currentValue || '').trim();
-  if (!cur) return `${brand} - `;
-
-  const m = cur.match(/^(.+?)\s*-\s*(.*)$/);
-  if (m) {
-    const head = m[1].trim();
-    const rest = m[2].trim();
-    if (isGenericStationName(head) || detectStationBrand(head)) {
-      return rest ? `${brand} - ${rest}` : `${brand} - `;
-    }
-  }
-  if (isGenericStationName(cur) || cur.length === 1) {
-    return `${brand} - `;
-  }
-  return `${brand} - ${cur}`;
-}
 
 /**
  * Split a combined station name like "Shell - Jalan Persisiran Perling"

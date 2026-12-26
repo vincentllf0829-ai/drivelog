@@ -8,7 +8,6 @@ export default function PlacesView({
   kind = 'station', // 'station' | 'location'
   places = [],
   historySuggestions = [],
-  lang = 'zh',
   t,
   onBack,
   onAddPlace,

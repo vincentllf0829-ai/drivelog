@@ -44,7 +44,6 @@ const CHART_COLORS = [
 ];
 
 export default function AnalyticsView({
-  refuels,
   refuelStats,
   expenses,
   incomes,

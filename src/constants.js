@@ -18,15 +18,6 @@ export function getFuelTagClass(fuelType = '') {
   return '';
 }
 
-export const GAS_STATIONS = [
-  'Petronas',
-  'Shell',
-  'Petron',
-  'Caltex',
-  'BHPetrol',
-  'Other',
-];
-
 export const EXPENSE_CATEGORIES = [
   { id: 'toll', zh: '过路费 / Toll', en: 'Toll / TNG', color: '#2563EB' },
   { id: 'parking', zh: '停车费', en: 'Parking', color: '#0EA5E9' },
@@ -228,10 +219,5 @@ export function getIncomeRecordTitle(record, lang = 'zh', customCategories = nul
 
 export function getReminderTypeLabel(id, lang = 'zh') {
   const found = REMINDER_TYPES.find((r) => r.id === id);
-  return found ? (lang === 'en' ? found.en : found.zh) : id;
-}
-
-export function getPaymentLabel(id, lang = 'zh') {
-  const found = PAYMENT_METHODS.find((p) => p.id === id);
   return found ? (lang === 'en' ? found.en : found.zh) : id;
 }
