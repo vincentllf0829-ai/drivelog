@@ -1509,27 +1509,28 @@ button {
 }
 
 .tag.fuel.fuel-ron95 {
-  background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
-  color: #422006;
-  border: 1px solid rgba(161, 98, 7, 0.2);
+  background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 1.5px rgba(120, 53, 15, 0.38);
+  border: 1px solid rgba(180, 83, 9, 0.16);
 }
 
 .tag.fuel.fuel-ron97 {
   background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
   color: #ffffff;
+  text-shadow: 0 1px 1.5px rgba(20, 83, 45, 0.32);
 }
 
 .tag.fuel.fuel-ron100 {
-  background: linear-gradient(110deg, #64748b 0%, #cbd5e1 46%, #dc2626 54%, #991b1b 100%);
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  text-shadow: 0 1px 1.5px rgba(127, 29, 29, 0.35);
 }
 
 .tag.fuel.fuel-diesel {
-  background: linear-gradient(110deg, #0f172a 0%, #1e293b 46%, #1d4ed8 54%, #2563eb 100%);
+  background: linear-gradient(135deg, #334155 0%, #09090b 100%);
   color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.18);
+  border: 1px solid rgba(15, 23, 42, 0.2);
 }
 
 .tag.income {

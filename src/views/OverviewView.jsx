@@ -558,19 +558,19 @@ export default function OverviewView({
                     <div className="record-main">
                       <div className="record-title">
                         <span>{r.station || t('typeRefuel')}</span>
-                        <span className={`tag fuel ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
                         {r.station && (
                           <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
                         )}
-                        {r.fullTank === false && <span className="tag">{t('partialFill')}</span>}
                         {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                      </div>
+                      <div className="record-meta num" style={{ gap: 5, marginTop: 2 }}>
+                        <span className={`tag fuel compact-tag ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
+                        {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
                       </div>
                       <div className="record-meta num">
                         <span>{r.date}</span>
                         <span>·</span>
-                        <span>{formatNumber(r.odometer)} km</span>
-                        <span>·</span>
-                        <span>{Number(r.liters).toFixed(1)} L</span>
+                        <span>{`${Math.round(Number(r.odometer) || 0)}km · ${Number(r.liters).toFixed(1)}L`}</span>
                       </div>
                     </div>
                     <div className="record-right">
