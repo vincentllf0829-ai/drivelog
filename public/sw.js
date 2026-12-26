@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drivelog-shell-v46';
+const CACHE_NAME = 'drivelog-shell-v47';
 const APP_SHELL = [
   './',
   './index.html',
