@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drivelog-shell-v44';
+const CACHE_NAME = 'drivelog-shell-v45';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,9 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
+  './icons/favicon-light-32.png',
+  './icons/logo-light.png',
+  './icons/logo-dark.png',
 ];
 
 self.addEventListener('install', (event) => {

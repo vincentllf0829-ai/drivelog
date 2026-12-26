@@ -180,18 +180,55 @@ button {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 11px;
   overflow: hidden;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-xs);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+[data-theme='dark'] .brand-mark {
+  background: #111820;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .brand-mark img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  display: block;
+}
+
+.splash-logo {
+  width: 68px;
+  height: 68px;
+  padding: 8px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme='dark'] .splash-logo {
+  background: #111820;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.splash-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
 }
 
