@@ -310,8 +310,35 @@ export default function App() {
     await handleUpdateSetting('activeVehicleId', id);
   };
 
+  const handleMoveVehicle = async (idx, delta) => {
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= vehicles.length) return;
+    const next = [...vehicles];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    const stamped = next.map((v, i) => ({ ...v, sortOrder: i }));
+    setVehicles(stamped);
+    await putMany('vehicles', stamped);
+    maybeAutoSyncCloud();
+  };
+
   const handleSaveVehicle = async (vehicle, expiryDates = {}) => {
-    await putItem('vehicles', vehicle);
+    const isExisting = vehicles.some((v) => v.id === vehicle.id);
+    const existingObj = isExisting ? vehicles.find((v) => v.id === vehicle.id) : null;
+    const maxOrder = vehicles.reduce(
+      (m, v, i) => Math.max(m, typeof v.sortOrder === 'number' ? v.sortOrder : i),
+      -1
+    );
+    const withOrder = {
+      ...vehicle,
+      sortOrder:
+        typeof existingObj?.sortOrder === 'number'
+          ? existingObj.sortOrder
+          : typeof vehicle.sortOrder === 'number'
+          ? vehicle.sortOrder
+          : maxOrder + 1,
+    };
+    await putItem('vehicles', withOrder);
     const autoSpecs = [
       { type: 'road_tax', date: expiryDates.roadTaxDate, title: t('remRoadTaxTitle') },
       { type: 'insurance', date: expiryDates.insuranceDate, title: t('remInsuranceTitle') },
@@ -1089,6 +1116,7 @@ export default function App() {
             setVehiclesManagerOpen(false);
             setVehicleModal({ vehicle });
           }}
+          onMoveVehicle={handleMoveVehicle}
           onClose={() => setVehiclesManagerOpen(false)}
         />
       )}

@@ -1,4 +1,4 @@
-import { Plus, Pencil, X } from 'lucide-react';
+import { Plus, Pencil, X, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatVehicleDisplayName } from '../data/carBrands';
 import BrandLogo from './BrandLogo';
 
@@ -9,6 +9,7 @@ export default function VehiclesManagerModal({
   onSelectVehicle,
   onAddVehicle,
   onEditVehicle,
+  onMoveVehicle,
   onClose,
 }) {
   return (
@@ -37,29 +38,79 @@ export default function VehiclesManagerModal({
 
         <div className="modal-body">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {vehicles.map((v) => {
+            {vehicles.map((v, idx) => {
               const isActive = v.id === activeVehicleId;
               const displayName = formatVehicleDisplayName(v);
+              const isFirst = idx === 0;
+              const isLast = idx === vehicles.length - 1;
               return (
                 <div
                   key={v.id}
+                  data-vehicle-order-idx={idx}
                   className={`profile-vehicle-row ${isActive ? 'active' : ''}`}
                   style={{
                     border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
-                    padding: '11px 12px',
+                    padding: '10px 10px',
+                    gap: 9,
                   }}
                   onClick={() => onSelectVehicle(v.id)}
                 >
-                  <BrandLogo brand={v.brand || v.name} size={42} />
+                  <BrandLogo brand={v.brand || v.name} size={38} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                      <span className="profile-vehicle-name">{displayName}</span>
-                      {isActive && <span className="tag accent">{t('activeBadge')}</span>}
+                      <span
+                        className="profile-vehicle-name"
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
+                      >
+                        {displayName}
+                      </span>
+                      {isActive && (
+                        <span
+                          className="tag accent compact-tag"
+                          style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                        >
+                          {t('activeBadge')}
+                        </span>
+                      )}
                     </div>
                     <div className="profile-vehicle-sub num">
                       {[v.plate, v.year, v.fuelType].filter(Boolean).join(' · ')}
                     </div>
                   </div>
+                  {vehicles.length > 1 && onMoveVehicle && (
+                    <div
+                      className="vehicle-reorder-btns"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        id={`vehicle-move-up-${idx}`}
+                        className="vehicle-order-btn"
+                        disabled={isFirst}
+                        onClick={() => onMoveVehicle(idx, -1)}
+                        aria-label="上移"
+                        title="上移"
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        id={`vehicle-move-down-${idx}`}
+                        className="vehicle-order-btn"
+                        disabled={isLast}
+                        onClick={() => onMoveVehicle(idx, 1)}
+                        aria-label="下移"
+                        title="下移"
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="icon-btn"
@@ -68,9 +119,9 @@ export default function VehiclesManagerModal({
                       onEditVehicle(v);
                     }}
                     aria-label={t('editVehicle')}
-                    style={{ width: 34, height: 34 }}
+                    style={{ width: 32, height: 32, flexShrink: 0 }}
                   >
-                    <Pencil size={16} />
+                    <Pencil size={15} />
                   </button>
                 </div>
               );
