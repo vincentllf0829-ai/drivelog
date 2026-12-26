@@ -5176,6 +5176,65 @@ input[type='time']::-webkit-datetime-edit {
   white-space: nowrap;
 }
 
+.kpi-3-stat-val.kpi-eco-min {
+  color: var(--danger);
+}
+
+.kpi-3-stat-val.kpi-eco-max {
+  color: var(--income);
+}
+
+/* 2x2 KPI Summary Quad Grid inside Carousel */
+.kpi-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kpi-card-quad {
+  padding: 13px 13px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.kpi-quad-value {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-quad-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.kpi-quad-sub {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.kpi-card-quad .kpi-3-stat-label {
+  font-size: 10px;
+}
+
+.kpi-card-quad .kpi-3-stat-val {
+  font-size: 11.5px;
+}
+
 .cashflow-carousel {
   display: flex;
   gap: 12px;

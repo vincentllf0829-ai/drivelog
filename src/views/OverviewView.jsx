@@ -493,46 +493,8 @@ export default function OverviewView({
         </button>
       )}
 
-      {/* KPI Section: Avg Economy Card + Sliding Toggle + Single-Row 3-Card Carousel */}
+      {/* KPI Summary Cards Section: Sliding Toggle + 2x2 Swipeable Carousel */}
       <div className="kpi-section-sync" key={activeVehicle?.id}>
-        <button
-          type="button"
-          id="kpi-avg-economy-card"
-          className="kpi-card kpi-card-btn kpi-card-wide"
-          onClick={() =>
-            onOpenFilteredLog?.({
-              type: 'refuel',
-              period: 'this_month',
-              customStart: '',
-              customEnd: '',
-              hasReceipt: false,
-            })
-          }
-        >
-          <div className="kpi-top">
-            <span className="kpi-label">{t('avgEconomy')}</span>
-            <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <Gauge size={15} />
-            </span>
-          </div>
-          <div className="kpi-value num">
-            {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-              {unitLabel}
-            </span>
-          </div>
-          <div className="kpi-sub kpi-sub-split num">
-            <span className="kpi-eco-min">
-              {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}{' '}
-              {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
-            </span>
-            <span className="kpi-eco-max">
-              {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}{' '}
-              {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
-            </span>
-          </div>
-        </button>
-
         <div className="cashflow-period-bar">
           <span className="cashflow-range-label num">
             {cashflowPeriod === 'week' ? weekRangeLabel : monthRangeLabel}
@@ -572,7 +534,7 @@ export default function OverviewView({
           </div>
         </div>
 
-        {/* 2-Slide Swipeable Cashflow Carousel (Expense | Income | Net all on ONE row) */}
+        {/* 2-Slide Swipeable 2x2 KPI Summary Carousel */}
         <div
           className="cashflow-carousel"
           id="overview-cashflow-carousel"
@@ -585,12 +547,18 @@ export default function OverviewView({
               filterPeriod: 'this_month',
               stats: monthStats,
               idPrefix: 'kpi-month',
+              expLabel: t('monthExpense'),
+              incLabel: t('monthIncome'),
+              netLabel: t('monthNet'),
             },
             {
               key: 'week',
               filterPeriod: 'this_week',
               stats: weekStats,
               idPrefix: 'kpi-week',
+              expLabel: t('weekExpense'),
+              incLabel: t('weekIncome'),
+              netLabel: t('weekNet'),
             },
           ].map((slide) => {
             const formattedHours = formatDuration(slide.stats.incHours) || '0h';
@@ -600,12 +568,57 @@ export default function OverviewView({
                 : '—';
             return (
               <div key={slide.key} className="cashflow-slide" data-period={slide.key}>
-                <div className="kpi-grid-3">
-                  {/* Expense Card */}
+                <div className="kpi-grid-2x2">
+                  {/* 1. Avg Economy Card */}
+                  <button
+                    type="button"
+                    id={slide.key === 'month' ? 'kpi-avg-economy-card' : 'kpi-week-economy-card'}
+                    className="kpi-card kpi-card-btn kpi-card-quad"
+                    onClick={() =>
+                      onOpenFilteredLog?.({
+                        type: 'refuel',
+                        period: slide.filterPeriod,
+                        customStart: '',
+                        customEnd: '',
+                        hasReceipt: false,
+                      })
+                    }
+                  >
+                    <div className="kpi-top">
+                      <span className="kpi-label">{t('avgEconomy')}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <Gauge size={14} />
+                      </span>
+                    </div>
+                    <div className="kpi-value kpi-quad-value num">
+                      {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
+                      <span className="kpi-quad-unit">{unitLabel}</span>
+                    </div>
+                    <div className="kpi-quad-sub num">
+                      <div className="kpi-3-stat left">
+                        <span className="kpi-3-stat-label">
+                          {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}
+                        </span>
+                        <span className="kpi-3-stat-val kpi-eco-min">
+                          {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
+                        </span>
+                      </div>
+                      <div className="kpi-3-stat right">
+                        <span className="kpi-3-stat-label">
+                          {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}
+                        </span>
+                        <span className="kpi-3-stat-val kpi-eco-max">
+                          {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* 2. Expense Card */}
                   <button
                     type="button"
                     id={`${slide.idPrefix}-expense-card`}
-                    className="kpi-card kpi-card-btn kpi-card-3"
+                    className="kpi-card kpi-card-btn kpi-card-quad"
                     onClick={() =>
                       onOpenFilteredLog?.({
                         type: 'spend',
@@ -616,32 +629,32 @@ export default function OverviewView({
                       })
                     }
                   >
-                    <div className="kpi-top kpi-3-top">
-                      <span className="kpi-label kpi-3-label">{t('spendShort')}</span>
-                      <span className="kpi-icon kpi-3-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <Fuel size={12} />
+                    <div className="kpi-top">
+                      <span className="kpi-label">{slide.expLabel}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <Fuel size={14} />
                       </span>
                     </div>
-                    <div className="kpi-value kpi-3-value num">
+                    <div className="kpi-value kpi-quad-value num">
                       {formatMoney(slide.stats.totalSpend, currency, 0)}
                     </div>
-                    <div className="kpi-3-sub num">
+                    <div className="kpi-quad-sub num">
                       <div className="kpi-3-stat left">
                         <span className="kpi-3-stat-label">{t('fuelShort')}</span>
-                        <span className="kpi-3-stat-val">{formatNumber(Math.round(slide.stats.fuelSpend))}</span>
+                        <span className="kpi-3-stat-val">{formatMoney(slide.stats.fuelSpend, currency, 0)}</span>
                       </div>
                       <div className="kpi-3-stat right">
                         <span className="kpi-3-stat-label">{t('serviceShort')}</span>
-                        <span className="kpi-3-stat-val">{formatNumber(Math.round(slide.stats.serviceSpend))}</span>
+                        <span className="kpi-3-stat-val">{formatMoney(slide.stats.serviceSpend, currency, 0)}</span>
                       </div>
                     </div>
                   </button>
 
-                  {/* Income Card */}
+                  {/* 3. Income Card */}
                   <button
                     type="button"
                     id={`${slide.idPrefix}-income-card`}
-                    className="kpi-card kpi-card-btn kpi-card-3"
+                    className="kpi-card kpi-card-btn kpi-card-quad"
                     onClick={() =>
                       onOpenFilteredLog?.({
                         type: 'income',
@@ -652,19 +665,19 @@ export default function OverviewView({
                       })
                     }
                   >
-                    <div className="kpi-top kpi-3-top">
-                      <span className="kpi-label kpi-3-label">{t('incomeShort')}</span>
-                      <span className="kpi-icon kpi-3-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <TrendingUp size={12} />
+                    <div className="kpi-top">
+                      <span className="kpi-label">{slide.incLabel}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <TrendingUp size={14} />
                       </span>
                     </div>
                     <div
-                      className="kpi-value kpi-3-value num"
+                      className="kpi-value kpi-quad-value num"
                       style={{ color: slide.stats.incNet > 0 ? 'var(--income)' : 'var(--text)' }}
                     >
                       {formatMoney(slide.stats.incNet, currency, 0)}
                     </div>
-                    <div className="kpi-3-sub num">
+                    <div className="kpi-quad-sub num">
                       <div className="kpi-3-stat left">
                         <span className="kpi-3-stat-label">Jobs</span>
                         <span className="kpi-3-stat-val">{slide.stats.incJobs}</span>
@@ -676,11 +689,11 @@ export default function OverviewView({
                     </div>
                   </button>
 
-                  {/* Net Profit Card */}
+                  {/* 4. Net Profit Card */}
                   <button
                     type="button"
                     id={`${slide.idPrefix}-net-card`}
-                    className="kpi-card kpi-card-btn kpi-card-3"
+                    className="kpi-card kpi-card-btn kpi-card-quad"
                     onClick={() =>
                       onOpenFilteredLog?.({
                         type: 'all',
@@ -691,23 +704,23 @@ export default function OverviewView({
                       })
                     }
                   >
-                    <div className="kpi-top kpi-3-top">
-                      <span className="kpi-label kpi-3-label">{t('netShort')}</span>
-                      <span className="kpi-icon kpi-3-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        <Wallet size={12} />
+                    <div className="kpi-top">
+                      <span className="kpi-label">{slide.netLabel}</span>
+                      <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                        <Wallet size={14} />
                       </span>
                     </div>
                     <div
-                      className="kpi-value kpi-3-value num"
+                      className="kpi-value kpi-quad-value num"
                       style={{ color: slide.stats.net >= 0 ? 'var(--income)' : 'var(--danger)' }}
                     >
                       {slide.stats.net > 0 ? '+' : ''}
                       {formatMoney(slide.stats.net, currency, 0)}
                     </div>
-                    <div className="kpi-3-sub num">
+                    <div className="kpi-quad-sub num">
                       <div className="kpi-3-stat left">
                         <span className="kpi-3-stat-label">{t('distShort')}</span>
-                        <span className="kpi-3-stat-val">{formatNumber(refuelStats.totalMeasuredDistance)}</span>
+                        <span className="kpi-3-stat-val">{formatNumber(refuelStats.totalMeasuredDistance)} km</span>
                       </div>
                       <div className="kpi-3-stat right">
                         <span className="kpi-3-stat-label">{t('marginShort')}</span>
