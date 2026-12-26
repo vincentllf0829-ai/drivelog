@@ -382,7 +382,16 @@ export default function OverviewView({
                     {v.plate && <div className="plate-badge">{formatPlateNumber(v.plate)}</div>}
                     <h1 className="hero-vehicle-name">{formatVehicleDisplayName(v)}</h1>
                     <div className="hero-vehicle-meta">
-                      {[v.brand, v.year, v.fuelType].filter(Boolean).join(' · ')}
+                      {[
+                        v.brand,
+                        v.year,
+                        v.fuelType,
+                        v.tankCapacity
+                          ? `${v.tankCapacity}${v.fuelType === 'EV' ? ' kWh' : 'L'}`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </div>
                   </div>
                 </div>
@@ -501,7 +510,7 @@ export default function OverviewView({
           <div
             className="cashflow-toggle"
             role="tablist"
-            aria-label={lang === 'en' ? 'Period' : '时间范围'}
+            aria-label={lang === 'en' ? 'Period' : lang === 'ms' ? 'Tempoh' : '时间范围'}
           >
             <span
               className="cashflow-toggle-thumb"

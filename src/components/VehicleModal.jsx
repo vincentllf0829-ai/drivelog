@@ -13,6 +13,7 @@ export default function VehicleModal({
   vehicle,
   existingReminders = [],
   canDelete,
+  lang = 'zh',
   t,
   onSave,
   onDelete,
@@ -20,6 +21,7 @@ export default function VehicleModal({
 }) {
   const isEdit = Boolean(vehicle?.id);
   const initialBrand = vehicle?.brand || '';
+  const isEv = (fuel) => fuel === 'EV';
 
   const findDueDate = (type) => {
     const match = existingReminders.find((r) => !r.completed && r.type === type && r.dueDate);
@@ -33,8 +35,16 @@ export default function VehicleModal({
     Boolean(initialBrand && !findBrandByName(initialBrand))
   );
   const [year, setYear] = useState(() => vehicle?.year || new Date().getFullYear());
-  const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
-  const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
+  const [initialOdometer, setInitialOdometer] = useState(
+    isEdit && vehicle?.initialOdometer !== '' && vehicle?.initialOdometer != null
+      ? String(vehicle.initialOdometer)
+      : ''
+  );
+  const [tankCapacity, setTankCapacity] = useState(
+    isEdit && vehicle?.tankCapacity !== '' && vehicle?.tankCapacity != null
+      ? String(vehicle.tankCapacity)
+      : ''
+  );
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
   const [roadTaxDate, setRoadTaxDate] = useState(() => findDueDate('road_tax'));
   const [insuranceDate, setInsuranceDate] = useState(() => findDueDate('insurance'));
@@ -45,7 +55,9 @@ export default function VehicleModal({
   const [shaking, setShaking] = useState(false);
   const modalBodyRef = useRef(null);
 
-  const isEn = t('save') === 'Save';
+  const isEn = lang === 'en';
+  const isMs = lang === 'ms';
+  const tr = (zh, en, ms) => (isEn ? en : isMs ? ms : zh);
 
   const triggerShake = () => {
     setShaking(false);
@@ -68,16 +80,26 @@ export default function VehicleModal({
     e.preventDefault();
     const nextErrors = {};
     if (!name.trim()) {
-      nextErrors.name = isEn ? 'Enter vehicle model / name' : '请填写车辆型号';
+      nextErrors.name = tr('请填写车辆型号', 'Enter vehicle model / name', 'Sila masukkan nama / model kenderaan');
     }
     if (String(year).trim() !== '' && (Number(year) < 1900 || Number(year) > 2100)) {
-      nextErrors.year = isEn ? 'Invalid year' : '年份无效';
+      nextErrors.year = tr('年份无效', 'Invalid year', 'Tahun tidak sah');
     }
-    if (Number(initialOdometer) < 0 || !isFinite(Number(initialOdometer))) {
-      nextErrors.initialOdometer = isEn ? 'Invalid odometer' : '里程数无效';
+    const odoStr = String(initialOdometer ?? '').trim();
+    if (odoStr === '') {
+      nextErrors.initialOdometer = tr('请填写初始里程', 'Enter initial odometer', 'Sila isi odometer awal');
+    } else if (Number(odoStr) < 0 || !isFinite(Number(odoStr))) {
+      nextErrors.initialOdometer = tr('里程数无效', 'Invalid odometer', 'Bacaan odometer tidak sah');
     }
-    if (Number(tankCapacity) <= 0 || !isFinite(Number(tankCapacity))) {
-      nextErrors.tankCapacity = isEn ? 'Invalid tank capacity' : '油箱容量须大于 0';
+    const tankStr = String(tankCapacity ?? '').trim();
+    if (tankStr === '') {
+      nextErrors.tankCapacity = isEv(fuelType)
+        ? tr('请填写电池容量', 'Enter battery capacity', 'Sila isi kapasiti bateri')
+        : tr('请填写油箱容量', 'Enter tank capacity', 'Sila isi kapasiti tangki');
+    } else if (Number(tankStr) <= 0 || !isFinite(Number(tankStr))) {
+      nextErrors.tankCapacity = isEv(fuelType)
+        ? tr('电池容量须大于 0', 'Battery capacity must be > 0', 'Kapasiti bateri mesti > 0')
+        : tr('油箱容量须大于 0', 'Tank capacity must be > 0', 'Kapasiti tangki mesti > 0');
     }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -93,8 +115,8 @@ export default function VehicleModal({
         plate: plate.trim().toUpperCase(),
         brand: brand.trim(),
         year: Number(year) || new Date().getFullYear(),
-        initialOdometer: Number(initialOdometer) || 0,
-        tankCapacity: Number(tankCapacity) || 40,
+        initialOdometer: Number(odoStr),
+        tankCapacity: Number(tankStr),
         fuelType,
         color: vehicle?.color || '',
       },
@@ -127,9 +149,11 @@ export default function VehicleModal({
         <div className="modal-body" ref={modalBodyRef}>
           {errorList.length > 0 && (
             <div className="form-error-banner" id="vehicle-form-error-banner">
-              {isEn
-                ? `Please check the highlighted fields: ${errorList.join(', ')}`
-                : `请检查红框标注的内容：${errorList.join('、')}`}
+              {tr(
+                `请检查红框标注的内容：${errorList.join('、')}`,
+                `Please check the highlighted fields: ${errorList.join(', ')}`,
+                `Sila semak ruang bertanda merah: ${errorList.join(', ')}`
+              )}
             </div>
           )}
 
@@ -219,12 +243,17 @@ export default function VehicleModal({
 
           <div className="field-grid-2">
             <div className="field">
-              <label className="field-label">{t('tankCapacity')}</label>
+              <label className="field-label">
+                {isEv(fuelType) ? t('batteryCapacity') : t('tankCapacity')} *
+              </label>
               <input
                 type="number"
-                step="1"
+                step="any"
+                inputMode="decimal"
+                id="vehicle-tank-input"
                 className={`input num ${errors.tankCapacity ? 'input-error' : ''}`}
                 value={tankCapacity}
+                placeholder={isEv(fuelType) ? 'e.g. 60' : 'e.g. 40'}
                 onChange={(e) => {
                   setTankCapacity(e.target.value);
                   clearError('tankCapacity');
@@ -244,11 +273,14 @@ export default function VehicleModal({
           </div>
 
           <div className="field">
-            <label className="field-label">{t('initialOdo')}</label>
+            <label className="field-label">{t('initialOdo')} *</label>
             <input
               type="number"
+              inputMode="numeric"
+              id="vehicle-odo-input"
               className={`input num ${errors.initialOdometer ? 'input-error' : ''}`}
               value={initialOdometer}
+              placeholder="e.g. 0 / 45000"
               onChange={(e) => {
                 setInitialOdometer(e.target.value);
                 clearError('initialOdometer');
@@ -269,7 +301,7 @@ export default function VehicleModal({
                 <DatePickerField
                   id="vehicle-roadtax-date"
                   value={roadTaxDate}
-                  lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                  lang={lang}
                   allowClear
                   onChange={setRoadTaxDate}
                 />
@@ -279,7 +311,7 @@ export default function VehicleModal({
                 <DatePickerField
                   id="vehicle-insurance-date"
                   value={insuranceDate}
-                  lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                  lang={lang}
                   allowClear
                   onChange={setInsuranceDate}
                 />
@@ -290,7 +322,7 @@ export default function VehicleModal({
               <DatePickerField
                 id="vehicle-inspection-date"
                 value={inspectionDate}
-                lang={t('cancel') === 'Cancel' ? 'en' : 'zh'}
+                lang={lang}
                 allowClear
                 onChange={setInspectionDate}
               />

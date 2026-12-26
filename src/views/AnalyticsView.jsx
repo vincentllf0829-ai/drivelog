@@ -228,7 +228,13 @@ export default function AnalyticsView({
     const map = new Map();
     fRefuels.forEach((r) => {
       const hasName = Boolean(r.station && r.station.trim());
-      const st = hasName ? r.station.trim() : (lang === 'en' ? 'Unknown' : '未填写');
+      const st = hasName
+        ? r.station.trim()
+        : lang === 'en'
+          ? 'Unknown'
+          : lang === 'ms'
+            ? 'Tidak diketahui'
+            : '未填写';
       if (!map.has(st)) map.set(st, { station: st, hasName, lat: '', lng: '', mapsUrl: '', spend: 0, liters: 0, count: 0 });
       const s = map.get(st);
       s.spend += Number(r.totalCost) || 0;

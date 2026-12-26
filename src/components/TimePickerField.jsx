@@ -30,7 +30,7 @@ export default function TimePickerField({
   lang = 'zh',
   placeholder,
 }) {
-  const isEn = lang === 'en';
+  const tr = (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh);
   const [open, setOpen] = useState(false);
   const [draftH, setDraftH] = useState(() => parseTime(value).h);
   const [draftM, setDraftM] = useState(() => parseTime(value).m);
@@ -143,7 +143,7 @@ export default function TimePickerField({
   };
 
   const displayStr = value ? formatTime(parseTime(value).h, parseTime(value).m) : '';
-  const ph = placeholder || (isEn ? 'Select time' : '选择时间');
+  const ph = placeholder || tr('选择时间', 'Select time', 'Pilih masa');
 
   return (
     <>
@@ -174,7 +174,7 @@ export default function TimePickerField({
         >
           <div className="dp-dialog tp-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="tp-header">
-              <div className="tp-title">{isEn ? 'Select Time' : '选择时间'}</div>
+              <div className="tp-title">{tr('选择时间', 'Select Time', 'Pilih Masa')}</div>
               <div className="tp-preview num" id="time-picker-preview">
                 {String(draftH).padStart(2, '0')}
                 <span className="tp-colon">:</span>
@@ -183,8 +183,8 @@ export default function TimePickerField({
             </div>
 
             <div className="tp-labels">
-              <span>{isEn ? 'Hour' : '时'}</span>
-              <span>{isEn ? 'Min' : '分'}</span>
+              <span>{tr('时', 'Hour', 'Jam')}</span>
+              <span>{tr('分', 'Min', 'Min')}</span>
             </div>
 
             <div className="tp-wheel-wrap">
@@ -193,7 +193,7 @@ export default function TimePickerField({
                 className="tp-wheel-col"
                 ref={hourColRef}
                 onScroll={handleHourScroll}
-                aria-label={isEn ? 'Hour' : '小时'}
+                aria-label={tr('小时', 'Hour', 'Jam')}
               >
                 <div className="tp-wheel-spacer" />
                 {HOURS.map((h) => (
@@ -215,7 +215,7 @@ export default function TimePickerField({
                 className="tp-wheel-col"
                 ref={minColRef}
                 onScroll={handleMinScroll}
-                aria-label={isEn ? 'Minute' : '分钟'}
+                aria-label={tr('分钟', 'Minute', 'Minit')}
               >
                 <div className="tp-wheel-spacer" />
                 {MINUTES.map((m) => (
@@ -234,7 +234,7 @@ export default function TimePickerField({
 
             <div className="dp-footer tp-footer">
               <button type="button" className="dp-foot-btn ghost" onClick={handleNow}>
-                {isEn ? 'Now' : '现在'}
+                {tr('现在', 'Now', 'Sekarang')}
               </button>
               <div style={{ display: 'inline-flex', gap: 8 }}>
                 <button
@@ -242,7 +242,7 @@ export default function TimePickerField({
                   className="dp-foot-btn ghost"
                   onClick={() => setOpen(false)}
                 >
-                  {isEn ? 'Cancel' : '取消'}
+                  {tr('取消', 'Cancel', 'Batal')}
                 </button>
                 <button
                   type="button"
@@ -250,7 +250,7 @@ export default function TimePickerField({
                   className="dp-foot-btn tp-confirm-btn"
                   onClick={handleConfirm}
                 >
-                  {isEn ? 'Confirm' : '确定'}
+                  {tr('确定', 'Confirm', 'Sahkan')}
                 </button>
               </div>
             </div>

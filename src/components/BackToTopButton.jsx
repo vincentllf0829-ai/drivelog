@@ -25,8 +25,8 @@ export default function BackToTopButton({ id = 'back-to-top-btn', lang = 'zh' })
       id={id}
       className="timeline-top-btn"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      aria-label={lang === 'en' ? 'Back to top' : '返回顶部'}
-      title={lang === 'en' ? 'Back to top' : '返回顶部'}
+      aria-label={lang === 'en' ? 'Back to top' : lang === 'ms' ? 'Kembali ke atas' : '返回顶部'}
+      title={lang === 'en' ? 'Back to top' : lang === 'ms' ? 'Kembali ke atas' : '返回顶部'}
     >
       <ArrowUp size={15} strokeWidth={2.6} />
       <span>TOP</span>

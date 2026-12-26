@@ -34,7 +34,7 @@ export default function DurationPickerField({
   lang = 'zh',
   placeholder,
 }) {
-  const isEn = lang === 'en';
+  const tr = (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh);
   const [open, setOpen] = useState(false);
   const [draftH, setDraftH] = useState(() => parseDurationParts(value).h);
   const [draftMIdx, setDraftMIdx] = useState(() => parseDurationParts(value).mIdx);
@@ -151,7 +151,7 @@ export default function DurationPickerField({
       : formatDuration(draftH + (MINUTES[draftMIdx] || 0) / 60);
 
   const displayStr = formatDuration(value);
-  const ph = placeholder || (isEn ? 'Select duration' : '选择时长');
+  const ph = placeholder || tr('选择时长', 'Select duration', 'Pilih tempoh');
 
   return (
     <>
@@ -182,15 +182,15 @@ export default function DurationPickerField({
         >
           <div className="dp-dialog tp-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="tp-header">
-              <div className="tp-title">{isEn ? 'Online Duration' : '在线时长'}</div>
+              <div className="tp-title">{tr('在线时长', 'Online Duration', 'Tempoh Online')}</div>
               <div className="tp-preview num" id="duration-picker-preview">
                 {previewText}
               </div>
             </div>
 
             <div className="tp-labels">
-              <span>{isEn ? 'Hour' : '小时'}</span>
-              <span>{isEn ? 'Min' : '分钟'}</span>
+              <span>{tr('小时', 'Hour', 'Jam')}</span>
+              <span>{tr('分钟', 'Min', 'Min')}</span>
             </div>
 
             <div className="tp-wheel-wrap">
@@ -199,7 +199,7 @@ export default function DurationPickerField({
                 className="tp-wheel-col"
                 ref={hourColRef}
                 onScroll={handleHourScroll}
-                aria-label={isEn ? 'Hours' : '小时'}
+                aria-label={tr('小时', 'Hours', 'Jam')}
               >
                 <div className="tp-wheel-spacer" />
                 {HOURS.map((h) => (
@@ -221,7 +221,7 @@ export default function DurationPickerField({
                 className="tp-wheel-col"
                 ref={minColRef}
                 onScroll={handleMinScroll}
-                aria-label={isEn ? 'Minutes' : '分钟'}
+                aria-label={tr('分钟', 'Minutes', 'Minit')}
               >
                 <div className="tp-wheel-spacer" />
                 {MINUTES.map((m, idx) => (
@@ -240,7 +240,7 @@ export default function DurationPickerField({
 
             <div className="dp-footer tp-footer">
               <button type="button" className="dp-foot-btn ghost" onClick={handleClear}>
-                {isEn ? 'Clear' : '清除'}
+                {tr('清除', 'Clear', 'Padam')}
               </button>
               <div style={{ display: 'inline-flex', gap: 8 }}>
                 <button
@@ -248,7 +248,7 @@ export default function DurationPickerField({
                   className="dp-foot-btn ghost"
                   onClick={() => setOpen(false)}
                 >
-                  {isEn ? 'Cancel' : '取消'}
+                  {tr('取消', 'Cancel', 'Batal')}
                 </button>
                 <button
                   type="button"
@@ -256,7 +256,7 @@ export default function DurationPickerField({
                   className="dp-foot-btn tp-confirm-btn"
                   onClick={handleConfirm}
                 >
-                  {isEn ? 'Confirm' : '确定'}
+                  {tr('确定', 'Confirm', 'Sahkan')}
                 </button>
               </div>
             </div>

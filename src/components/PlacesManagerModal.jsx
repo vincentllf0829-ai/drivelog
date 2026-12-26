@@ -85,10 +85,14 @@ export default function PlacesManagerModal({
         isStation
           ? lang === 'en'
             ? 'Please enter the station area name'
-            : '请输入油站区域名称'
+            : lang === 'ms'
+              ? 'Sila masukkan nama kawasan stesen'
+              : '请输入油站区域名称'
           : lang === 'en'
-          ? 'Please enter a place name'
-          : '请填写地点名称'
+            ? 'Please enter a place name'
+            : lang === 'ms'
+              ? 'Sila masukkan nama lokasi'
+              : '请填写地点名称'
       );
       triggerShake();
       return;
@@ -138,7 +142,7 @@ export default function PlacesManagerModal({
                 }}
               >
                 <Plus size={15} />
-                <span>{lang === 'en' ? 'Add' : '添加'}</span>
+                <span>{lang === 'en' ? 'Add' : lang === 'ms' ? 'Tambah' : '添加'}</span>
               </button>
             )}
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t('close')}>

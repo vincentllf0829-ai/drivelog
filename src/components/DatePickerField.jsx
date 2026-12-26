@@ -24,8 +24,11 @@ function getTodayIso() {
 function formatDisplayDate(iso, lang = 'zh') {
   const p = parseIsoDate(iso);
   if (!p) return '';
-  if (lang === 'en') {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (lang === 'en' || lang === 'ms') {
+    const months =
+      lang === 'ms'
+        ? ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis']
+        : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${p.d} ${months[p.mo]} ${p.y}`;
   }
   return `${p.y}-${String(p.mo + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
@@ -41,6 +44,8 @@ export default function DatePickerField({
   hasError = false,
 }) {
   const isEn = lang === 'en';
+  const isMs = lang === 'ms';
+  const tr = (zh, en, ms) => (isEn ? en : isMs ? ms : zh);
   const todayIso = useMemo(() => getTodayIso(), []);
   const parsed = useMemo(() => parseIsoDate(value), [value]);
   const todayParsed = useMemo(() => parseIsoDate(todayIso), [todayIso]);
@@ -101,14 +106,18 @@ export default function DatePickerField({
 
   const weekdays = isEn
     ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-    : ['日', '一', '二', '三', '四', '五', '六'];
+    : isMs
+      ? ['Ah', 'Is', 'Se', 'Ra', 'Kh', 'Ju', 'Sa']
+      : ['日', '一', '二', '三', '四', '五', '六'];
 
   const monthHeading = isEn
     ? `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][viewMonth]} ${viewYear}`
-    : `${viewYear}年${viewMonth + 1}月`;
+    : isMs
+      ? `${['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'][viewMonth]} ${viewYear}`
+      : `${viewYear}年${viewMonth + 1}月`;
 
   const displayStr = formatDisplayDate(value, lang);
-  const ph = placeholder || (isEn ? 'Select date' : '选择日期');
+  const ph = placeholder || tr('选择日期', 'Select date', 'Pilih tarikh');
 
   return (
     <>
@@ -132,7 +141,7 @@ export default function DatePickerField({
               e.stopPropagation();
               onChange('');
             }}
-            aria-label={isEn ? 'Clear date' : '清除日期'}
+            aria-label={tr('清除日期', 'Clear date', 'Padam tarikh')}
           >
             <X size={13} />
           </button>
@@ -159,7 +168,7 @@ export default function DatePickerField({
                   type="button"
                   className="dp-nav-btn"
                   onClick={() => shiftYear(-1)}
-                  aria-label={isEn ? 'Previous year' : '上一年'}
+                  aria-label={tr('上一年', 'Previous year', 'Tahun sebelum')}
                 >
                   «
                 </button>
@@ -167,7 +176,7 @@ export default function DatePickerField({
                   type="button"
                   className="dp-nav-btn"
                   onClick={() => shiftMonth(-1)}
-                  aria-label={isEn ? 'Previous month' : '上个月'}
+                  aria-label={tr('上个月', 'Previous month', 'Bulan sebelum')}
                 >
                   <ChevronLeft size={17} />
                 </button>
@@ -178,7 +187,7 @@ export default function DatePickerField({
                   type="button"
                   className="dp-nav-btn"
                   onClick={() => shiftMonth(1)}
-                  aria-label={isEn ? 'Next month' : '下个月'}
+                  aria-label={tr('下个月', 'Next month', 'Bulan seterusnya')}
                 >
                   <ChevronRight size={17} />
                 </button>
@@ -186,7 +195,7 @@ export default function DatePickerField({
                   type="button"
                   className="dp-nav-btn"
                   onClick={() => shiftYear(1)}
-                  aria-label={isEn ? 'Next year' : '下一年'}
+                  aria-label={tr('下一年', 'Next year', 'Tahun seterusnya')}
                 >
                   »
                 </button>
@@ -229,7 +238,7 @@ export default function DatePickerField({
                     setOpen(false);
                   }}
                 >
-                  {isEn ? 'Clear' : '清除'}
+                  {tr('清除', 'Clear', 'Padam')}
                 </button>
               )}
               <button
@@ -240,14 +249,14 @@ export default function DatePickerField({
                   setOpen(false);
                 }}
               >
-                {isEn ? 'Today' : '今天'}
+                {tr('今天', 'Today', 'Hari Ini')}
               </button>
               <button
                 type="button"
                 className="dp-foot-btn ghost"
                 onClick={() => setOpen(false)}
               >
-                {isEn ? 'Close' : '关闭'}
+                {tr('关闭', 'Close', 'Tutup')}
               </button>
             </div>
           </div>

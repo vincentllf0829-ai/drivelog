@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
+  DEFAULT_HIDDEN_INCOME_PLATFORMS,
   FUEL_TYPES,
   PAYMENT_METHODS,
   REMINDER_TYPES,
@@ -255,7 +256,9 @@ export default function RecordFormModal({
 
   // Remember which platform cards user dismissed via "×" (persisted in settings.hiddenIncomePlatforms)
   const [hiddenPlatformIds, setHiddenPlatformIds] = useState(() =>
-    Array.isArray(settings.hiddenIncomePlatforms) ? settings.hiddenIncomePlatforms : []
+    Array.isArray(settings.hiddenIncomePlatforms)
+      ? settings.hiddenIncomePlatforms
+      : DEFAULT_HIDDEN_INCOME_PLATFORMS
   );
 
   // Platforms already present in the edited record stay visible so historical amounts are never hidden
@@ -406,7 +409,7 @@ export default function RecordFormModal({
   const handleCreateCustomPlatform = async () => {
     const trimmed = customPlatName.trim();
     if (!trimmed) {
-      setCustomPlatError(lang === 'en' ? 'Enter platform name' : '请输入平台名称');
+      setCustomPlatError(lang === 'en' ? 'Enter platform name' : lang === 'ms' ? 'Masukkan nama platform' : '请输入平台名称');
       return;
     }
     const newId = `custom_${Date.now()}`;
@@ -567,7 +570,7 @@ export default function RecordFormModal({
         const tr = isNonTrip ? 0 : (parseInt(e?.trips, 10) || 0);
         totalAmount += amt;
         totalTrips += tr;
-        const baseName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+        const baseName = lang === 'en' ? (p.en || p.zh || p.name) : lang === 'ms' ? (p.ms || p.en || p.zh || p.name) : (p.zh || p.en || p.name);
         const customName = p.id === getOtherCategoryId('income') ? String(e?.label || '').trim() : '';
         filled.push({
           platform: p.id,
@@ -737,11 +740,11 @@ export default function RecordFormModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     const nextErrors = {};
-    const isEn = lang === 'en';
+    const tr = (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh);
     const isEv = fuelType === 'EV';
 
     if (recordType !== 'reminder' && !date) {
-      nextErrors.date = isEn ? 'Select a date' : '请选择日期';
+      nextErrors.date = tr('请选择日期', 'Select a date', 'Pilih tarikh');
     }
 
     if (recordType === 'refuel') {
@@ -751,43 +754,39 @@ export default function RecordFormModal({
       const tot = parseFloat(totalCost) || (l && p ? Number((l * p).toFixed(2)) : 0);
 
       if (odoTrim === '' || Number(odoTrim) < 0 || !isFinite(Number(odoTrim))) {
-        nextErrors.odometer = isEn ? 'Enter odometer reading' : '请填写里程表读数';
+        nextErrors.odometer = tr('请填写里程表读数', 'Enter odometer reading', 'Masukkan bacaan odometer');
       } else {
         const enteredOdo = Number(odoTrim);
         const { prevRef, nextRef } = refuelBounds;
         if (prevRef && enteredOdo <= prevRef.odo) {
-          nextErrors.odometer = isEn
-            ? `Must exceed previous odometer (${prevRef.odo.toLocaleString()} km)`
-            : `不可小于或等于上一条里程 (${prevRef.odo.toLocaleString()} km)`;
+          nextErrors.odometer = tr(
+            `不可小于或等于上一条里程 (${prevRef.odo.toLocaleString()} km)`,
+            `Must exceed previous odometer (${prevRef.odo.toLocaleString()} km)`,
+            `Mesti melebihi odometer sebelum (${prevRef.odo.toLocaleString()} km)`
+          );
         } else if (nextRef && enteredOdo >= nextRef.odo) {
-          nextErrors.odometer = isEn
-            ? `Must be below next odometer (${nextRef.odo.toLocaleString()} km)`
-            : `不可大于或等于下一条里程 (${nextRef.odo.toLocaleString()} km)`;
+          nextErrors.odometer = tr(
+            `不可大于或等于下一条里程 (${nextRef.odo.toLocaleString()} km)`,
+            `Must be below next odometer (${nextRef.odo.toLocaleString()} km)`,
+            `Mesti kurang daripada odometer seterusnya (${nextRef.odo.toLocaleString()} km)`
+          );
         }
       }
       if (!(tot > 0) && !(l > 0)) {
-        nextErrors.totalCost = isEn ? 'Enter total cost' : '请填写总金额';
+        nextErrors.totalCost = tr('请填写总金额', 'Enter total cost', 'Masukkan jumlah kos');
         nextErrors.liters = isEv
-          ? isEn
-            ? 'Or enter energy (kWh)'
-            : '或填写加电量'
-          : isEn
-          ? 'Or enter liters'
-          : '或填写升数';
+          ? tr('或填写加电量', 'Or enter energy (kWh)', 'Atau isi tenaga (kWh)')
+          : tr('或填写升数', 'Or enter liters', 'Atau isi liter');
       }
       if (!(p > 0)) {
         nextErrors.pricePerLiter = isEv
-          ? isEn
-            ? 'Enter rate / kWh'
-            : '请填写电价'
-          : isEn
-          ? 'Enter price / L'
-          : '请填写油价';
+          ? tr('请填写电价', 'Enter rate / kWh', 'Masukkan kadar / kWh')
+          : tr('请填写油价', 'Enter price / L', 'Masukkan harga / L');
       }
     } else if (recordType === 'expense' || recordType === 'service') {
       const amt = parseFloat(amount) || 0;
       if (!(amt > 0)) {
-        nextErrors.amount = isEn ? 'Enter amount' : '请填写金额';
+        nextErrors.amount = tr('请填写金额', 'Enter amount', 'Masukkan jumlah');
       }
     } else if (recordType === 'income') {
       if (incomeSummary.filled.length === 0 || incomeSummary.totalAmount <= 0) {
@@ -795,19 +794,21 @@ export default function RecordFormModal({
       } else {
         incomeSummary.filled.forEach((item) => {
           if (!isNonTripIncomePlatform(item.platform) && item.trips <= 0) {
-            nextErrors[`trips_${item.platform}`] = isEn
-              ? `Enter jobs completed for ${item.displayLabel}`
-              : `请填写 ${item.displayLabel} 订单完成`;
+            nextErrors[`trips_${item.platform}`] = tr(
+              `请填写 ${item.displayLabel} 订单完成`,
+              `Enter jobs completed for ${item.displayLabel}`,
+              `Masukkan pesanan selesai bagi ${item.displayLabel}`
+            );
           }
         });
       }
     } else if (recordType === 'reminder') {
       if (!remTitle.trim() && !remType) {
-        nextErrors.remTitle = isEn ? 'Enter reminder title' : '请填写提醒名称';
+        nextErrors.remTitle = tr('请填写提醒名称', 'Enter reminder title', 'Masukkan tajuk peringatan');
       }
       if (!dueDate && !dueOdometer) {
-        nextErrors.dueDate = isEn ? 'Set due date' : '请填写到期日期';
-        nextErrors.dueOdometer = isEn ? 'Or target odometer' : '或填写目标里程';
+        nextErrors.dueDate = tr('请填写到期日期', 'Set due date', 'Pilih tarikh tamat');
+        nextErrors.dueOdometer = tr('或填写目标里程', 'Or target odometer', 'Atau odometer sasaran');
       }
     }
 
@@ -901,7 +902,7 @@ export default function RecordFormModal({
       };
     } else if (recordType === 'reminder') {
       const typeLabel =
-        REMINDER_TYPES.find((r) => r.id === remType)?.[lang === 'en' ? 'en' : 'zh'] || '';
+        REMINDER_TYPES.find((r) => r.id === remType)?.[lang === 'en' ? 'en' : lang === 'ms' ? 'ms' : 'zh'] || '';
       record = {
         id: initialRecord?.id || uid('rem'),
         vehicleId,
@@ -949,7 +950,9 @@ export default function RecordFormModal({
             <div className="form-error-banner" id="form-error-banner">
               {lang === 'en'
                 ? `Please check the highlighted fields: ${errorList.join(', ')}`
-                : `请检查红框标注的内容：${errorList.join('、')}`}
+                : lang === 'ms'
+                  ? `Sila semak ruang bertanda merah: ${errorList.join(', ')}`
+                  : `请检查红框标注的内容：${errorList.join('、')}`}
             </div>
           )}
 
@@ -1032,7 +1035,7 @@ export default function RecordFormModal({
                   <label className="field-label">{t('odometer')} *</label>
                   {isEdit && (refuelBounds.prevRef || refuelBounds.nextRef) ? (
                     <span className="field-hint num" id="refuel-odo-range-hint">
-                      {lang === 'en' ? 'Range' : '允许范围'}:{' '}
+                      {lang === 'en' ? 'Range' : lang === 'ms' ? 'Julat' : '允许范围'}:{' '}
                       {refuelBounds.prevRef && refuelBounds.nextRef
                         ? `${refuelBounds.prevRef.odo.toLocaleString()} < x < ${refuelBounds.nextRef.odo.toLocaleString()} km`
                         : refuelBounds.prevRef
@@ -1082,7 +1085,9 @@ export default function RecordFormModal({
                       {fuelType === 'EV'
                         ? lang === 'en'
                           ? 'Energy (kWh)'
-                          : '加电量 (kWh)'
+                          : lang === 'ms'
+                            ? 'Tenaga (kWh)'
+                            : '加电量 (kWh)'
                         : t('liters')}
                     </label>
                     <input
@@ -1101,7 +1106,9 @@ export default function RecordFormModal({
                       {fuelType === 'EV'
                         ? lang === 'en'
                           ? 'Rate (/kWh)'
-                          : '电价 (/kWh)'
+                          : lang === 'ms'
+                            ? 'Kadar (/kWh)'
+                            : '电价 (/kWh)'
                         : t('pricePerLiter')}
                     </label>
                     <input
@@ -1125,7 +1132,9 @@ export default function RecordFormModal({
                     {fuelType === 'EV'
                       ? lang === 'en'
                         ? 'Est. Efficiency'
-                        : '预估电耗'
+                        : lang === 'ms'
+                          ? 'Anggaran Kecekapan'
+                          : '预估电耗'
                       : t('computedEconomyPreview')}{' '}
                     (+{previewEconomy.dist.toLocaleString()} km)
                   </span>
@@ -1145,7 +1154,7 @@ export default function RecordFormModal({
                   title={t('fuelType')}
                   options={FUEL_TYPES.map((f) => ({
                     value: f.id,
-                    label: lang === 'en' ? f.en : f.zh,
+                    label: lang === 'en' ? f.en : lang === 'ms' ? (f.ms || f.en) : f.zh,
                   }))}
                   onChange={handleFuelTypeChange}
                 />
@@ -1156,7 +1165,9 @@ export default function RecordFormModal({
                   {fuelType === 'EV'
                     ? lang === 'en'
                       ? 'Charging Station'
-                      : '充电站'
+                      : lang === 'ms'
+                        ? 'Stesen Pengecas'
+                        : '充电站'
                     : t('station')}
                 </label>
                 <div className="input-with-action">
@@ -1183,7 +1194,9 @@ export default function RecordFormModal({
                           (fuelType === 'EV'
                             ? lang === 'en'
                               ? 'Select or add charger'
-                              : '点击选择或添加充电站'
+                              : lang === 'ms'
+                                ? 'Pilih atau tambah pengecas'
+                                : '点击选择或添加充电站'
                             : t('pickStationPh'))}
                       </span>
                     </span>
@@ -1248,7 +1261,9 @@ export default function RecordFormModal({
                   {fuelType === 'EV'
                     ? lang === 'en'
                       ? 'Full charge'
-                      : '充满电'
+                      : lang === 'ms'
+                        ? 'Caj penuh'
+                        : '充满电'
                     : t('fullTankLabel')}
                 </span>
               </label>
@@ -1263,7 +1278,9 @@ export default function RecordFormModal({
                   {fuelType === 'EV'
                     ? lang === 'en'
                       ? 'Missed previous charge (skip efficiency calc)'
-                      : '漏记了上次充电（跳过本次电耗计算）'
+                      : lang === 'ms'
+                        ? 'Terlepas caj sebelum (langkau kiraan kecekapan)'
+                        : '漏记了上次充电（跳过本次电耗计算）'
                     : t('missedPrevLabel')}
                 </span>
               </label>
@@ -1283,7 +1300,7 @@ export default function RecordFormModal({
                       className={`choice-pill ${category === c.id ? 'active' : ''}`}
                       onClick={() => setCategory(c.id)}
                     >
-                      {lang === 'en' ? (c.en || c.zh) : (c.zh || c.en)}
+                      {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
                     </button>
                   ))}
                 </div>
@@ -1329,7 +1346,7 @@ export default function RecordFormModal({
                     title={t('paymentMethod')}
                     options={PAYMENT_METHODS.map((pm) => ({
                       value: pm.id,
-                      label: lang === 'en' ? pm.en : pm.zh,
+                      label: lang === 'en' ? pm.en : lang === 'ms' ? (pm.ms || pm.en) : pm.zh,
                     }))}
                     onChange={setPaymentMethod}
                   />
@@ -1378,7 +1395,7 @@ export default function RecordFormModal({
                     const row = incomeEntries[p.id] || { amount: '', trips: '', hours: '', label: '' };
                     const amtNum = parseFloat(row.amount) || 0;
                     const active = amtNum > 0;
-                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : lang === 'ms' ? (p.ms || p.en || p.zh || p.name) : (p.zh || p.en || p.name);
                     const tripErrKey = `trips_${p.id}`;
                     const hasTripErr = Boolean(errors[tripErrKey]);
 
@@ -1411,8 +1428,8 @@ export default function RecordFormModal({
                               id={`income-hide-${p.id}`}
                               className="income-plat-close-btn"
                               onClick={() => handleHidePlatform(p.id)}
-                              aria-label={lang === 'en' ? `Hide ${platName}` : `隐藏 ${platName}`}
-                              title={lang === 'en' ? 'Hide card (keeps category)' : '隐藏此卡片（不影响分类）'}
+                              aria-label={lang === 'en' ? `Hide ${platName}` : lang === 'ms' ? `Sembunyi ${platName}` : `隐藏 ${platName}`}
+                              title={lang === 'en' ? 'Hide card (keeps category)' : lang === 'ms' ? 'Sembunyi kad (kategori kekal)' : '隐藏此卡片（不影响分类）'}
                             >
                               <X size={13} strokeWidth={2.4} />
                             </button>
@@ -1473,7 +1490,7 @@ export default function RecordFormModal({
                         {hiddenRidePlatforms.length > 0 && (
                           <div className="income-restore-chips" id="income-restore-chips">
                             {hiddenRidePlatforms.map((hp) => {
-                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
+                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : lang === 'ms' ? (hp.ms || hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
                               return (
                                 <button
                                   key={hp.id}
@@ -1545,7 +1562,7 @@ export default function RecordFormModal({
                         {hiddenRidePlatforms.length > 0 && (
                           <div className="income-restore-chips" id="income-restore-chips-idle">
                             {hiddenRidePlatforms.map((hp) => {
-                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
+                              const hpName = lang === 'en' ? (hp.en || hp.zh || hp.name) : lang === 'ms' ? (hp.ms || hp.en || hp.zh || hp.name) : (hp.zh || hp.en || hp.name);
                               return (
                                 <button
                                   key={hp.id}
@@ -1588,7 +1605,7 @@ export default function RecordFormModal({
                       type="button"
                       role="tab"
                       aria-selected={incomeSlideIdx === idx}
-                      aria-label={lang === 'en' ? (p.en || p.name) : (p.zh || p.name)}
+                      aria-label={lang === 'en' ? (p.en || p.name) : lang === 'ms' ? (p.ms || p.en || p.name) : (p.zh || p.name)}
                       className={`hero-dot ${incomeSlideIdx === idx ? 'active' : ''}`}
                       onClick={() => scrollIncomeSlide(idx)}
                     />
@@ -1619,7 +1636,7 @@ export default function RecordFormModal({
                     const isOther = p.id === getOtherCategoryId('income');
                     const amtNum = parseFloat(row.amount) || 0;
                     const active = amtNum > 0;
-                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : (p.zh || p.en || p.name);
+                    const platName = lang === 'en' ? (p.en || p.zh || p.name) : lang === 'ms' ? (p.ms || p.en || p.zh || p.name) : (p.zh || p.en || p.name);
 
                     return (
                       <div
@@ -1687,14 +1704,14 @@ export default function RecordFormModal({
                 </div>
 
                 {/* Pagination Dots */}
-                <div className="income-carousel-dots" role="tablist" aria-label={lang === 'en' ? 'Extra Income' : '其他收入项'}>
+                <div className="income-carousel-dots" role="tablist" aria-label={lang === 'en' ? 'Extra Income' : lang === 'ms' ? 'Pendapatan Lain' : '其他收入项'}>
                   {extraPlatforms.map((p, idx) => (
                     <button
                       key={p.id}
                       type="button"
                       role="tab"
                       aria-selected={extraSlideIdx === idx}
-                      aria-label={lang === 'en' ? (p.en || p.name) : (p.zh || p.name)}
+                      aria-label={lang === 'en' ? (p.en || p.name) : lang === 'ms' ? (p.ms || p.en || p.name) : (p.zh || p.name)}
                       className={`hero-dot ${extraSlideIdx === idx ? 'active' : ''}`}
                       onClick={() => scrollExtraSlide(idx)}
                     />
@@ -1768,10 +1785,10 @@ export default function RecordFormModal({
                       onClick={() => {
                         setRemType(r.id);
                         clearErrors('remTitle');
-                        if (!remTitle) setRemTitle(lang === 'en' ? r.en : r.zh);
+                        if (!remTitle) setRemTitle(lang === 'en' ? r.en : lang === 'ms' ? (r.ms || r.en) : r.zh);
                       }}
                     >
-                      {lang === 'en' ? r.en : r.zh}
+                      {lang === 'en' ? r.en : lang === 'ms' ? (r.ms || r.en) : r.zh}
                     </button>
                   ))}
                 </div>

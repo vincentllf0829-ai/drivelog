@@ -348,12 +348,19 @@ export default function LocationField({
               id="station-brand-dropdown-btn"
               className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''} ${!parsedStation.brand ? 'placeholder' : ''}`}
               onClick={() => setBrandMenuOpen((open) => !open)}
-              aria-label={lang === 'en' ? 'Choose gas station brand' : '选择油站品牌'}
+              aria-label={
+                lang === 'en'
+                  ? 'Choose gas station brand'
+                  : lang === 'ms'
+                    ? 'Pilih jenama stesen minyak'
+                    : '选择油站品牌'
+              }
               aria-expanded={brandMenuOpen}
             >
               <StationLogo name={parsedStation.brand} size={26} />
               <span className="station-brand-label">
-                {parsedStation.brand || (lang === 'en' ? 'Brand' : '选择品牌')}
+                {parsedStation.brand ||
+                  (lang === 'en' ? 'Brand' : lang === 'ms' ? 'Jenama' : '选择品牌')}
               </span>
               <ChevronDown size={14} style={{ flexShrink: 0 }} />
             </button>
@@ -392,7 +399,13 @@ export default function LocationField({
                   }}
                 >
                   <StationLogo name="" size={26} />
-                  <span style={{ flex: 1 }}>{lang === 'en' ? 'Other / Custom' : '其他 / 自定义'}</span>
+                  <span style={{ flex: 1 }}>
+                    {lang === 'en'
+                      ? 'Other / Custom'
+                      : lang === 'ms'
+                        ? 'Lain-lain / Tersuai'
+                        : '其他 / 自定义'}
+                  </span>
                   {!parsedStation.brand && <Check size={15} />}
                 </button>
               </div>
