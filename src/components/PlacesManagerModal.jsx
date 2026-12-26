@@ -1,13 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, lazy, Suspense } from 'react';
 import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Navigation, Map as MapIcon, Check } from 'lucide-react';
 import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
 import MapsLink from './MapsLink';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
-import MapPickerModal from './MapPickerModal';
 import ConfirmDialog from './ConfirmDialog';
 import { splitStationBrandAndArea } from '../data/fuelStations';
+
+const MapPickerModal = lazy(() => import('./MapPickerModal'));
 
 export default function PlacesManagerModal({
   kind = 'station', // 'station' | 'location'
@@ -175,7 +176,6 @@ export default function PlacesManagerModal({
                 coords={hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
                 placeholder={isStation ? t('placeNameStationPh') : t('placeNameLocationPh')}
                 savedPlaces={places}
-                listId="place-modal-list"
                 showPills={false}
                 hideMapsBtn={isStation}
                 hasError={Boolean(nameError)}
@@ -388,24 +388,26 @@ export default function PlacesManagerModal({
       </div>
 
       {mapPickerOpen && (
-        <MapPickerModal
-          kind={kind}
-          initialCoords={editing && hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
-          savedStations={kind === 'station' ? places.filter((p) => p.kind === 'station') : []}
-          lang={lang}
-          t={t}
-          onSelect={({ name, address, lat, lng }) => {
-            setEditing((prev) => ({
-              ...prev,
-              name,
-              address: address || prev.address,
-              lat,
-              lng,
-            }));
-            setMapPickerOpen(false);
-          }}
-          onClose={() => setMapPickerOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <MapPickerModal
+            kind={kind}
+            initialCoords={editing && hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
+            savedStations={kind === 'station' ? places.filter((p) => p.kind === 'station') : []}
+            lang={lang}
+            t={t}
+            onSelect={({ name, address, lat, lng }) => {
+              setEditing((prev) => ({
+                ...prev,
+                name,
+                address: address || prev.address,
+                lat,
+                lng,
+              }));
+              setMapPickerOpen(false);
+            }}
+            onClose={() => setMapPickerOpen(false)}
+          />
+        </Suspense>
       )}
 
       <ConfirmDialog

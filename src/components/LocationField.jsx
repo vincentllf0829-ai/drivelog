@@ -27,7 +27,6 @@ export default function LocationField({
   placeholder,
   savedPlaces = [],
   presetOptions = [],
-  listId = 'place-suggestions',
   showPills = true,
   hideMapsBtn = false,
   onOpenMapPicker = null,
@@ -45,7 +44,6 @@ export default function LocationField({
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
-  const [detectedAddress, setDetectedAddress] = useState('');
 
   const parsedStation = useMemo(
     () => (isStation ? splitStationBrandAndArea(value) : { brand: '', area: value || '' }),
@@ -195,7 +193,6 @@ export default function LocationField({
       const closestOsm = osmStations[0];
 
       if (closestSaved) {
-        setDetectedAddress(closestSaved.address || currentAddr.address || '');
         onChange({
           name: closestSaved.name,
           lat: closestSaved.lat,
@@ -203,7 +200,6 @@ export default function LocationField({
           address: closestSaved.address || currentAddr.address || '',
         });
       } else if (closestOsm && (closestOsm.dist <= 350 || genericOrEmpty)) {
-        setDetectedAddress(closestOsm.address || currentAddr.address || '');
         onChange({
           name: closestOsm.name,
           lat: closestOsm.lat,
@@ -211,7 +207,6 @@ export default function LocationField({
           address: closestOsm.address || currentAddr.address || '',
         });
       } else if (genericOrEmpty) {
-        setDetectedAddress(currentAddr.address || '');
         onChange({
           name: isStation && currentAddr.road && value.trim()
             ? formatStationDisplayName(value.trim(), '', currentAddr.road)
@@ -221,7 +216,6 @@ export default function LocationField({
           address: currentAddr.address || '',
         });
       } else if (!pinned) {
-        setDetectedAddress(currentAddr.address || '');
         onChange({
           name: value,
           lat: pos.lat,
@@ -240,7 +234,6 @@ export default function LocationField({
   };
 
   const handleSelectCandidate = (cand) => {
-    setDetectedAddress(cand.address || '');
     onChange({
       name: cand.name,
       lat: cand.lat,
@@ -252,7 +245,6 @@ export default function LocationField({
   };
 
   const handlePickPill = (pill) => {
-    setDetectedAddress(pill.address || '');
     onChange({
       name: pill.name,
       lat: hasCoords(pill) ? Number(pill.lat) : '',
@@ -283,7 +275,6 @@ export default function LocationField({
         (p) => p.name.trim().toLowerCase() === raw.trim().toLowerCase()
       );
       if (savedMatch && hasCoords(savedMatch)) {
-        setDetectedAddress(savedMatch.address || '');
         onChange({
           name: savedMatch.name,
           lat: Number(savedMatch.lat),
@@ -309,7 +300,6 @@ export default function LocationField({
       (p) => p.name.trim().toLowerCase() === raw.trim().toLowerCase()
     );
     if (matched && hasCoords(matched)) {
-      setDetectedAddress(matched.address || '');
       onChange({
         name: matched.name,
         lat: Number(matched.lat),
@@ -339,7 +329,6 @@ export default function LocationField({
             <button
               type="button"
               onClick={() => {
-                setDetectedAddress('');
                 onChange({ name: value, lat: '', lng: '', address: '' });
               }}
               aria-label={t('clearCoords')}

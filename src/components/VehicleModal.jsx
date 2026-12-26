@@ -32,7 +32,7 @@ export default function VehicleModal({
   const [isCustomBrand, setIsCustomBrand] = useState(
     Boolean(initialBrand && !findBrandByName(initialBrand))
   );
-  const [year, setYear] = useState(vehicle?.year || new Date().getFullYear());
+  const [year, setYear] = useState(() => vehicle?.year || new Date().getFullYear());
   const [initialOdometer, setInitialOdometer] = useState(vehicle?.initialOdometer ?? 0);
   const [tankCapacity, setTankCapacity] = useState(vehicle?.tankCapacity ?? 40);
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
@@ -25,12 +25,13 @@ import LocationField from './LocationField';
 import StationLogo from './StationLogo';
 import CustomSelect from './CustomSelect';
 import PlacesManagerModal from './PlacesManagerModal';
-import MapPickerModal from './MapPickerModal';
 import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
 import DatePickerField from './DatePickerField';
 import TimePickerField from './TimePickerField';
 import DurationPickerField from './DurationPickerField';
+
+const MapPickerModal = lazy(() => import('./MapPickerModal'));
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -176,9 +177,14 @@ export default function RecordFormModal({
 
   // Auto-detect gas station within 100m when clicking "Add Refuel"
   useEffect(() => {
-    if (recordType === 'refuel' && !isEdit && !initialRecord?.station) {
-      detectStationWithin100m(true);
-    }
+    if (recordType !== 'refuel' || isEdit || initialRecord?.station) return undefined;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) detectStationWithin100m(true);
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -487,10 +493,7 @@ export default function RecordFormModal({
     date,
     time,
     vehicleRefuels,
-    initialRecord?.id,
-    initialRecord?.date,
-    initialRecord?.time,
-    initialRecord?.odometer,
+    initialRecord,
   ]);
 
   const [incomeEntries, setIncomeEntries] = useState(() => {
@@ -1341,7 +1344,6 @@ export default function RecordFormModal({
                 mapsUrl={initialRecord?.mapsUrl || ''}
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
-                listId="vendor-list"
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
@@ -1855,7 +1857,6 @@ export default function RecordFormModal({
                 mapsUrl={initialRecord?.mapsUrl || ''}
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
-                listId="rem-vendor-list"
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
@@ -1937,20 +1938,22 @@ export default function RecordFormModal({
       )}
 
       {vendorMapPickerOpen && (
-        <MapPickerModal
-          kind="location"
-          initialCoords={lat !== '' && lng !== '' ? { lat: Number(lat), lng: Number(lng) } : null}
-          savedStations={[]}
-          lang={lang}
-          t={t}
-          onSelect={({ name, lat: nextLat, lng: nextLng }) => {
-            if (name) setVendor(name);
-            setLat(nextLat ?? '');
-            setLng(nextLng ?? '');
-            setVendorMapPickerOpen(false);
-          }}
-          onClose={() => setVendorMapPickerOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <MapPickerModal
+            kind="location"
+            initialCoords={lat !== '' && lng !== '' ? { lat: Number(lat), lng: Number(lng) } : null}
+            savedStations={[]}
+            lang={lang}
+            t={t}
+            onSelect={({ name, lat: nextLat, lng: nextLng }) => {
+              if (name) setVendor(name);
+              setLat(nextLat ?? '');
+              setLng(nextLng ?? '');
+              setVendorMapPickerOpen(false);
+            }}
+            onClose={() => setVendorMapPickerOpen(false)}
+          />
+        </Suspense>
       )}
 
       <ConfirmDialog

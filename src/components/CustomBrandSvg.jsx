@@ -3,58 +3,6 @@
  * or flaky in open car-logo CDN datasets (e.g. Fuso, GAC, Aion, Hino, Jaecoo, Omoda,
  * Zeekr, Leapmotor, Neta, Denza, Foton, Maxus, Jetour, UD Trucks, Modenas, SYM, etc.).
  */
-export function hasCustomBrandSvg(slug = '') {
-  return CUSTOM_BRAND_SLUGS.has(String(slug || '').toLowerCase());
-}
-
-const CUSTOM_BRAND_SLUGS = new Set([
-  'fuso',
-  'gac',
-  'aion',
-  'hino',
-  'foton',
-  'maxus',
-  'jetour',
-  'jaecoo',
-  'omoda',
-  'leapmotor',
-  'neta',
-  'zeekr',
-  'denza',
-  'hongqi',
-  'gwm',
-  'great-wall',
-  'haval',
-  'ora',
-  'tank',
-  'kgm',
-  'ud-trucks',
-  'isuzu',
-  'scania',
-  'man',
-  'iveco',
-  'xpeng',
-  'li-auto',
-  'nio',
-  'wuling',
-  'changan',
-  'chery',
-  'vinfast',
-  'lynk-and-co',
-  'modenas',
-  'naza',
-  'sym',
-  'sinotruk',
-  'jac',
-  'jmc',
-  'baic',
-  'dongfeng',
-  'piaggio',
-  'range-rover',
-  'yamaha',
-  'kawasaki',
-]);
-
 export default function CustomBrandSvg({ slug = '', size = 30 }) {
   const s = String(slug || '').toLowerCase();
 

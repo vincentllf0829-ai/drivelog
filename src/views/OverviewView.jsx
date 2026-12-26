@@ -190,10 +190,10 @@ export default function OverviewView({
     };
   }, []);
 
-  const curMonth = useMemo(() => {
+  const [curMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  }, []);
+  });
 
   const curWeekRange = useMemo(() => {
     const start = getLatestMondayIso();

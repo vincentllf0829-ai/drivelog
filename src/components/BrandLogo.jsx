@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Car } from 'lucide-react';
 import { findBrandByName, getBrandLogoSources } from '../data/carBrands';
-import CustomBrandSvg, { hasCustomBrandSvg } from './CustomBrandSvg';
+import { hasCustomBrandSvg } from '../data/customBrandSlugs';
+import CustomBrandSvg from './CustomBrandSvg';
 
 // Cache successfully loaded logo URLs so tab switches and re-renders never flash
 const loadedLogoCache = new Set();
@@ -31,22 +32,32 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
     [sources]
   );
 
-  const [srcIdx, setSrcIdx] = useState(cachedIdx >= 0 ? cachedIdx : 0);
-  const [loaded, setLoaded] = useState(cachedIdx >= 0);
+  const brandKey = entry?.slug || String(brand || '');
+  const [imgState, setImgState] = useState(() => ({
+    key: brandKey,
+    srcIdx: cachedIdx >= 0 ? cachedIdx : 0,
+    loaded: cachedIdx >= 0,
+  }));
   const imgRef = useRef(null);
 
-  const brandKey = entry?.slug || String(brand || '');
-  useEffect(() => {
-    if (useInlineSvg) return;
-    const idx = sources.findIndex((url) => loadedLogoCache.has(url));
-    if (idx >= 0) {
-      setSrcIdx(idx);
-      setLoaded(true);
-    } else {
-      setSrcIdx(0);
-      setLoaded(false);
-    }
-  }, [brandKey, sources, useInlineSvg]);
+  const isSameBrand = imgState.key === brandKey;
+  const srcIdx = isSameBrand ? imgState.srcIdx : cachedIdx >= 0 ? cachedIdx : 0;
+  const loaded = isSameBrand ? imgState.loaded : cachedIdx >= 0;
+
+  const setSrcIdx = (updater) => {
+    setImgState((prev) => {
+      const baseIdx = prev.key === brandKey ? prev.srcIdx : cachedIdx >= 0 ? cachedIdx : 0;
+      const baseLoaded = prev.key === brandKey ? prev.loaded : cachedIdx >= 0;
+      const nextIdx = typeof updater === 'function' ? updater(baseIdx) : updater;
+      return { key: brandKey, srcIdx: nextIdx, loaded: baseLoaded };
+    });
+  };
+  const setLoaded = (nextLoaded) => {
+    setImgState((prev) => {
+      const baseIdx = prev.key === brandKey ? prev.srcIdx : cachedIdx >= 0 ? cachedIdx : 0;
+      return { key: brandKey, srcIdx: baseIdx, loaded: nextLoaded };
+    });
+  };
 
   const activeUrl = !useInlineSvg && srcIdx < sources.length ? sources[srcIdx] : null;
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
@@ -57,9 +68,14 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       loadedLogoCache.add(activeUrl);
-      setLoaded(true);
+      const id = requestAnimationFrame(() => {
+        setImgState((prev) =>
+          prev.key === brandKey ? { ...prev, loaded: true } : { key: brandKey, srcIdx, loaded: true }
+        );
+      });
+      return () => cancelAnimationFrame(id);
     }
-  }, [activeUrl, loaded, useInlineSvg]);
+  }, [activeUrl, brandKey, loaded, srcIdx, useInlineSvg]);
 
   if (isHeroEmblem) {
     if (!useInlineSvg && !activeUrl) return null;
