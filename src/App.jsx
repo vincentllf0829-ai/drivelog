@@ -39,6 +39,8 @@ import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
 import AnalyticsView from './views/AnalyticsView';
 import RemindersView from './views/RemindersView';
+import VehiclesView from './views/VehiclesView';
+import PlacesView from './views/PlacesView';
 import SettingsView from './views/SettingsView';
 
 import QuickAddSheet from './components/QuickAddSheet';
@@ -47,7 +49,6 @@ import VehicleModal from './components/VehicleModal';
 import DrivvoImportModal from './components/DrivvoImportModal';
 import PlacesManagerModal from './components/PlacesManagerModal';
 import CloudSyncModal from './components/CloudSyncModal';
-import VehiclesManagerModal from './components/VehiclesManagerModal';
 import RemindersPopover from './components/RemindersPopover';
 import CategoriesManagerModal from './components/CategoriesManagerModal';
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
@@ -79,8 +80,7 @@ export default function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
-  const [vehiclesManagerOpen, setVehiclesManagerOpen] = useState(false);
-  const [placesModalKind, setPlacesModalKind] = useState(null); // null | 'station' | 'location'
+  const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
   const [categoriesManagerOpen, setCategoriesManagerOpen] = useState(false);
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -739,7 +739,9 @@ export default function App() {
           {sidebarItems.map((item) => {
             const Icon = item.icon;
             const isActive =
-              tab === item.id || (item.id === 'settings' && tab === 'reminders');
+              tab === item.id ||
+              (item.id === 'settings' &&
+                ['reminders', 'vehicles', 'stations', 'locations'].includes(tab));
             return (
               <button
                 key={item.id}
@@ -964,6 +966,53 @@ export default function App() {
               />
             )}
 
+            {tab === 'vehicles' && (
+              <VehiclesView
+                vehicles={vehicles}
+                activeVehicleId={activeVehicle?.id}
+                vehicleStatsMap={vehicleCardStatsMap}
+                currency={settings.currency || 'RM'}
+                t={t}
+                onBack={() => setTab('settings')}
+                onSelectVehicle={handleSelectVehicle}
+                onAddVehicle={() => setVehicleModal({ vehicle: null })}
+                onEditVehicle={(vehicle) => setVehicleModal({ vehicle })}
+                onMoveVehicle={handleMoveVehicle}
+              />
+            )}
+
+            {(tab === 'stations' || tab === 'locations') && (
+              <PlacesView
+                kind={tab === 'stations' ? 'station' : 'location'}
+                places={places}
+                historySuggestions={
+                  tab === 'stations'
+                    ? refuels
+                        .filter((r) => r.station && r.station.trim())
+                        .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))
+                    : [...expenses, ...reminders]
+                        .filter((e) => e.vendor && e.vendor.trim())
+                        .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
+                }
+                lang={lang}
+                t={t}
+                onBack={() => setTab('settings')}
+                onAddPlace={(prefillName) =>
+                  setPlaceFormModal({
+                    kind: tab === 'stations' ? 'station' : 'location',
+                    editing: { name: prefillName || '', address: '', lat: '', lng: '', notes: '' },
+                  })
+                }
+                onEditPlace={(place) =>
+                  setPlaceFormModal({
+                    kind: tab === 'stations' ? 'station' : 'location',
+                    editing: { ...place },
+                  })
+                }
+                onSyncHistory={handleSyncHistoryPlaces}
+              />
+            )}
+
             {tab === 'settings' && (
               <SettingsView
                 vehicles={vehicles}
@@ -975,9 +1024,9 @@ export default function App() {
                 overdueCount={overdueCount}
                 settings={settings}
                 t={t}
-                onOpenVehicles={() => setVehiclesManagerOpen(true)}
+                onOpenVehicles={() => setTab('vehicles')}
                 onOpenReminders={() => setTab('reminders')}
-                onOpenPlaces={(kind) => setPlacesModalKind(kind)}
+                onOpenPlaces={(kind) => setTab(kind === 'station' ? 'stations' : 'locations')}
                 onOpenCategories={() => setCategoriesManagerOpen(true)}
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => setCloudSyncOpen(true)}
@@ -1031,10 +1080,10 @@ export default function App() {
         </button>
         <button
           id="nav-profile-btn"
-          className={`nav-item ${tab === 'settings' || tab === 'reminders' ? 'active' : ''}`}
+          className={`nav-item ${['settings', 'reminders', 'vehicles', 'stations', 'locations'].includes(tab) ? 'active' : ''}`}
           onClick={() => setTab('settings')}
         >
-          <User size={21} strokeWidth={tab === 'settings' || tab === 'reminders' ? 2.5 : 1.85} />
+          <User size={21} strokeWidth={['settings', 'reminders', 'vehicles', 'stations', 'locations'].includes(tab) ? 2.5 : 1.85} />
           <span>{t('navProfile')}</span>
           {overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}
         </button>
@@ -1075,25 +1124,18 @@ export default function App() {
         />
       )}
 
-      {placesModalKind && (
+      {placeFormModal && (
         <PlacesManagerModal
-          kind={placesModalKind}
+          kind={placeFormModal.kind}
           places={places}
-          historySuggestions={
-            placesModalKind === 'station'
-              ? refuels
-                  .filter((r) => r.station && r.station.trim())
-                  .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))
-              : [...expenses, ...reminders]
-                  .filter((e) => e.vendor && e.vendor.trim())
-                  .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
-          }
+          initialEditing={placeFormModal.editing}
+          formOnly
           lang={lang}
           t={t}
           onSavePlace={handleSavePlace}
           onDeletePlace={handleDeletePlace}
           onSyncHistory={handleSyncHistoryPlaces}
-          onClose={() => setPlacesModalKind(null)}
+          onClose={() => setPlaceFormModal(null)}
         />
       )}
 
@@ -1104,28 +1146,6 @@ export default function App() {
           t={t}
           onSaveCategories={(nextCategories) => handleUpdateSetting('categories', nextCategories)}
           onClose={() => setCategoriesManagerOpen(false)}
-        />
-      )}
-
-      {vehiclesManagerOpen && (
-        <VehiclesManagerModal
-          vehicles={vehicles}
-          activeVehicleId={activeVehicle?.id}
-          t={t}
-          onSelectVehicle={(id) => {
-            handleSelectVehicle(id);
-            setVehiclesManagerOpen(false);
-          }}
-          onAddVehicle={() => {
-            setVehiclesManagerOpen(false);
-            setVehicleModal({ vehicle: null });
-          }}
-          onEditVehicle={(vehicle) => {
-            setVehiclesManagerOpen(false);
-            setVehicleModal({ vehicle });
-          }}
-          onMoveVehicle={handleMoveVehicle}
-          onClose={() => setVehiclesManagerOpen(false)}
         />
       )}
 

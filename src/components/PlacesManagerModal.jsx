@@ -15,6 +15,8 @@ export default function PlacesManagerModal({
   historySuggestions = [], // [{ name, lat, lng }]
   pickerMode = false, // when true, tapping a row selects it and calls onPickPlace
   selectedName = '',
+  initialEditing = null, // when passed with formOnly, opens directly into add/edit form
+  formOnly = false,
   lang,
   t,
   onSavePlace,
@@ -24,7 +26,7 @@ export default function PlacesManagerModal({
   onClose,
 }) {
   const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState(null); // null | { id?, name, address, lat, lng, notes }
+  const [editing, setEditing] = useState(() => (formOnly ? initialEditing || { name: '', address: '', lat: '', lng: '', notes: '' } : null));
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [nameError, setNameError] = useState('');
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -102,6 +104,10 @@ export default function PlacesManagerModal({
       createdAt: editing.createdAt || new Date().toISOString(),
     };
     await onSavePlace(savedObj);
+    if (formOnly) {
+      onClose();
+      return;
+    }
     setEditing(null);
     if (pickerMode && onPickPlace) {
       onPickPlace(savedObj);
@@ -225,7 +231,7 @@ export default function PlacesManagerModal({
                 type="button"
                 className="btn btn-secondary"
                 style={{ flex: 1 }}
-                onClick={() => setEditing(null)}
+                onClick={() => (formOnly ? onClose() : setEditing(null))}
               >
                 {t('cancel')}
               </button>
@@ -414,7 +420,11 @@ export default function PlacesManagerModal({
           setConfirmDeleteOpen(false);
           if (targetId) {
             onDeletePlace(targetId);
-            setEditing(null);
+            if (formOnly) {
+              onClose();
+            } else {
+              setEditing(null);
+            }
           }
         }}
       />
