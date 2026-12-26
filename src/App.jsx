@@ -686,15 +686,18 @@ export default function App() {
           color: 'var(--text-muted)',
         }}
       >
-        <img
-          src="./icons/icon-192.png"
-          alt="DriveLog"
-          style={{ width: 64, height: 64, borderRadius: 18, boxShadow: 'var(--shadow-md)' }}
-        />
+        <div className="splash-logo">
+          <img
+            src={settings.theme === 'dark' ? './icons/logo-dark.png' : './icons/logo-light.png'}
+            alt="DriveLog"
+          />
+        </div>
         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>DriveLog</div>
       </div>
     );
   }
+
+  const appLogoSrc = settings.theme === 'dark' ? './icons/logo-dark.png' : './icons/logo-light.png';
 
   const sidebarItems = [
     { id: 'home', label: t('navHome'), icon: Home },
@@ -719,7 +722,7 @@ export default function App() {
           style={{ textAlign: 'left', width: '100%' }}
         >
           <div className="brand-mark">
-            <img src="./icons/icon-192.png" alt="DriveLog" />
+            <img src={appLogoSrc} alt="DriveLog" />
           </div>
           <div>
             <div className="sidebar-brand-title">{t('appShort')}</div>
@@ -771,7 +774,7 @@ export default function App() {
               aria-label="Refresh"
               title="Refresh"
             >
-              <img src="./icons/icon-192.png" alt="DriveLog" />
+              <img src={appLogoSrc} alt="DriveLog" />
             </button>
 
             <div className="topbar-search">
