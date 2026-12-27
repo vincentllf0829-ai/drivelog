@@ -264,6 +264,10 @@ export default function TimelineView({
   }, [filter]);
 
   const handleTouchStart = (e) => {
+    if (e.target?.closest?.('.timeline-sticky-bar, .chip-row, .modal-backdrop, input, textarea, select')) {
+      swipeStartRef.current = null;
+      return;
+    }
     const t0 = e.touches?.[0];
     if (!t0) return;
     swipeStartRef.current = { x: t0.clientX, y: t0.clientY, time: Date.now() };
@@ -278,7 +282,7 @@ export default function TimelineView({
     const dx = t1.clientX - start.x;
     const dy = t1.clientY - start.y;
     const dt = Date.now() - start.time;
-    if (dt > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dt > 900 || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
     const idx = filterOrder.indexOf(filter);
     if (idx < 0) return;
     if (dx < 0 && idx < filterOrder.length - 1) {
@@ -286,6 +290,10 @@ export default function TimelineView({
     } else if (dx > 0 && idx > 0) {
       switchCategory(filterOrder[idx - 1], 'right');
     }
+  };
+
+  const handleTouchCancel = () => {
+    swipeStartRef.current = null;
   };
 
   const periodLabels = {
@@ -308,7 +316,13 @@ export default function TimelineView({
     (period !== 'all' || hasCustomDates ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
 
   return (
-    <div className="page-content">
+    <div
+      className="page-content timeline-page"
+      id="timeline-page-container"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
+    >
       <div className="timeline-sticky-bar">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div className="chip-row" style={{ flex: 1 }}>
@@ -381,12 +395,7 @@ export default function TimelineView({
         </span>
       </div>
 
-      <div
-        className="timeline-swipe-area"
-        id="timeline-swipe-area"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="timeline-swipe-area" id="timeline-swipe-area">
         <div
           key={`${filter}-${slideAnim.seq}`}
           className={
