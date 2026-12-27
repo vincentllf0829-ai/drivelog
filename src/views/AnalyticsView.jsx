@@ -412,13 +412,13 @@ export default function AnalyticsView({
           </div>
           <div
             className="kpi-sub num"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 3, fontSize: 10, flexWrap: 'wrap' }}
           >
             <span style={{ whiteSpace: 'nowrap' }}>
               {summary.totalTrips} {t('jobsShort')}
             </span>
             <span style={{ whiteSpace: 'nowrap' }}>
-              {formatDuration(summary.totalHours) || '0h'}
+              {t('onlineMini')} {formatDuration(summary.totalHours) || '0h'}
             </span>
           </div>
         </div>

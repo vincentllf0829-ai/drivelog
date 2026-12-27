@@ -713,7 +713,7 @@ export default function OverviewView({
                     </div>
                     <div className="kpi-quad-sub num">
                       <div className="kpi-3-stat left">
-                        <span className="kpi-3-stat-label">Jobs</span>
+                        <span className="kpi-3-stat-label">{t('jobsLabel')}</span>
                         <span className="kpi-3-stat-val">{slide.stats.incJobs}</span>
                       </div>
                       <div className="kpi-3-stat right">
