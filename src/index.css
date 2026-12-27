@@ -5068,9 +5068,9 @@ input[type='time']::-webkit-datetime-edit {
 
 .cat-swipe-row {
   position: relative;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--surface-2);
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--border);
 }

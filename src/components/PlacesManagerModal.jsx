@@ -2,6 +2,7 @@ import { useState, useMemo, lazy, Suspense } from 'react';
 import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Navigation, Map as MapIcon, Check } from 'lucide-react';
 import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
+import { comparePinnedPlaces } from '../constants';
 import MapsLink from './MapsLink';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
@@ -51,7 +52,7 @@ export default function PlacesManagerModal({
         if (!q) return true;
         return `${p.name} ${p.address || ''} ${p.notes || ''}`.toLowerCase().includes(q);
       })
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(comparePinnedPlaces);
   }, [places, kind, query]);
 
   const missingFromSaved = useMemo(() => {

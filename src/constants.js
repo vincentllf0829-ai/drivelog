@@ -289,6 +289,13 @@ export function getServiceRecordTitle(record, lang = 'zh', customCategories = nu
   return getCategoryMeta(record.category, 'service', lang, customCategories, record.customLabel).label;
 }
 
+export function comparePinnedPlaces(a, b) {
+  const pa = Number(a?.pinnedAt || (a?.pinned ? 1 : 0));
+  const pb = Number(b?.pinnedAt || (b?.pinned ? 1 : 0));
+  if (pb !== pa) return pb - pa;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
 export function getReminderTypeLabel(id, lang = 'zh') {
   const found = REMINDER_TYPES.find((r) => r.id === id);
   if (!found) return id;

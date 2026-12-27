@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { ChevronLeft, Plus, Trash2, RotateCcw, X, Pin, PinOff } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ChevronLeft, Plus, Trash2, RotateCcw, X, Pin } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
   getCategoryList,
@@ -7,8 +7,7 @@ import {
 } from '../constants';
 import { uid } from '../db';
 import ConfirmDialog from '../components/ConfirmDialog';
-
-const SWIPE_ACTION_W = 84;
+import SwipeActionRow from '../components/SwipeActionRow';
 
 function hexToSoftBg(hex) {
   const clean = String(hex || '').replace('#', '').trim();
@@ -34,9 +33,6 @@ export default function CategoriesView({
 
   // Swipe state: openSwipe = { id, side: 'pin' | 'delete' } | null
   const [openSwipe, setOpenSwipe] = useState(null);
-  const [dragState, setDragState] = useState(null); // { id, offset } | null
-  const dragRef = useRef(null);
-  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     const close = () => setOpenSwipe(null);
@@ -65,7 +61,6 @@ export default function CategoriesView({
   const handleTogglePin = (cat) => {
     if (!cat || cat.id === otherId) return;
     setOpenSwipe(null);
-    setDragState(null);
     if (cat.pinned) {
       const updated = { ...cat };
       delete updated.pinned;
@@ -86,83 +81,6 @@ export default function CategoriesView({
       const nextList = otherItem ? [pinnedItem, ...nonOther, otherItem] : [pinnedItem, ...nonOther];
       commitList(nextList);
     }
-  };
-
-  const handlePointerDown = (e, catId, isProtected) => {
-    if (isProtected) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const baseOffset =
-      openSwipe && openSwipe.id === catId
-        ? openSwipe.side === 'pin'
-          ? SWIPE_ACTION_W
-          : -SWIPE_ACTION_W
-        : 0;
-    if (openSwipe && openSwipe.id !== catId) {
-      setOpenSwipe(null);
-    }
-    dragRef.current = {
-      id: catId,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      baseOffset,
-      isHorizontal: false,
-      moved: false,
-    };
-  };
-
-  const handlePointerMove = (e, catId) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== catId || drag.pointerId !== e.pointerId) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (!drag.isHorizontal) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
-        drag.isHorizontal = true;
-        drag.moved = true;
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // ignore if capture unsupported
-        }
-      } else {
-        dragRef.current = null;
-        return;
-      }
-    }
-    const raw = drag.baseOffset + dx;
-    const clamped = Math.max(-SWIPE_ACTION_W - 14, Math.min(SWIPE_ACTION_W + 14, raw));
-    setDragState({ id: catId, offset: clamped });
-  };
-
-  const finishDrag = (e, catId) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== catId) return;
-    if (e && drag.isHorizontal) {
-      try {
-        e.currentTarget.releasePointerCapture(drag.pointerId);
-      } catch {
-        // ignore
-      }
-    }
-    if (drag.isHorizontal) {
-      const dx = (e ? e.clientX : drag.startX) - drag.startX;
-      const finalOffset = drag.baseOffset + dx;
-      suppressClickRef.current = true;
-      setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 220);
-      if (finalOffset >= 36) {
-        setOpenSwipe({ id: catId, side: 'pin' });
-      } else if (finalOffset <= -36) {
-        setOpenSwipe({ id: catId, side: 'delete' });
-      } else {
-        setOpenSwipe(null);
-      }
-    }
-    dragRef.current = null;
-    setDragState(null);
   };
 
   const handleSave = (e) => {
@@ -314,107 +232,63 @@ export default function CategoriesView({
                 : c.zh || c.en;
           const isProtected = c.id === otherId;
           const color = c.color || CATEGORY_COLOR_PALETTE[0];
-          const isDragging = dragState && dragState.id === c.id;
-          const isOpen = openSwipe && openSwipe.id === c.id;
-          const offset = isDragging
-            ? dragState.offset
-            : isOpen
-              ? openSwipe.side === 'pin'
-                ? SWIPE_ACTION_W
-                : -SWIPE_ACTION_W
-              : 0;
 
           return (
-            <div
+            <SwipeActionRow
               key={c.id}
               id={`cat-row-${c.id}`}
-              className="cat-swipe-row"
-              onClick={(e) => e.stopPropagation()}
+              pinBtnId={`cat-pin-btn-${c.id}`}
+              deleteBtnId={`cat-delete-btn-${c.id}`}
+              openSide={openSwipe?.id === c.id ? openSwipe.side : null}
+              hasOtherOpen={Boolean(openSwipe && openSwipe.id !== c.id)}
+              onOpenChange={(side) => setOpenSwipe(side ? { id: c.id, side } : null)}
+              onCloseAll={() => setOpenSwipe(null)}
+              pinned={Boolean(c.pinned)}
+              disabled={isProtected}
+              pinLabel={t('pinToTop')}
+              unpinLabel={t('unpin')}
+              deleteLabel={t('delete')}
+              onPin={() => handleTogglePin(c)}
+              onDelete={() => setConfirmDelete(c)}
+              onClick={() => {
+                setNameError('');
+                setEditing({ id: c.id, name: label, color });
+              }}
             >
-              {!isProtected && (
-                <>
-                  <button
-                    type="button"
-                    id={`cat-pin-btn-${c.id}`}
-                    className="cat-swipe-action pin"
-                    onClick={() => handleTogglePin(c)}
-                    aria-label={c.pinned ? t('unpin') : t('pinToTop')}
-                  >
-                    {c.pinned ? <PinOff size={17} /> : <Pin size={17} />}
-                    <span>{c.pinned ? t('unpin') : t('pinToTop')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    id={`cat-delete-btn-${c.id}`}
-                    className="cat-swipe-action delete"
-                    onClick={() => {
-                      setOpenSwipe(null);
-                      setConfirmDelete(c);
-                    }}
-                    aria-label={t('delete')}
-                  >
-                    <Trash2 size={17} />
-                    <span>{t('delete')}</span>
-                  </button>
-                </>
-              )}
-
-              <div
-                className={`cat-swipe-foreground ${isDragging ? 'dragging' : ''}`}
-                style={{ transform: `translateX(${offset}px)` }}
-                onPointerDown={(e) => handlePointerDown(e, c.id, isProtected)}
-                onPointerMove={(e) => handlePointerMove(e, c.id)}
-                onPointerUp={(e) => finishDrag(e, c.id)}
-                onPointerCancel={(e) => finishDrag(e, c.id)}
-                onClick={() => {
-                  if (suppressClickRef.current) return;
-                  if (isOpen) {
-                    setOpenSwipe(null);
-                    return;
-                  }
-                  if (openSwipe) {
-                    setOpenSwipe(null);
-                    return;
-                  }
-                  setNameError('');
-                  setEditing({ id: c.id, name: label, color });
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0, flex: 1 }}>
-                  <span
-                    style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: '50%',
-                      background: color,
-                      flexShrink: 0,
-                      boxShadow: `0 0 0 4px ${hexToSoftBg(color)}`,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 700,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {label}
-                  </span>
-                </div>
-                {c.pinned && !isProtected && (
-                  <span className="cat-pinned-badge" aria-label={t('pinToTop')}>
-                    <Pin size={12} />
-                  </span>
-                )}
-                {isProtected && (
-                  <span className="tag compact-tag" style={{ flexShrink: 0 }}>
-                    {lang === 'en' ? 'Default' : lang === 'ms' ? 'Asal' : '默认保留'}
-                  </span>
-                )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0, flex: 1 }}>
+                <span
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: '50%',
+                    background: color,
+                    flexShrink: 0,
+                    boxShadow: `0 0 0 4px ${hexToSoftBg(color)}`,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 700,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {label}
+                </span>
               </div>
-            </div>
+              {c.pinned && !isProtected && (
+                <span className="cat-pinned-badge" aria-label={t('pinToTop')}>
+                  <Pin size={12} />
+                </span>
+              )}
+              {isProtected && (
+                <span className="tag compact-tag" style={{ flexShrink: 0 }}>
+                  {lang === 'en' ? 'Default' : lang === 'ms' ? 'Asal' : '默认保留'}
+                </span>
+              )}
+            </SwipeActionRow>
           );
         })}
       </div>

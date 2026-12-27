@@ -10,6 +10,7 @@ import {
   hasCoords,
   reverseGeocode,
 } from '../utils/maps';
+import { comparePinnedPlaces } from '../constants';
 import {
   isGenericStationName,
   joinStationBrandAndArea,
@@ -66,7 +67,7 @@ export default function LocationField({
   }, [brandMenuOpen]);
 
   const matchingSaved = useMemo(
-    () => savedPlaces.filter((p) => p.kind === kind),
+    () => savedPlaces.filter((p) => p.kind === kind).sort(comparePinnedPlaces),
     [savedPlaces, kind]
   );
 

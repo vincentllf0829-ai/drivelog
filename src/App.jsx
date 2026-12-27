@@ -702,6 +702,17 @@ export default function App() {
     maybeAutoSyncCloud();
   };
 
+  const handleTogglePinPlace = async (place) => {
+    if (!place?.id) return;
+    const isPinned = Boolean(place.pinned || place.pinnedAt);
+    const nextPlace = isPinned
+      ? { ...place, pinned: false, pinnedAt: 0 }
+      : { ...place, pinned: true, pinnedAt: Date.now() };
+    await putItem('places', nextPlace);
+    await reloadFromDb();
+    maybeAutoSyncCloud();
+  };
+
   const handleSyncHistoryPlaces = async (kind, items) => {
     if (!items || items.length === 0) {
       showToast(t('syncNone'));
@@ -1114,6 +1125,8 @@ export default function App() {
                     editing: { ...place },
                   })
                 }
+                onTogglePinPlace={handleTogglePinPlace}
+                onDeletePlace={handleDeletePlace}
                 onSyncHistory={handleSyncHistoryPlaces}
               />
             )}
