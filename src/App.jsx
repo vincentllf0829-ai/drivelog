@@ -910,8 +910,9 @@ export default function App() {
           </div>
         </header>
 
-        {/* Empty State if user cleared all vehicles */}
-        {!activeVehicle && tab !== 'settings' ? (
+        {/* Empty State if user cleared all vehicles (keep backup, cloud sync & common pages accessible) */}
+        {!activeVehicle &&
+        !['settings', 'local_backup', 'cloud_sync', 'categories', 'stations', 'locations', 'vehicles'].includes(tab) ? (
           <div className="page-content">
             <div className="card">
               <div className="empty-state">

@@ -375,6 +375,7 @@ export default function VehicleModal({
         message={t('deleteVehicleConfirm')}
         confirmLabel={t('delete')}
         cancelLabel={t('cancel')}
+        countdownSeconds={10}
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => {
           setConfirmDeleteOpen(false);

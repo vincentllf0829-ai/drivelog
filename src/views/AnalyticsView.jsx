@@ -19,8 +19,10 @@ import {
   formatMoney,
   formatNumber,
   formatEconomy,
+  formatDuration,
   formatShortDayLabel,
   convertEconomyNumber,
+  getCurrencySymbol,
   getEconomyUnitLabel,
   getFilterDateBounds,
   monthKey,
@@ -31,6 +33,22 @@ import { detectStationBrand, splitStationBrandAndArea } from '../data/fuelStatio
 import StationLogo from '../components/StationLogo';
 import FilterSheet from '../components/FilterSheet';
 import BackToTopButton from '../components/BackToTopButton';
+
+function formatCompactKpiMoney(value, currency, lang) {
+  const num = Number(value) || 0;
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  const sym = getCurrencySymbol(currency);
+  if (abs >= 10000) {
+    if (lang === 'zh') {
+      const wan = Number((abs / 10000).toFixed(2));
+      return `${sign}${sym} ${wan}万`;
+    }
+    const k = Number((abs / 1000).toFixed(1));
+    return `${sign}${sym} ${k}K`;
+  }
+  return formatMoney(num, currency, 0);
+}
 
 const CHART_COLORS = [
   '#D97706',
@@ -103,11 +121,18 @@ export default function AnalyticsView({
   const summary = useMemo(() => {
     const fuelSpend = fRefuels.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
     const totalLiters = fRefuels.reduce((s, r) => s + (Number(r.liters) || 0), 0);
-    const otherSpend = fExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const expenseOnlySpend = fExpenses
+      .filter((e) => e.type !== 'service')
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const serviceOnlySpend = fExpenses
+      .filter((e) => e.type === 'service')
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const otherSpend = expenseOnlySpend + serviceOnlySpend;
     const totalSpend = fuelSpend + otherSpend;
     const totalIncome = fIncomes.reduce((s, i) => s + (Number(i.netAmount) || 0), 0);
     const netProfit = totalIncome - totalSpend;
     const totalTrips = fIncomes.reduce((s, i) => s + (Number(i.trips) || 0), 0);
+    const totalHours = fIncomes.reduce((s, i) => s + (Number(i.hours) || 0), 0);
     const odos = [
       ...fRefuels.map((r) => Number(r.odometer) || 0),
       ...fExpenses.map((e) => Number(e.odometer) || 0),
@@ -120,11 +145,14 @@ export default function AnalyticsView({
     return {
       fuelSpend,
       totalLiters,
+      expenseOnlySpend,
+      serviceOnlySpend,
       otherSpend,
       totalSpend,
       totalIncome,
       netProfit,
       totalTrips,
+      totalHours,
       distance,
       costPerKm,
       profitPerKm,
@@ -363,8 +391,18 @@ export default function AnalyticsView({
         <div className="kpi-card">
           <div className="kpi-label">{t('totalExpense')}</div>
           <div className="kpi-value num">{formatMoney(summary.totalSpend, currency, 0)}</div>
-          <div className="kpi-sub num">
-            {summary.costPerKm ? `${formatMoney(summary.costPerKm, currency, 2)}/km` : `${formatNumber(summary.distance)} km`}
+          <div
+            className="kpi-sub num"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, fontSize: 10.5, flexWrap: 'wrap' }}
+          >
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {lang === 'en' ? 'Exp' : lang === 'ms' ? 'Bel.' : '费用'}{' '}
+              {formatCompactKpiMoney(summary.expenseOnlySpend, currency, lang)}
+            </span>
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {lang === 'en' ? 'Svc' : lang === 'ms' ? 'Srv' : '保养'}{' '}
+              {formatCompactKpiMoney(summary.serviceOnlySpend, currency, lang)}
+            </span>
           </div>
         </div>
         <div className="kpi-card">
@@ -372,8 +410,16 @@ export default function AnalyticsView({
           <div className="kpi-value num" style={{ color: 'var(--income)' }}>
             {formatMoney(summary.totalIncome, currency, 0)}
           </div>
-          <div className="kpi-sub num">
-            {summary.totalTrips > 0 ? `${summary.totalTrips} ${t('jobsShort')}` : 'Grab / inDrive / AirAsia'}
+          <div
+            className="kpi-sub num"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
+          >
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {summary.totalTrips} {t('jobsShort')}
+            </span>
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {formatDuration(summary.totalHours) || '0h'}
+            </span>
           </div>
         </div>
         <div className="kpi-card">
@@ -395,7 +441,10 @@ export default function AnalyticsView({
           <div className="kpi-label">{t('totalLiters')}</div>
           <div className="kpi-value num">{formatNumber(summary.totalLiters, 1)} L</div>
           <div className="kpi-sub num">
-            {t('avgPriceL')}: {summary.avgPriceL ? formatMoney(summary.avgPriceL, currency, 2) : '—'}
+            {t('totalFuel')}:{' '}
+            {summary.fuelSpend >= 10000
+              ? formatCompactKpiMoney(summary.fuelSpend, currency, lang)
+              : formatMoney(summary.fuelSpend, currency, 2)}
           </div>
         </div>
       </div>
