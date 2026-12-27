@@ -1,8 +1,11 @@
-import { useState, useMemo } from 'react';
-import { ChevronLeft, Plus, Search, X, RefreshCw, MapPin, Navigation } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { ChevronLeft, Plus, Search, X, RefreshCw, MapPin, Navigation, Pin } from 'lucide-react';
 import { hasCoords } from '../utils/maps';
+import { comparePinnedPlaces } from '../constants';
 import MapsLink from '../components/MapsLink';
 import StationLogo from '../components/StationLogo';
+import SwipeActionRow from '../components/SwipeActionRow';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function PlacesView({
   kind = 'station', // 'station' | 'location'
@@ -12,9 +15,20 @@ export default function PlacesView({
   onBack,
   onAddPlace,
   onEditPlace,
+  onTogglePinPlace,
+  onDeletePlace,
   onSyncHistory,
 }) {
   const [query, setQuery] = useState('');
+  const [openSwipe, setOpenSwipe] = useState(null); // { id, side: 'pin' | 'delete' } | null
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  useEffect(() => {
+    const close = () => setOpenSwipe(null);
+    window.addEventListener('scroll', close, { passive: true });
+    return () => window.removeEventListener('scroll', close);
+  }, []);
+
   const isStation = kind === 'station';
   const title = isStation ? t('gasStations') : t('savedLocations');
   const addLabel = isStation ? t('addStation') : t('addLocation');
@@ -27,7 +41,7 @@ export default function PlacesView({
         if (!q) return true;
         return `${p.name} ${p.address || ''} ${p.notes || ''}`.toLowerCase().includes(q);
       })
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(comparePinnedPlaces);
   }, [places, kind, query]);
 
   const missingFromSaved = useMemo(() => {
@@ -44,7 +58,7 @@ export default function PlacesView({
   }, [places, kind, historySuggestions]);
 
   return (
-    <div className="page-content">
+    <div className="page-content" onClick={() => openSwipe && setOpenSwipe(null)}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {onBack && (
@@ -67,7 +81,10 @@ export default function PlacesView({
           type="button"
           id="places-page-add-btn"
           className="btn btn-primary btn-sm"
-          onClick={() => onAddPlace(query.trim())}
+          onClick={() => {
+            setOpenSwipe(null);
+            onAddPlace(query.trim());
+          }}
         >
           <Plus size={16} />
           <span>{addLabel}</span>
@@ -96,7 +113,10 @@ export default function PlacesView({
             id="places-page-sync-btn"
             className="btn btn-secondary btn-sm"
             style={{ height: 42, flexShrink: 0 }}
-            onClick={() => onSyncHistory(kind, missingFromSaved)}
+            onClick={() => {
+              setOpenSwipe(null);
+              onSyncHistory(kind, missingFromSaved);
+            }}
             title={t('syncFromHistory')}
           >
             <RefreshCw size={14} />
@@ -104,6 +124,10 @@ export default function PlacesView({
           </button>
         )}
       </div>
+
+      {filtered.length > 0 && (
+        <div className="cat-swipe-hint">{t('placeSwipeHint')}</div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="card">
@@ -141,14 +165,27 @@ export default function PlacesView({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {filtered.map((p) => (
-            <div
-              key={p.id}
-              className="card"
-              style={{ padding: 15, cursor: 'pointer' }}
-              onClick={() => onEditPlace(p)}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+          {filtered.map((p) => {
+            const isPinned = Boolean(p.pinned || p.pinnedAt);
+            return (
+              <SwipeActionRow
+                key={p.id}
+                id={`place-row-${p.id}`}
+                pinBtnId={`place-pin-btn-${p.id}`}
+                deleteBtnId={`place-delete-btn-${p.id}`}
+                openSide={openSwipe?.id === p.id ? openSwipe.side : null}
+                hasOtherOpen={Boolean(openSwipe && openSwipe.id !== p.id)}
+                onOpenChange={(side) => setOpenSwipe(side ? { id: p.id, side } : null)}
+                onCloseAll={() => setOpenSwipe(null)}
+                pinned={isPinned}
+                pinLabel={t('pinToTop')}
+                unpinLabel={t('unpin')}
+                deleteLabel={t('delete')}
+                onPin={() => onTogglePinPlace?.(p)}
+                onDelete={() => setConfirmDelete(p)}
+                onClick={() => onEditPlace(p)}
+                foregroundStyle={{ padding: 15, alignItems: 'flex-start' }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0, flex: 1 }}>
                   {isStation ? (
                     <StationLogo name={p.name} size={40} />
@@ -171,6 +208,11 @@ export default function PlacesView({
                       <span style={{ fontSize: 15, fontWeight: 700, wordBreak: 'break-word' }}>
                         {p.name}
                       </span>
+                      {isPinned && (
+                        <span className="cat-pinned-badge" aria-label={t('pinToTop')}>
+                          <Pin size={11} />
+                        </span>
+                      )}
                       {hasCoords(p) && (
                         <span className="tag accent compact-tag" style={{ fontSize: 10 }}>
                           <Navigation size={9} />
@@ -209,11 +251,25 @@ export default function PlacesView({
                     title={t('openInMaps')}
                   />
                 </div>
-              </div>
-            </div>
-          ))}
+              </SwipeActionRow>
+            );
+          })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title={t('delete')}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          const target = confirmDelete;
+          setConfirmDelete(null);
+          if (target) onDeletePlace?.(target.id);
+        }}
+      />
     </div>
   );
 }
