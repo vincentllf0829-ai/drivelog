@@ -5020,4 +5020,121 @@ input[type='time']::-webkit-datetime-edit {
   white-space: nowrap;
 }
 
+/* Collapsible Service Category Pill Grid (max 3 rows) */
+.service-pill-grid-wrap {
+  position: relative;
+}
+
+.service-pill-grid-wrap.collapsed {
+  overflow: hidden;
+}
+
+.service-pill-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.service-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.service-expand-btn:hover,
+.service-expand-btn:active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* Swipeable Category Row (CategoriesView) */
+.cat-swipe-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: -4px;
+}
+
+.cat-swipe-row {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+}
+
+.cat-swipe-action {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.cat-swipe-action.pin {
+  left: 0;
+  background: var(--accent);
+}
+
+.cat-swipe-action.delete {
+  right: 0;
+  background: var(--danger);
+}
+
+.cat-swipe-foreground {
+  position: relative;
+  z-index: 2;
+  background: var(--surface);
+  padding: 13px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.cat-swipe-foreground.dragging {
+  transition: none;
+}
+
+.cat-pinned-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+
 

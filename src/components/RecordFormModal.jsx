@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { X, Trash2, Gauge, ChevronRight, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
+import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
@@ -378,6 +378,65 @@ export default function RecordFormModal({
     const totalAmount = filled.reduce((sum, it) => sum + it.amount, 0);
     return { filled, totalAmount };
   }, [selectedServiceIds, serviceAmounts, serviceCustomItems, lang, customCategories, otherServiceId]);
+
+  const [serviceCatsExpanded, setServiceCatsExpanded] = useState(false);
+  const servicePillGridRef = useRef(null);
+  const serviceAutoExpandedRef = useRef(false);
+  const initialSelectedServiceIdsRef = useRef(selectedServiceIds);
+  const [servicePillCollapse, setServicePillCollapse] = useState({ maxHeight: null, hiddenCount: 0 });
+
+  useEffect(() => {
+    if (recordType !== 'service') return;
+    const grid = servicePillGridRef.current;
+    if (!grid) return;
+
+    const measure = () => {
+      const buttons = Array.from(grid.querySelectorAll('button[data-cat-id]'));
+      if (buttons.length === 0) {
+        setServicePillCollapse({ maxHeight: null, hiddenCount: 0 });
+        return;
+      }
+      const rowTops = [];
+      let hidden = 0;
+      let thirdRowBottom = null;
+      let hasHiddenSelected = false;
+
+      buttons.forEach((btn) => {
+        const top = btn.offsetTop;
+        let rowIdx = rowTops.findIndex((rt) => Math.abs(rt - top) <= 6);
+        if (rowIdx === -1) {
+          rowTops.push(top);
+          rowTops.sort((a, b) => a - b);
+          rowIdx = rowTops.findIndex((rt) => Math.abs(rt - top) <= 6);
+        }
+        if (rowIdx === 2) {
+          const bottom = top + btn.offsetHeight;
+          if (thirdRowBottom === null || bottom > thirdRowBottom) thirdRowBottom = bottom;
+        }
+        if (rowIdx >= 3) {
+          hidden += 1;
+          const id = btn.getAttribute('data-cat-id');
+          if (id && initialSelectedServiceIdsRef.current.includes(id)) {
+            hasHiddenSelected = true;
+          }
+        }
+      });
+
+      if (hidden > 0 && thirdRowBottom !== null) {
+        setServicePillCollapse({ maxHeight: thirdRowBottom + 2, hiddenCount: hidden });
+        if (hasHiddenSelected && !serviceAutoExpandedRef.current) {
+          serviceAutoExpandedRef.current = true;
+          setServiceCatsExpanded(true);
+        }
+      } else {
+        setServicePillCollapse({ maxHeight: null, hiddenCount: 0 });
+      }
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [recordType, regularServiceCategories, lang]);
 
   // Income fields (multi-platform combined into ONE record)
   const incomePlatforms = useMemo(
@@ -1536,21 +1595,33 @@ export default function RecordFormModal({
 
               <div className="field">
                 <label className="field-label">{t('category')}</label>
-                <div className="pill-grid" id="service-category-pills">
-                  {regularServiceCategories.map((c) => {
-                    const active = selectedServiceIds.includes(c.id);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        id={`service-pill-${c.id}`}
-                        className={`choice-pill ${active ? 'active' : ''}`}
-                        onClick={() => toggleServiceCategory(c.id)}
-                      >
-                        {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
-                      </button>
-                    );
-                  })}
+                <div
+                  className={`service-pill-grid-wrap ${!serviceCatsExpanded && servicePillCollapse.hiddenCount > 0 ? 'collapsed' : ''}`}
+                  style={
+                    !serviceCatsExpanded && servicePillCollapse.maxHeight
+                      ? { maxHeight: `${servicePillCollapse.maxHeight}px` }
+                      : undefined
+                  }
+                >
+                  <div className="pill-grid" id="service-category-pills" ref={servicePillGridRef}>
+                    {regularServiceCategories.map((c) => {
+                      const active = selectedServiceIds.includes(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          id={`service-pill-${c.id}`}
+                          data-cat-id={c.id}
+                          className={`choice-pill ${active ? 'active' : ''}`}
+                          onClick={() => toggleServiceCategory(c.id)}
+                        >
+                          {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="service-pill-actions-row">
                   <button
                     type="button"
                     id="service-pill-other_service"
@@ -1564,6 +1635,26 @@ export default function RecordFormModal({
                         : otherMeta.label;
                     })()}
                   </button>
+                  {servicePillCollapse.hiddenCount > 0 && (
+                    <button
+                      type="button"
+                      id="service-cats-expand-btn"
+                      className="service-expand-btn"
+                      onClick={() => setServiceCatsExpanded((v) => !v)}
+                    >
+                      {serviceCatsExpanded ? (
+                        <>
+                          <span>{t('collapseCategories')}</span>
+                          <ChevronUp size={15} />
+                        </>
+                      ) : (
+                        <>
+                          <span>{t('expandCategories')} (+{servicePillCollapse.hiddenCount})</span>
+                          <ChevronDown size={15} />
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
 
