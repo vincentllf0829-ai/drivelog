@@ -24,6 +24,8 @@ import {
   getFuelTagClass,
   getIncomeRecordTitle,
   getIncomeBreakdownEntries,
+  getServiceRecordTitle,
+  getServiceBreakdownEntries,
   isNonTripIncomePlatform,
 } from '../constants';
 import StationLogo from '../components/StationLogo';
@@ -119,6 +121,12 @@ export default function TimelineView({
       ...expenses.map((e) => {
         const kind = e.type === 'service' ? 'service' : 'expense';
         const cat = getCategoryMeta(e.category, kind, lang, customCategories, e.customLabel);
+        const srvText =
+          kind === 'service'
+            ? getServiceBreakdownEntries(e, lang, customCategories)
+                .map((it) => `${it.displayLabel} ${it.label || ''}`)
+                .join(' ')
+            : '';
         return {
           kind,
           id: e.id,
@@ -126,7 +134,7 @@ export default function TimelineView({
           sortKey: `${e.date}T12:00`,
           spend: Number(e.amount) || 0,
           income: 0,
-          searchText: `${cat.label} ${e.customLabel || ''} ${e.vendor || ''} ${e.notes || ''} ${e.amount} ${e.odometer || ''}`.toLowerCase(),
+          searchText: `${cat.label} ${srvText} ${e.customLabel || ''} ${e.vendor || ''} ${e.notes || ''} ${e.amount} ${e.odometer || ''}`.toLowerCase(),
           raw: e,
         };
       }),
@@ -481,6 +489,9 @@ export default function TimelineView({
                   if (item.kind === 'expense' || item.kind === 'service') {
                     const isSrv = item.kind === 'service';
                     const cat = getCategoryMeta(r.category, item.kind, lang, customCategories, r.customLabel);
+                    const srvEntries = isSrv ? getServiceBreakdownEntries(r, lang, customCategories) : [];
+                    const isSrvCombined = isSrv && srvEntries.length > 1;
+                    const rowTitle = isSrv ? getServiceRecordTitle(r, lang, customCategories) : cat.label;
                     return (
                       <div
                         key={item.id}
@@ -507,7 +518,10 @@ export default function TimelineView({
                         </span>
                         <div className="record-main">
                           <div className="record-title">
-                            <span>{cat.label}</span>
+                            <span>{rowTitle}</span>
+                            {isSrvCombined && (
+                              <span className="tag accent compact-tag">{srvEntries.length}</span>
+                            )}
                             {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
                           </div>
                           {r.vendor && (
@@ -517,6 +531,15 @@ export default function TimelineView({
                           )}
                           {r.notes && (
                             <div className="record-meta record-note-text">{r.notes}</div>
+                          )}
+                          {isSrvCombined && (
+                            <div className="record-income-breakdown num" style={{ marginTop: 4 }}>
+                              {srvEntries.map((b, idx) => (
+                                <span key={`${b.category}-${idx}`} className="income-mini-chip">
+                                  {b.displayLabel} {Number(b.amount).toFixed(0)}
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
                         <div className="record-right">

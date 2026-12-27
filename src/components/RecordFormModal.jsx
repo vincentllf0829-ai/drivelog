@@ -4,9 +4,9 @@ import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
   FUEL_TYPES,
-  PAYMENT_METHODS,
   REMINDER_TYPES,
   getCategoryList,
+  getCategoryMeta,
   getOtherCategoryId,
   isNonTripIncomePlatform,
 } from '../constants';
@@ -231,17 +231,153 @@ export default function RecordFormModal({
     }
   };
 
-  // Expense / Service fields
+  // Expense fields
   const [category, setCategory] = useState(
-    initialRecord?.category || (recordType === 'service' ? 'oil_change' : 'toll')
+    initialRecord?.category || 'toll'
   );
   const [amount, setAmount] = useState(initialRecord?.amount ? String(initialRecord.amount) : '');
   const [vendor, setVendor] = useState(initialRecord?.vendor || '');
-  const [paymentMethod, setPaymentMethod] = useState(
-    initialRecord?.paymentMethod || (recordType === 'service' ? 'card' : 'tng')
-  );
   const [customLabel, setCustomLabel] = useState(initialRecord?.customLabel || '');
   const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
+
+  // Service fields (multi-category + multiple custom items combined into ONE record)
+  const serviceCategories = useMemo(
+    () => getCategoryList('service', customCategories),
+    [customCategories]
+  );
+  const otherServiceId = getOtherCategoryId('service');
+  const regularServiceCategories = useMemo(
+    () => serviceCategories.filter((c) => c.id !== otherServiceId),
+    [serviceCategories, otherServiceId]
+  );
+
+  const [selectedServiceIds, setSelectedServiceIds] = useState(() => {
+    if (recordType !== 'service' || !initialRecord) return [];
+    if (Array.isArray(initialRecord.breakdown) && initialRecord.breakdown.length > 0) {
+      const seen = new Set();
+      initialRecord.breakdown.forEach((it) => {
+        if (it?.category && it.category !== otherServiceId && Number(it.amount) > 0) {
+          seen.add(it.category);
+        }
+      });
+      return Array.from(seen);
+    }
+    if (
+      initialRecord.category &&
+      initialRecord.category !== otherServiceId &&
+      initialRecord.category !== 'combined'
+    ) {
+      return [initialRecord.category];
+    }
+    return [];
+  });
+
+  const [serviceAmounts, setServiceAmounts] = useState(() => {
+    const map = {};
+    if (recordType !== 'service' || !initialRecord) return map;
+    if (Array.isArray(initialRecord.breakdown) && initialRecord.breakdown.length > 0) {
+      initialRecord.breakdown.forEach((it) => {
+        if (it?.category && it.category !== otherServiceId && Number(it.amount) > 0) {
+          const prev = parseFloat(map[it.category]) || 0;
+          map[it.category] = String(Number((prev + Number(it.amount)).toFixed(2)));
+        }
+      });
+    } else if (
+      initialRecord.category &&
+      initialRecord.category !== otherServiceId &&
+      initialRecord.category !== 'combined' &&
+      Number(initialRecord.amount) > 0
+    ) {
+      map[initialRecord.category] = String(initialRecord.amount);
+    }
+    return map;
+  });
+
+  const [serviceCustomItems, setServiceCustomItems] = useState(() => {
+    if (recordType !== 'service' || !initialRecord) return [];
+    if (Array.isArray(initialRecord.breakdown) && initialRecord.breakdown.length > 0) {
+      return initialRecord.breakdown
+        .filter((it) => it?.category === otherServiceId && Number(it.amount) > 0)
+        .map((it, idx) => ({
+          key: `sci-init-${idx}`,
+          label: it.label || '',
+          amount: String(it.amount),
+        }));
+    }
+    if (initialRecord.category === otherServiceId && Number(initialRecord.amount) > 0) {
+      return [
+        {
+          key: 'sci-init-0',
+          label: initialRecord.customLabel || '',
+          amount: String(initialRecord.amount),
+        },
+      ];
+    }
+    return [];
+  });
+
+  const toggleServiceCategory = (catId) => {
+    setSelectedServiceIds((prev) =>
+      prev.includes(catId) ? prev.filter((id) => id !== catId) : [...prev, catId]
+    );
+    clearErrors('serviceAny');
+  };
+
+  const setServiceCategoryAmount = (catId, val) => {
+    setServiceAmounts((prev) => ({ ...prev, [catId]: val }));
+    clearErrors('serviceAny');
+  };
+
+  const addServiceCustomItem = () => {
+    setServiceCustomItems((prev) => [...prev, { key: uid('sci'), label: '', amount: '' }]);
+    clearErrors('serviceAny');
+  };
+
+  const updateServiceCustomItem = (key, field, val) => {
+    setServiceCustomItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, [field]: val } : item))
+    );
+    clearErrors('serviceAny');
+  };
+
+  const removeServiceCustomItem = (key) => {
+    setServiceCustomItems((prev) => prev.filter((item) => item.key !== key));
+  };
+
+  const serviceSummary = useMemo(() => {
+    const filled = [];
+    selectedServiceIds.forEach((catId) => {
+      const amt = parseFloat(serviceAmounts[catId]) || 0;
+      if (amt > 0) {
+        const meta = getCategoryMeta(catId, 'service', lang, customCategories, '');
+        filled.push({
+          key: `cat-${catId}`,
+          category: catId,
+          label: '',
+          displayLabel: meta.label,
+          color: meta.color,
+          amount: amt,
+        });
+      }
+    });
+    serviceCustomItems.forEach((item) => {
+      const amt = parseFloat(item.amount) || 0;
+      if (amt > 0) {
+        const cleanLabel = item.label.trim();
+        const meta = getCategoryMeta(otherServiceId, 'service', lang, customCategories, cleanLabel);
+        filled.push({
+          key: item.key,
+          category: otherServiceId,
+          label: cleanLabel,
+          displayLabel: meta.label,
+          color: meta.color,
+          amount: amt,
+        });
+      }
+    });
+    const totalAmount = filled.reduce((sum, it) => sum + it.amount, 0);
+    return { filled, totalAmount };
+  }, [selectedServiceIds, serviceAmounts, serviceCustomItems, lang, customCategories, otherServiceId]);
 
   // Income fields (multi-platform combined into ONE record)
   const incomePlatforms = useMemo(
@@ -783,10 +919,14 @@ export default function RecordFormModal({
           ? tr('请填写电价', 'Enter rate / kWh', 'Masukkan kadar / kWh')
           : tr('请填写油价', 'Enter price / L', 'Masukkan harga / L');
       }
-    } else if (recordType === 'expense' || recordType === 'service') {
+    } else if (recordType === 'expense') {
       const amt = parseFloat(amount) || 0;
       if (!(amt > 0)) {
         nextErrors.amount = tr('请填写金额', 'Enter amount', 'Masukkan jumlah');
+      }
+    } else if (recordType === 'service') {
+      if (serviceSummary.filled.length === 0 || serviceSummary.totalAmount <= 0) {
+        nextErrors.serviceAny = t('enterAtLeastOneService');
       }
     } else if (recordType === 'income') {
       if (incomeSummary.filled.length === 0 || incomeSummary.totalAmount <= 0) {
@@ -851,13 +991,13 @@ export default function RecordFormModal({
         notes: notes.trim(),
         receiptIds,
       };
-    } else if (recordType === 'expense' || recordType === 'service') {
+    } else if (recordType === 'expense') {
       const amt = parseFloat(amount) || 0;
-      const isOther = category === getOtherCategoryId(recordType);
+      const isOther = category === getOtherCategoryId('expense');
       record = {
-        id: initialRecord?.id || uid(recordType === 'service' ? 'srv' : 'exp'),
+        id: initialRecord?.id || uid('exp'),
         vehicleId,
-        type: recordType,
+        type: 'expense',
         date,
         odometer: odometer ? parseFloat(odometer) : '',
         category,
@@ -867,9 +1007,35 @@ export default function RecordFormModal({
         lat: lat !== '' && lat !== null && lat !== undefined ? Number(lat) : '',
         lng: lng !== '' && lng !== null && lng !== undefined ? Number(lng) : '',
         mapsUrl: initialRecord?.mapsUrl || '',
-        paymentMethod,
         notes: notes.trim(),
         receiptIds,
+      };
+    } else if (recordType === 'service') {
+      const filled = serviceSummary.filled;
+      const isSingle = filled.length === 1;
+      const first = filled[0];
+      const totalAmt = Number(serviceSummary.totalAmount.toFixed(2));
+      const cleanBreakdown = filled.map((item) => ({
+        category: item.category,
+        label: item.label || '',
+        amount: Number(item.amount.toFixed(2)),
+      }));
+      record = {
+        id: initialRecord?.id || uid('srv'),
+        vehicleId,
+        type: 'service',
+        date,
+        odometer: odometer ? parseFloat(odometer) : '',
+        category: isSingle ? first.category : 'combined',
+        customLabel: isSingle ? (first.label || '') : '',
+        amount: totalAmt,
+        vendor: vendor.trim(),
+        lat: lat !== '' && lat !== null && lat !== undefined ? Number(lat) : '',
+        lng: lng !== '' && lng !== null && lng !== undefined ? Number(lng) : '',
+        mapsUrl: initialRecord?.mapsUrl || '',
+        notes: notes.trim(),
+        receiptIds,
+        breakdown: cleanBreakdown,
       };
     } else if (recordType === 'income') {
       const filled = incomeSummary.filled;
@@ -1287,13 +1453,13 @@ export default function RecordFormModal({
             </>
           )}
 
-          {/* EXPENSE / SERVICE FORM */}
-          {(recordType === 'expense' || recordType === 'service') && (
+          {/* EXPENSE FORM */}
+          {recordType === 'expense' && (
             <>
               <div className="field">
                 <label className="field-label">{t('category')}</label>
                 <div className="pill-grid">
-                  {getCategoryList(recordType, customCategories).map((c) => (
+                  {getCategoryList('expense', customCategories).map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -1306,7 +1472,7 @@ export default function RecordFormModal({
                 </div>
               </div>
 
-              {category === getOtherCategoryId(recordType) && (
+              {category === getOtherCategoryId('expense') && (
                 <div className="field">
                   <label className="field-label">{t('customOtherName')}</label>
                   <input
@@ -1319,38 +1485,211 @@ export default function RecordFormModal({
                 </div>
               )}
 
-              <div className="field-grid-2">
-                <div className="field">
-                  <label className="field-label">
-                    {t('totalCost')} ({currency}) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    inputMode="decimal"
-                    className={`input num ${errors.amount ? 'input-error' : ''}`}
-                    value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      clearErrors('amount');
-                    }}
-                    placeholder="0.00"
-                  />
-                  {errors.amount && <div className="field-error-text">{errors.amount}</div>}
+              <div className="field">
+                <label className="field-label">
+                  {t('totalCost')} ({currency}) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
+                  className={`input num ${errors.amount ? 'input-error' : ''}`}
+                  value={amount}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    clearErrors('amount');
+                  }}
+                  placeholder="0.00"
+                />
+                {errors.amount && <div className="field-error-text">{errors.amount}</div>}
+              </div>
+
+              <LocationField
+                label={t('vendor')}
+                kind="location"
+                value={vendor}
+                coords={lat !== '' && lng !== '' ? { lat, lng } : null}
+                mapsUrl={initialRecord?.mapsUrl || ''}
+                placeholder={t('vendorPlaceholder')}
+                savedPlaces={places}
+                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
+                t={t}
+                lang={lang}
+                onChange={({ name, lat: nextLat, lng: nextLng }) => {
+                  setVendor(name);
+                  setLat(nextLat ?? '');
+                  setLng(nextLng ?? '');
+                }}
+              />
+            </>
+          )}
+
+          {/* SERVICE FORM (Multi-category + multiple custom items combined into ONE record) */}
+          {recordType === 'service' && (
+            <>
+              <div className="income-batch-hint">{t('serviceBatchHint')}</div>
+              {errors.serviceAny && (
+                <div className="field-error-text" id="service-any-error" style={{ marginTop: -4 }}>
+                  {errors.serviceAny}
                 </div>
-                <div className="field">
-                  <label className="field-label">{t('paymentMethod')}</label>
-                  <CustomSelect
-                    id="expense-payment-select"
-                    value={paymentMethod}
-                    title={t('paymentMethod')}
-                    options={PAYMENT_METHODS.map((pm) => ({
-                      value: pm.id,
-                      label: lang === 'en' ? pm.en : lang === 'ms' ? (pm.ms || pm.en) : pm.zh,
-                    }))}
-                    onChange={setPaymentMethod}
-                  />
+              )}
+
+              <div className="field">
+                <label className="field-label">{t('category')}</label>
+                <div className="pill-grid" id="service-category-pills">
+                  {regularServiceCategories.map((c) => {
+                    const active = selectedServiceIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        id={`service-pill-${c.id}`}
+                        className={`choice-pill ${active ? 'active' : ''}`}
+                        onClick={() => toggleServiceCategory(c.id)}
+                      >
+                        {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    id="service-pill-other_service"
+                    className={`choice-pill ${serviceCustomItems.length > 0 ? 'active' : ''}`}
+                    onClick={addServiceCustomItem}
+                  >
+                    + {(() => {
+                      const otherMeta = getCategoryMeta(otherServiceId, 'service', lang, customCategories, '');
+                      return serviceCustomItems.length > 0
+                        ? `${otherMeta.label} (${serviceCustomItems.length})`
+                        : otherMeta.label;
+                    })()}
+                  </button>
                 </div>
+              </div>
+
+              <div className="service-items-list" id="service-items-list">
+                {selectedServiceIds.length === 0 && serviceCustomItems.length === 0 && (
+                  <div className="service-empty-hint">{t('serviceSelectHint')}</div>
+                )}
+
+                {selectedServiceIds.map((catId) => {
+                  const meta = getCategoryMeta(catId, 'service', lang, customCategories, '');
+                  const val = serviceAmounts[catId] ?? '';
+                  const filled = (parseFloat(val) || 0) > 0;
+                  return (
+                    <div
+                      key={catId}
+                      id={`service-row-${catId}`}
+                      className={`service-item-row ${filled ? 'filled' : ''}`}
+                    >
+                      <span className="service-item-dot" style={{ background: meta.color || 'var(--accent)' }} />
+                      <span className="service-item-name">{meta.label}</span>
+                      <div className="service-amount-wrap">
+                        <span className="service-amount-prefix">{currency}</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          inputMode="decimal"
+                          id={`service-amount-${catId}`}
+                          className="service-amount-input num"
+                          value={val}
+                          onChange={(e) => setServiceCategoryAmount(catId, e.target.value)}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="service-item-remove-btn"
+                        aria-label={t('delete')}
+                        onClick={() => toggleServiceCategory(catId)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {serviceCustomItems.map((item, idx) => {
+                  const filled = (parseFloat(item.amount) || 0) > 0;
+                  return (
+                    <div
+                      key={item.key}
+                      id={`service-custom-row-${idx}`}
+                      className={`service-custom-row ${filled ? 'filled' : ''}`}
+                    >
+                      <input
+                        className="input service-custom-name-input"
+                        id={`service-custom-name-${idx}`}
+                        value={item.label}
+                        onChange={(e) => updateServiceCustomItem(item.key, 'label', e.target.value)}
+                        placeholder={t('serviceCustomItemPh')}
+                      />
+                      <div className="service-amount-wrap">
+                        <span className="service-amount-prefix">{currency}</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          inputMode="decimal"
+                          id={`service-custom-amount-${idx}`}
+                          className="service-amount-input num"
+                          value={item.amount}
+                          onChange={(e) => updateServiceCustomItem(item.key, 'amount', e.target.value)}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="service-item-remove-btn"
+                        aria-label={t('delete')}
+                        onClick={() => removeServiceCustomItem(item.key)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  id="service-add-custom-btn"
+                  className="service-add-custom-btn"
+                  onClick={addServiceCustomItem}
+                >
+                  <Plus size={15} />
+                  <span>{t('serviceAddCustomItem')}</span>
+                </button>
+              </div>
+
+              {/* Live Service Summary Card */}
+              <div className="income-summary-card service-summary-card" id="service-summary-card">
+                <div className="income-summary-top">
+                  <div>
+                    <div className="income-summary-title">{t('serviceSummaryTitle')}</div>
+                    <div className="income-summary-meta num">
+                      <span>{serviceSummary.filled.length} {t('incomeItemsCount')}</span>
+                    </div>
+                  </div>
+                  <div className="service-summary-total num" id="service-summary-total">
+                    -{currency} {serviceSummary.totalAmount.toFixed(2)}
+                  </div>
+                </div>
+                {serviceSummary.filled.length > 0 && (
+                  <div className="income-summary-chips">
+                    {serviceSummary.filled.map((item) => (
+                      <span
+                        key={item.key}
+                        className="income-summary-chip num"
+                        style={{
+                          color: item.color || 'var(--text)',
+                          background: 'var(--surface)',
+                          borderColor: item.color ? `${item.color}33` : 'var(--border)',
+                        }}
+                      >
+                        {item.displayLabel} {currency} {item.amount.toFixed(2)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <LocationField

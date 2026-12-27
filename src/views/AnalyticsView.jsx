@@ -26,7 +26,7 @@ import {
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
-import { getCategoryMeta, getIncomeBreakdownEntries } from '../constants';
+import { getCategoryMeta, getIncomeBreakdownEntries, getServiceBreakdownEntries } from '../constants';
 import MapsLink from '../components/MapsLink';
 import StationLogo from '../components/StationLogo';
 import FilterSheet from '../components/FilterSheet';
@@ -183,12 +183,23 @@ export default function AnalyticsView({
     }
     fExpenses.forEach((e) => {
       const kind = e.type === 'service' ? 'service' : 'expense';
-      const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
-      const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
-      if (!map.has(key)) {
-        map.set(key, { name: cat.label, value: 0, color: cat.color });
+      if (kind === 'service') {
+        const entries = getServiceBreakdownEntries(e, lang, settings.categories);
+        entries.forEach((entry) => {
+          const key = entry.label ? `service_${entry.category}_${entry.label}` : `service_${entry.category}`;
+          if (!map.has(key)) {
+            map.set(key, { name: entry.displayLabel, value: 0, color: entry.color });
+          }
+          map.get(key).value += Number(entry.amount) || 0;
+        });
+      } else {
+        const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
+        const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
+        if (!map.has(key)) {
+          map.set(key, { name: cat.label, value: 0, color: cat.color });
+        }
+        map.get(key).value += Number(e.amount) || 0;
       }
-      map.get(key).value += Number(e.amount) || 0;
     });
     return Array.from(map.values())
       .map((d) => ({ ...d, value: Number(d.value.toFixed(2)) }))

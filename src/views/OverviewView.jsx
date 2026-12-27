@@ -26,7 +26,7 @@ import {
   monthKey,
   evaluateReminder,
 } from '../utils/calculations';
-import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries } from '../constants';
+import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries, getServiceRecordTitle, getServiceBreakdownEntries } from '../constants';
 import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
 import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
@@ -843,6 +843,12 @@ export default function OverviewView({
               if (item.kind === 'expense' || item.kind === 'service') {
                 const isSrv = item.kind === 'service';
                 const cat = getCategoryMeta(r.category, item.kind, lang, settings.categories, r.customLabel);
+                const srvBreakdownCount = isSrv
+                  ? getServiceBreakdownEntries(r, lang, settings.categories).length
+                  : 0;
+                const rowTitle = isSrv
+                  ? getServiceRecordTitle(r, lang, settings.categories)
+                  : cat.label;
                 return (
                   <div
                     key={item.id}
@@ -864,7 +870,10 @@ export default function OverviewView({
                     </span>
                     <div className="record-main">
                       <div className="record-title">
-                        <span>{cat.label}</span>
+                        <span>{rowTitle}</span>
+                        {isSrv && srvBreakdownCount > 1 && (
+                          <span className="tag accent compact-tag">{srvBreakdownCount}</span>
+                        )}
                         {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
                       </div>
                       <div className="record-meta">
