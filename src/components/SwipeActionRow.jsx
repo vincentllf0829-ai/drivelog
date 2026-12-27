@@ -11,6 +11,8 @@ export default function SwipeActionRow({
   onCloseAll,
   pinned = false,
   disabled = false,
+  disablePin = false,
+  disableDelete = false,
   pinLabel = 'Pin',
   unpinLabel = 'Unpin',
   deleteLabel = 'Delete',
@@ -26,13 +28,20 @@ export default function SwipeActionRow({
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
 
+  const allowPin = !disabled && !disablePin;
+  const allowDelete = !disabled && !disableDelete;
+
   const handlePointerDown = (e) => {
-    if (disabled) return;
+    if (!allowPin && !allowDelete) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // Ignore drags starting on nested action buttons/links (e.g. Google Maps button)
     if (e.target?.closest?.('a, button')) return;
     const baseOffset =
-      openSide === 'pin' ? SWIPE_ACTION_W : openSide === 'delete' ? -SWIPE_ACTION_W : 0;
+      openSide === 'pin' && allowPin
+        ? SWIPE_ACTION_W
+        : openSide === 'delete' && allowDelete
+          ? -SWIPE_ACTION_W
+          : 0;
     if (hasOtherOpen && !openSide && onCloseAll) {
       onCloseAll();
     }
@@ -65,7 +74,9 @@ export default function SwipeActionRow({
       }
     }
     const raw = drag.baseOffset + dx;
-    const clamped = Math.max(-SWIPE_ACTION_W - 14, Math.min(SWIPE_ACTION_W + 14, raw));
+    const minOff = allowDelete ? -SWIPE_ACTION_W - 14 : 0;
+    const maxOff = allowPin ? SWIPE_ACTION_W + 14 : 0;
+    const clamped = Math.max(minOff, Math.min(maxOff, raw));
     setDragOffset(clamped);
   };
 
@@ -86,9 +97,9 @@ export default function SwipeActionRow({
       setTimeout(() => {
         suppressClickRef.current = false;
       }, 220);
-      if (finalOffset >= 36) {
+      if (allowPin && finalOffset >= 36) {
         onOpenChange?.('pin');
-      } else if (finalOffset <= -36) {
+      } else if (allowDelete && finalOffset <= -36) {
         onOpenChange?.('delete');
       } else {
         onOpenChange?.(null);
@@ -101,13 +112,13 @@ export default function SwipeActionRow({
   const isDragging = dragOffset !== null;
   const offset = isDragging
     ? dragOffset
-    : openSide === 'pin'
+    : openSide === 'pin' && allowPin
       ? SWIPE_ACTION_W
-      : openSide === 'delete'
+      : openSide === 'delete' && allowDelete
         ? -SWIPE_ACTION_W
         : 0;
-  const showPin = !disabled && (offset > 0 || openSide === 'pin');
-  const showDelete = !disabled && (offset < 0 || openSide === 'delete');
+  const showPin = allowPin && (offset > 0 || openSide === 'pin');
+  const showDelete = allowDelete && (offset < 0 || openSide === 'delete');
 
   return (
     <div id={id} className="cat-swipe-row" onClick={(e) => e.stopPropagation()}>
