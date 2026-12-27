@@ -380,8 +380,8 @@ export default function OverviewView({
             const vCostPerKm = vStats.fuelServiceCostPerKm ?? vStats.avgFuelCostPerKm ?? null;
             const baseName = formatVehicleDisplayName(v);
             const yearStr = v.year ? String(v.year).trim() : '';
-            const heroTitle =
-              yearStr && !baseName.endsWith(yearStr) ? `${baseName} ${yearStr}` : baseName;
+            const showYear = Boolean(yearStr && !baseName.endsWith(yearStr));
+            const heroTitle = showYear ? `${baseName} ${yearStr}` : baseName;
             const roadTaxLabel = vStats.roadTaxDueDate
               ? `${lang === 'en' ? 'Road Tax' : lang === 'ms' ? 'Cukai Jalan' : '路税'} ${vStats.roadTaxDueDate}`
               : '';
@@ -412,7 +412,10 @@ export default function OverviewView({
                 <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
                     {v.plate && <div className="plate-badge">{formatPlateNumber(v.plate)}</div>}
-                    <h1 className="hero-vehicle-name">{heroTitle}</h1>
+                    <h1 className="hero-vehicle-name">
+                      {baseName}
+                      {showYear && <span className="hero-vehicle-year"> {yearStr}</span>}
+                    </h1>
                     <div className="hero-vehicle-meta">
                       {[roadTaxLabel, v.fuelType, tankLabel].filter(Boolean).join(' · ')}
                     </div>
