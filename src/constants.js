@@ -24,6 +24,7 @@ export const EXPENSE_CATEGORIES = [
   { id: 'car_wash', zh: '洗车美容', en: 'Car Wash', ms: 'Cuci Kereta', color: '#06B6D4' },
   { id: 'insurance', zh: '车险', en: 'Insurance', ms: 'Insurans', color: '#0B7A75' },
   { id: 'road_tax', zh: '路税', en: 'Road Tax', ms: 'Cukai Jalan', color: '#14B8A6' },
+  { id: 'inspection', zh: '验车 / Puspakom', en: 'Inspection / Puspakom', ms: 'Pemeriksaan / Puspakom', color: '#059669' },
   { id: 'summons', zh: '罚款', en: 'Summons / Fine', ms: 'Saman', color: '#DC2626' },
   { id: 'accessories', zh: '车品配件', en: 'Accessories', ms: 'Aksesori', color: '#D97706' },
   { id: 'financing', zh: '车贷 / 月供', en: 'Financing', ms: 'Ansuran Kereta', color: '#475569' },
@@ -31,17 +32,27 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const SERVICE_CATEGORIES = [
-  { id: 'oil_change', zh: '换机油', en: 'Engine Oil', ms: 'Minyak Enjin', color: '#475569' },
   { id: 'general_service', zh: '常规保养', en: 'General Service', ms: 'Servis Biasa', color: '#334155' },
+  { id: 'oil_change', zh: '换机油', en: 'Engine Oil', ms: 'Minyak Enjin', color: '#475569' },
+  { id: 'oil_filter', zh: '机油滤芯', en: 'Oil Filter', ms: 'Penapis Minyak', color: '#0F766E' },
+  { id: 'filter', zh: '三滤 / 空滤', en: 'Air / Cabin Filters', ms: 'Penapis Udara / Kabin', color: '#0B7A75' },
+  { id: 'spark_plug', zh: '火花塞', en: 'Spark Plug', ms: 'Palam Pencucuh', color: '#F59E0B' },
+  { id: 'gear_oil', zh: '变速箱油', en: 'Gear / ATF Oil', ms: 'Minyak Gear / ATF', color: '#3B82F6' },
+  { id: 'coolant', zh: '冷却液', en: 'Coolant', ms: 'Cecair Penyejuk', color: '#0284C7' },
+  { id: 'brake', zh: '刹车系统', en: 'Brakes', ms: 'Brek', color: '#DC2626' },
+  { id: 'brake_fluid', zh: '刹车油', en: 'Brake Fluid', ms: 'Minyak Brek', color: '#B91C1C' },
   { id: 'tires', zh: '轮胎更换', en: 'Tires', ms: 'Tayar', color: '#1E293B' },
   { id: 'alignment', zh: '定位动平衡', en: 'Alignment & Balancing', ms: 'Penjajaran & Imbangan', color: '#64748B' },
-  { id: 'brake', zh: '刹车系统', en: 'Brakes', ms: 'Brek', color: '#DC2626' },
+  { id: 'suspension', zh: '减震底盘', en: 'Suspension / Absorber', ms: 'Suspensi / Absorber', color: '#4F46E5' },
   { id: 'battery', zh: '蓄电池', en: 'Battery', ms: 'Bateri', color: '#D97706' },
   { id: 'aircond', zh: '空调保养', en: 'Aircond Service', ms: 'Servis Aircond', color: '#0EA5E9' },
-  { id: 'filter', zh: '三滤更换', en: 'Filters', ms: 'Penapis', color: '#0B7A75' },
+  { id: 'belt', zh: '皮带 / 正时', en: 'Belt / Timing Belt', ms: 'Tali Sawat', color: '#7C3AED' },
   { id: 'wipers', zh: '雨刷 / 灯泡', en: 'Wipers / Bulbs', ms: 'Wiper / Mentol', color: '#06B6D4' },
-  { id: 'inspection', zh: '验车 / Puspakom', en: 'Inspection', ms: 'Pemeriksaan / Puspakom', color: '#059669' },
+  { id: 'diagnostic', zh: '电脑检测', en: 'Diagnostic / Scan', ms: 'Diagnostik / Imbas', color: '#0D9488' },
   { id: 'repair', zh: '故障维修', en: 'Repair', ms: 'Baiki', color: '#E11D48' },
+  { id: 'towing', zh: '拖车救援', en: 'Towing', ms: 'Tunda', color: '#EA580C' },
+  { id: 'workmanship', zh: '手工费 / 人工', en: 'Workmanship', ms: 'Upah Kerja', color: '#6366F1' },
+  { id: 'labor_fee', zh: '工时费 / Labor', en: 'Labor Fee', ms: 'Caj Buruh', color: '#8B5CF6' },
   { id: 'other_service', zh: '其他保养', en: 'Other Service', ms: 'Servis Lain', color: '#64748B' },
 ];
 
@@ -136,7 +147,11 @@ export function getCategoryList(type = 'expense', customCategories = null) {
 
 export function getCategoryMeta(id, type = 'expense', lang = 'zh', customCategories = null, customLabel = '') {
   const list = getCategoryList(type, customCategories);
-  const found = list.find((c) => c.id === id);
+  let found = list.find((c) => c.id === id);
+  if (!found && (type === 'service' || type === 'expense')) {
+    const fallbackList = getDefaultCategoryList(type === 'service' ? 'expense' : 'service');
+    found = fallbackList.find((c) => c.id === id);
+  }
   const cleanCustom = String(customLabel || '').trim();
   if (found) {
     const baseLabel =
