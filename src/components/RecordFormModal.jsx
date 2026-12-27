@@ -996,7 +996,7 @@ export default function RecordFormModal({
             nextErrors[`trips_${item.platform}`] = tr(
               `请填写 ${item.displayLabel} 订单完成`,
               `Enter jobs completed for ${item.displayLabel}`,
-              `Masukkan pesanan selesai bagi ${item.displayLabel}`
+              `Masukkan kerja selesai bagi ${item.displayLabel}`
             );
           }
         });

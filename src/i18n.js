@@ -984,7 +984,7 @@ const dict = {
     grossAmount: 'Pendapatan Kasar',
     platformFee: 'Komisen / Caj',
     netAmount: 'Pendapatan Bersih',
-    trips: 'Pesanan Selesai',
+    trips: 'Kerja Selesai',
     jobsShort: 'Jobs',
     addCustomPlatform: 'Tambah Tersuai',
     addCustomPlatformTitle: 'Tambah Platform Tersuai',
