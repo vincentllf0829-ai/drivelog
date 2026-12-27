@@ -339,22 +339,47 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
   expenses
     .filter((e) => e.type === 'service')
     .forEach((e) => {
-      lines.push(
-        [
-          vMap[e.vehicleId]?.name || '',
-          e.date,
-          e.odometer || '',
-          e.category,
-          e.amount,
-          e.vendor || '',
-          e.lat ?? '',
-          e.lng ?? '',
-          e.paymentMethod || '',
-          e.notes || '',
-        ]
-          .map(csvEscape)
-          .join(',')
-      );
+      const items =
+        Array.isArray(e.breakdown) && e.breakdown.length > 0
+          ? e.breakdown.filter((b) => b && Number(b.amount) > 0)
+          : [];
+      if (items.length > 0) {
+        items.forEach((item) => {
+          lines.push(
+            [
+              vMap[e.vehicleId]?.name || '',
+              e.date,
+              e.odometer || '',
+              item.label || item.category || 'other_service',
+              Number(item.amount).toFixed(2),
+              e.vendor || '',
+              e.lat ?? '',
+              e.lng ?? '',
+              e.paymentMethod || '',
+              e.notes || '',
+            ]
+              .map(csvEscape)
+              .join(',')
+          );
+        });
+      } else {
+        lines.push(
+          [
+            vMap[e.vehicleId]?.name || '',
+            e.date,
+            e.odometer || '',
+            e.customLabel || e.category,
+            e.amount,
+            e.vendor || '',
+            e.lat ?? '',
+            e.lng ?? '',
+            e.paymentMethod || '',
+            e.notes || '',
+          ]
+            .map(csvEscape)
+            .join(',')
+        );
+      }
     });
 
   lines.push('');

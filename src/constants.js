@@ -229,6 +229,51 @@ export function getIncomeRecordTitle(record, lang = 'zh', customCategories = nul
   return getPlatformMeta(record.platform, lang, customCategories, record.customLabel).label;
 }
 
+export function getServiceBreakdownEntries(record, lang = 'zh', customCategories = null) {
+  if (!record) return [];
+  if (Array.isArray(record.breakdown) && record.breakdown.length > 0) {
+    return record.breakdown
+      .filter((item) => item && Number(item.amount) > 0)
+      .map((item) => {
+        const catId = item.category || 'other_service';
+        const customLbl = item.label || '';
+        const meta = getCategoryMeta(catId, 'service', lang, customCategories, customLbl);
+        return {
+          category: catId,
+          label: customLbl,
+          displayLabel: meta.label,
+          color: meta.color,
+          amount: Number(item.amount) || 0,
+        };
+      });
+  }
+  const amt = Number(record.amount) || 0;
+  if (amt <= 0 && !record.category) return [];
+  const meta = getCategoryMeta(record.category || 'other_service', 'service', lang, customCategories, record.customLabel || '');
+  return [
+    {
+      category: record.category || 'other_service',
+      label: record.customLabel || '',
+      displayLabel: meta.label,
+      color: meta.color,
+      amount: amt,
+    },
+  ];
+}
+
+export function getServiceRecordTitle(record, lang = 'zh', customCategories = null) {
+  if (!record) return lang === 'en' ? 'Service' : lang === 'ms' ? 'Servis' : '保养维修';
+  const entries = getServiceBreakdownEntries(record, lang, customCategories);
+  if (entries.length === 1) return entries[0].displayLabel;
+  if (entries.length > 1) {
+    return entries.map((e) => e.displayLabel).join(' · ');
+  }
+  if (record.category === 'combined') {
+    return lang === 'en' ? 'Service Summary' : lang === 'ms' ? 'Ringkasan Servis' : '保养维修汇总';
+  }
+  return getCategoryMeta(record.category, 'service', lang, customCategories, record.customLabel).label;
+}
+
 export function getReminderTypeLabel(id, lang = 'zh') {
   const found = REMINDER_TYPES.find((r) => r.id === id);
   if (!found) return id;
