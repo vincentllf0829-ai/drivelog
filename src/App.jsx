@@ -33,7 +33,7 @@ import {
   addMonthsIso,
 } from './utils/calculations';
 import { buildSampleDataset } from './utils/sampleData';
-import { VEHICLE_COLORS, DEFAULT_HIDDEN_INCOME_PLATFORMS } from './constants';
+import { DEFAULT_HIDDEN_INCOME_PLATFORMS } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
@@ -41,6 +41,8 @@ import RemindersView from './views/RemindersView';
 import VehiclesView from './views/VehiclesView';
 import PlacesView from './views/PlacesView';
 import CategoriesView from './views/CategoriesView';
+import LocalBackupView from './views/LocalBackupView';
+import CloudSyncView from './views/CloudSyncView';
 import SettingsView from './views/SettingsView';
 
 import QuickAddSheet from './components/QuickAddSheet';
@@ -49,9 +51,7 @@ import RemindersPopover from './components/RemindersPopover';
 
 const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
 const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
-const DrivvoImportModal = lazy(() => import('./components/DrivvoImportModal'));
 const PlacesManagerModal = lazy(() => import('./components/PlacesManagerModal'));
-const CloudSyncModal = lazy(() => import('./components/CloudSyncModal'));
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
 
@@ -83,8 +83,6 @@ export default function App() {
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
-  const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [logFilter, setLogFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_FILTER_STATE });
@@ -618,72 +616,6 @@ export default function App() {
     maybeAutoSyncCloud();
   };
 
-  // Drivvo CSV Import handler
-  const handleDrivvoImport = async (parsed, targetVehicleId) => {
-    let defaultVehId = targetVehicleId;
-    const newVehicles = [];
-    if (targetVehicleId === 'new') {
-      if (parsed.vehicles.length > 0) {
-        newVehicles.push(...parsed.vehicles);
-        defaultVehId = parsed.vehicles[0].id;
-      } else {
-        const autoVeh = {
-          id: uid('veh'),
-          name: 'Imported Vehicle',
-          plate: '',
-          brand: '',
-          year: new Date().getFullYear(),
-          fuelType: 'RON95',
-          initialOdometer: 0,
-          tankCapacity: 40,
-          color: VEHICLE_COLORS[vehicles.length % VEHICLE_COLORS.length],
-        };
-        newVehicles.push(autoVeh);
-        defaultVehId = autoVeh.id;
-      }
-      await putMany('vehicles', newVehicles);
-    }
-
-    const vByName = Object.fromEntries(
-      [...vehicles, ...newVehicles].map((v) => [v.name.toLowerCase(), v.id])
-    );
-    const resolveVehId = (hint) => {
-      if (targetVehicleId !== 'new') return targetVehicleId;
-      if (hint && vByName[hint.toLowerCase()]) return vByName[hint.toLowerCase()];
-      return defaultVehId;
-    };
-
-    const refToSave = parsed.refuels.map(({ vehicleHint, ...r }) => ({
-      ...r,
-      vehicleId: resolveVehId(vehicleHint),
-    }));
-    const expToSave = [...parsed.expenses, ...parsed.services].map(({ vehicleHint, ...e }) => ({
-      ...e,
-      vehicleId: resolveVehId(vehicleHint),
-    }));
-    const incToSave = parsed.incomes.map(({ vehicleHint, ...i }) => ({
-      ...i,
-      vehicleId: resolveVehId(vehicleHint),
-    }));
-    const remToSave = parsed.reminders.map(({ vehicleHint, ...rm }) => ({
-      ...rm,
-      vehicleId: resolveVehId(vehicleHint),
-    }));
-
-    await Promise.all([
-      putMany('refuels', refToSave),
-      putMany('expenses', expToSave),
-      putMany('incomes', incToSave),
-      putMany('reminders', remToSave),
-      saveSetting('activeVehicleId', defaultVehId),
-      saveSetting('isSampleData', false),
-      saveSetting('initialized', true),
-    ]);
-    await reloadFromDb();
-    showToast(t('importSuccess'));
-    navigateTab('log');
-  };
-
   // Backup / Restore / Export / Sample / Clear
   const handleExportJson = async (includePhotos) => {
     const json = await buildBackupJson(includePhotos);
@@ -813,6 +745,8 @@ export default function App() {
     'stations',
     'locations',
     'categories',
+    'local_backup',
+    'cloud_sync',
   ].includes(tab);
 
   const sidebarItems = [
@@ -1155,6 +1089,33 @@ export default function App() {
               />
             )}
 
+            {tab === 'local_backup' && (
+              <LocalBackupView
+                counts={{
+                  vehicles: vehicles.length,
+                  records: totalRecordCount,
+                  receipts: receipts.length,
+                }}
+                t={t}
+                onBack={() => navigateTab('settings')}
+                onExportJson={handleExportJson}
+                onRestoreJson={handleRestoreJson}
+                onExportCsv={handleExportCsv}
+                onLoadSample={handleLoadSample}
+                onClearAll={handleClearSampleOrAll}
+              />
+            )}
+
+            {tab === 'cloud_sync' && (
+              <CloudSyncView
+                config={normalizeCloudConfig(settings.cloudConfig)}
+                t={t}
+                onBack={() => navigateTab('settings')}
+                onSaveConfig={handleSaveCloudConfig}
+                onPulled={reloadFromDb}
+              />
+            )}
+
             {tab === 'settings' && (
               <SettingsView
                 vehicles={vehicles}
@@ -1170,15 +1131,10 @@ export default function App() {
                 onOpenReminders={() => navigateTab('reminders')}
                 onOpenPlaces={(kind) => navigateTab(kind === 'station' ? 'stations' : 'locations')}
                 onOpenCategories={() => navigateTab('categories')}
+                onOpenLocalBackup={() => navigateTab('local_backup')}
                 cloudConfig={settings.cloudConfig}
-                onOpenCloudSync={() => setCloudSyncOpen(true)}
+                onOpenCloudSync={() => navigateTab('cloud_sync')}
                 onUpdateSetting={handleUpdateSetting}
-                onOpenImport={() => setImportOpen(true)}
-                onExportJson={handleExportJson}
-                onRestoreJson={handleRestoreJson}
-                onExportCsv={handleExportCsv}
-                onLoadSample={handleLoadSample}
-                onClearAll={handleClearSampleOrAll}
               />
             )}
           </>
@@ -1300,28 +1256,6 @@ export default function App() {
           onClose={() => setVehicleModal(null)}
         />
       )}
-
-      <Suspense fallback={null}>
-        {importOpen && (
-          <DrivvoImportModal
-            vehicles={vehicles}
-            activeVehicleId={activeVehicle?.id}
-            t={t}
-            onImport={handleDrivvoImport}
-            onClose={() => setImportOpen(false)}
-          />
-        )}
-
-        {cloudSyncOpen && (
-          <CloudSyncModal
-            config={normalizeCloudConfig(settings.cloudConfig)}
-            t={t}
-            onSaveConfig={handleSaveCloudConfig}
-            onPulled={reloadFromDb}
-            onClose={() => setCloudSyncOpen(false)}
-          />
-        )}
-      </Suspense>
 
       {toast && <div className="toast">{toast}</div>}
     </div>

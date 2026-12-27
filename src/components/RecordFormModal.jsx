@@ -1400,10 +1400,10 @@ export default function RecordFormModal({
                     type="button"
                     id="refuel-station-picker-btn"
                     className="brand-select-btn"
-                    style={{ flex: 1, minHeight: 44, height: 44, padding: '0 10px' }}
+                    style={{ flex: 1, minWidth: 0, overflow: 'hidden', minHeight: 44, height: 44, padding: '0 10px' }}
                     onClick={() => setStationPickerOpen(true)}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1, overflow: 'hidden' }}>
                       <StationLogo name={station} size={28} />
                       <span
                         style={{
@@ -1413,6 +1413,7 @@ export default function RecordFormModal({
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
+                          minWidth: 0,
                         }}
                       >
                         {station ||
