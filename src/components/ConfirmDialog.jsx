@@ -1,25 +1,36 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
-export default function ConfirmDialog({
-  open,
+function ConfirmDialogBody({
   title,
   message,
   confirmLabel,
   cancelLabel,
+  countdownSeconds,
   onConfirm,
   onCancel,
 }) {
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    countdownSeconds > 0 ? Math.ceil(countdownSeconds) : 0
+  );
+
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onCancel?.();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onCancel]);
+  }, [onCancel]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (secondsLeft <= 0) return undefined;
+    const timer = window.setTimeout(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [secondsLeft]);
+
+  const locked = secondsLeft > 0;
 
   return (
     <div
@@ -56,12 +67,24 @@ export default function ConfirmDialog({
             id="confirm-dialog-ok"
             className="btn confirm-dialog-danger-btn"
             style={{ flex: 1 }}
-            onClick={onConfirm}
+            disabled={locked}
+            onClick={() => {
+              if (!locked) onConfirm?.();
+            }}
           >
-            {confirmLabel}
+            {locked ? `${confirmLabel} (${secondsLeft}s)` : confirmLabel}
           </button>
         </div>
       </div>
     </div>
   );
+}
+
+export default function ConfirmDialog({
+  open,
+  countdownSeconds = 0,
+  ...rest
+}) {
+  if (!open) return null;
+  return <ConfirmDialogBody countdownSeconds={countdownSeconds} {...rest} />;
 }

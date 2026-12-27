@@ -253,6 +253,7 @@ export default function LocalBackupView({
         message={t('clearAllConfirm')}
         confirmLabel={t('delete')}
         cancelLabel={t('cancel')}
+        countdownSeconds={10}
         onCancel={() => setConfirmClearOpen(false)}
         onConfirm={() => {
           setConfirmClearOpen(false);

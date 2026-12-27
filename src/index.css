@@ -2698,6 +2698,14 @@ input[type='time']::-webkit-datetime-edit {
   background: #DC2626;
 }
 
+.confirm-dialog-danger-btn:disabled,
+.confirm-dialog-danger-btn:disabled:hover {
+  background: #EF4444;
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .map-station-row {
   width: 100%;
   display: flex;
