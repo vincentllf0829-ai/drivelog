@@ -1751,22 +1751,24 @@ button.settings-row:hover {
   inset: 0;
   z-index: 80;
   background: rgba(15, 23, 42, 0.5);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
   animation: fadeIn 0.15s ease;
 }
 
 .modal-backdrop.modal-center {
   align-items: center;
-  padding: 20px;
+  padding: max(20px, calc(env(safe-area-inset-top, 0px) + 12px)) 20px max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
 }
 
 @media (min-width: 680px) {
   .modal-backdrop {
     align-items: center;
-    padding: 20px;
+    padding: max(20px, calc(env(safe-area-inset-top, 0px) + 12px)) 20px max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
   }
 }
 
@@ -1779,6 +1781,8 @@ button.settings-row:hover {
   width: 100%;
   max-width: 540px;
   max-height: 92vh;
+  max-height: 92dvh;
+  max-height: min(92dvh, 100%);
   background: var(--surface);
   border-radius: 24px 24px 0 0;
   display: flex;
@@ -1791,6 +1795,8 @@ button.settings-row:hover {
 .modal-sheet.modal-center-sheet {
   max-width: 400px;
   max-height: 84vh;
+  max-height: 84dvh;
+  max-height: min(84dvh, 100%);
   border-radius: 22px;
   border: 1px solid var(--border);
   animation: confirmPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1841,6 +1847,9 @@ button.settings-row:hover {
   padding: 16px 18px;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2432,6 +2441,7 @@ input[type='time']::-webkit-datetime-edit {
 
 .brand-picker-sheet {
   height: 82vh;
+  height: 82dvh;
   max-height: 760px;
 }
 
