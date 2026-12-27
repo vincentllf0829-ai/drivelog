@@ -215,6 +215,27 @@ export default function OverviewView({
       const incHours = incomeList.reduce((s, i) => s + (Number(i.hours) || 0), 0);
       const incJobs = incomeList.reduce((s, i) => s + (Number(i.trips) || 0), 0);
       const totalSpend = fuelSpend + expSpend;
+
+      const odos = [...refuelList, ...expenseList]
+        .map((x) => Number(x.odometer))
+        .filter((n) => isFinite(n) && n > 0);
+      let periodDistance = 0;
+      if (odos.length >= 2) {
+        const span = Math.max(...odos) - Math.min(...odos);
+        if (span > 0) periodDistance = span;
+      }
+      if (periodDistance <= 0) {
+        const refuelIntervalSum = refuelList.reduce(
+          (s, r) => s + (Number(refuelStats.enrichedMap?.[r.id]?.distance) || 0),
+          0
+        );
+        if (refuelIntervalSum > 0) {
+          periodDistance = refuelIntervalSum;
+        } else {
+          periodDistance = incomeList.reduce((s, i) => s + (Number(i.distance) || 0), 0);
+        }
+      }
+
       return {
         fuelSpend,
         serviceSpend,
@@ -224,10 +245,11 @@ export default function OverviewView({
         incNet,
         incHours,
         incJobs,
+        periodDistance,
         net: incNet - totalSpend,
       };
     },
-    []
+    [refuelStats.enrichedMap]
   );
 
   const monthStats = useMemo(
@@ -355,7 +377,17 @@ export default function OverviewView({
             const vStats = vehicleStatsMap[v.id] || {};
             const vOdo = Math.max(0, Math.round(Number(vStats.odo ?? v.initialOdometer ?? 0) || 0));
             const vOdoDigits = String(vOdo).padStart(6, '0').split('');
-            const vCostPerKm = vStats.avgFuelCostPerKm ?? null;
+            const vCostPerKm = vStats.fuelServiceCostPerKm ?? vStats.avgFuelCostPerKm ?? null;
+            const baseName = formatVehicleDisplayName(v);
+            const yearStr = v.year ? String(v.year).trim() : '';
+            const heroTitle =
+              yearStr && !baseName.endsWith(yearStr) ? `${baseName} ${yearStr}` : baseName;
+            const roadTaxLabel = vStats.roadTaxDueDate
+              ? `${lang === 'en' ? 'Road Tax' : lang === 'ms' ? 'Cukai Jalan' : '路税'} ${vStats.roadTaxDueDate}`
+              : '';
+            const tankLabel = v.tankCapacity
+              ? `${v.tankCapacity}${v.fuelType === 'EV' ? ' kWh' : 'L'}`
+              : '';
             return (
               <div
                 key={v.id}
@@ -363,7 +395,7 @@ export default function OverviewView({
                 tabIndex={0}
                 className="hero-carousel-slide vehicle-hero hero-clickable"
                 data-vehicle-id={v.id}
-                aria-label={`${t('editVehicle')}: ${formatVehicleDisplayName(v)}`}
+                aria-label={`${t('editVehicle')}: ${heroTitle}`}
                 onClick={() => onEditVehicle?.(v)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -380,18 +412,9 @@ export default function OverviewView({
                 <div className="vehicle-hero-top" style={{ paddingRight: 88 }}>
                   <div style={{ minWidth: 0 }}>
                     {v.plate && <div className="plate-badge">{formatPlateNumber(v.plate)}</div>}
-                    <h1 className="hero-vehicle-name">{formatVehicleDisplayName(v)}</h1>
+                    <h1 className="hero-vehicle-name">{heroTitle}</h1>
                     <div className="hero-vehicle-meta">
-                      {[
-                        v.brand,
-                        v.year,
-                        v.fuelType,
-                        v.tankCapacity
-                          ? `${v.tankCapacity}${v.fuelType === 'EV' ? ' kWh' : 'L'}`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {[roadTaxLabel, v.fuelType, tankLabel].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 </div>
@@ -728,7 +751,7 @@ export default function OverviewView({
                     <div className="kpi-quad-sub num">
                       <div className="kpi-3-stat left">
                         <span className="kpi-3-stat-label">{t('distShort')}</span>
-                        <span className="kpi-3-stat-val">{formatNumber(refuelStats.totalMeasuredDistance)} km</span>
+                        <span className="kpi-3-stat-val">{formatNumber(slide.stats.periodDistance)} km</span>
                       </div>
                       <div className="kpi-3-stat right">
                         <span className="kpi-3-stat-label">{t('marginShort')}</span>

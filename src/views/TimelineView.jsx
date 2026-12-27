@@ -229,14 +229,64 @@ export default function TimelineView({
     return Array.from(map.values());
   }, [visibleItems]);
 
+  const filterOrder = useMemo(
+    () => ['all', 'income', 'spend', 'refuel', 'service', 'expense'],
+    []
+  );
   const filters = [
     { id: 'all', label: t('filterAll') },
+    { id: 'income', label: t('typeIncome') },
     { id: 'spend', label: t('filterSpend') },
     { id: 'refuel', label: t('typeRefuel') },
-    { id: 'expense', label: t('typeExpense') },
     { id: 'service', label: t('typeService') },
-    { id: 'income', label: t('typeIncome') },
+    { id: 'expense', label: t('typeExpense') },
   ];
+
+  const chipRefs = useRef({});
+  const swipeStartRef = useRef(null);
+  const [slideAnim, setSlideAnim] = useState({ seq: 0, dir: '' });
+
+  const switchCategory = (nextId, dirHint = '') => {
+    if (!nextId || nextId === filter) return;
+    const prevIdx = filterOrder.indexOf(filter);
+    const nextIdx = filterOrder.indexOf(nextId);
+    const dir = dirHint || (nextIdx >= prevIdx ? 'left' : 'right');
+    setSlideAnim((prev) => ({ seq: prev.seq + 1, dir }));
+    updateFilter({ type: nextId });
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    const el = chipRefs.current[filter];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  }, [filter]);
+
+  const handleTouchStart = (e) => {
+    const t0 = e.touches?.[0];
+    if (!t0) return;
+    swipeStartRef.current = { x: t0.clientX, y: t0.clientY, time: Date.now() };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+    const t1 = e.changedTouches?.[0];
+    if (!t1) return;
+    const dx = t1.clientX - start.x;
+    const dy = t1.clientY - start.y;
+    const dt = Date.now() - start.time;
+    if (dt > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const idx = filterOrder.indexOf(filter);
+    if (idx < 0) return;
+    if (dx < 0 && idx < filterOrder.length - 1) {
+      switchCategory(filterOrder[idx + 1], 'left');
+    } else if (dx > 0 && idx > 0) {
+      switchCategory(filterOrder[idx - 1], 'right');
+    }
+  };
 
   const periodLabels = {
     this_week: t('filterThisWeek'),
@@ -259,35 +309,41 @@ export default function TimelineView({
 
   return (
     <div className="page-content">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div className="chip-row" style={{ flex: 1 }}>
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              className={`chip ${filter === f.id ? 'active' : ''}`}
-              onClick={() => updateFilter({ type: f.id })}
-            >
-              {f.label}
-            </button>
-          ))}
+      <div className="timeline-sticky-bar">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div className="chip-row" style={{ flex: 1 }}>
+            {filters.map((f) => (
+              <button
+                key={f.id}
+                ref={(node) => {
+                  chipRefs.current[f.id] = node;
+                }}
+                id={`timeline-chip-${f.id}`}
+                className={`chip ${filter === f.id ? 'active' : ''}`}
+                onClick={() => switchCategory(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            id="timeline-filter-btn"
+            className={`log-filter-btn prominent ${advancedFilterCount > 0 ? 'active' : ''}`}
+            onClick={() => setFilterModalOpen(true)}
+            aria-label={t('filterBtn')}
+            title={t('filterTitle')}
+          >
+            <SlidersHorizontal size={14} strokeWidth={2.4} />
+            <span>{t('filterBtn')}</span>
+            {advancedFilterCount > 0 && (
+              <span className="log-filter-badge num">{advancedFilterCount}</span>
+            )}
+          </button>
         </div>
-        <button
-          type="button"
-          id="timeline-filter-btn"
-          className={`log-filter-btn prominent ${advancedFilterCount > 0 ? 'active' : ''}`}
-          onClick={() => setFilterModalOpen(true)}
-          aria-label={t('filterBtn')}
-          title={t('filterTitle')}
-        >
-          <SlidersHorizontal size={14} strokeWidth={2.4} />
-          <span>{t('filterBtn')}</span>
-          {advancedFilterCount > 0 && (
-            <span className="log-filter-badge num">{advancedFilterCount}</span>
-          )}
-        </button>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -4 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -2 }}>
         <div className="log-active-filters">
           {periodLabel && (
             <button
@@ -325,19 +381,36 @@ export default function TimelineView({
         </span>
       </div>
 
-      {groups.length === 0 ? (
-        <div className="card">
-          <div className="empty-state">
-            <div className="empty-icon">
-              <Search size={24} />
+      <div
+        className="timeline-swipe-area"
+        id="timeline-swipe-area"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        <div
+          key={`${filter}-${slideAnim.seq}`}
+          className={
+            slideAnim.dir === 'left'
+              ? 'timeline-slide-left'
+              : slideAnim.dir === 'right'
+                ? 'timeline-slide-right'
+                : ''
+          }
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          {groups.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">
+                <div className="empty-icon">
+                  <Search size={24} />
+                </div>
+                <div className="empty-title">{t('noMatch')}</div>
+              </div>
             </div>
-            <div className="empty-title">{t('noMatch')}</div>
-          </div>
-        </div>
-      ) : (
-        groups.map((group) => (
-          <div key={group.mk}>
-            <div className="month-group-header month-group-header-nice">
+          ) : (
+            groups.map((group) => (
+              <div key={group.mk}>
+                <div className="month-group-header month-group-header-nice">
               <span className="month-group-title">{formatMonthLabel(group.mk, lang)}</span>
               <span className="num month-group-totals">
                 {group.income > 0 && (
@@ -520,6 +593,8 @@ export default function TimelineView({
           </div>
         ))
       )}
+        </div>
+      </div>
 
       {hasMore && (
         <div ref={sentinelRef} className="timeline-sentinel" id="timeline-scroll-sentinel">

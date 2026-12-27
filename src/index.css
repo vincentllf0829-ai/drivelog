@@ -1357,16 +1357,63 @@ button {
   font-size: 14px;
 }
 
+.timeline-sticky-bar {
+  position: sticky;
+  top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  z-index: 20;
+  margin: -4px -16px 0;
+  padding: 8px 16px 6px;
+  background: rgba(244, 246, 248, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+[data-theme='dark'] .timeline-sticky-bar {
+  background: rgba(13, 17, 23, 0.92);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
 .chip-row {
   display: flex;
   gap: 7px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
+  padding-right: 14px;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
 .chip-row::-webkit-scrollbar {
   display: none;
+}
+
+.timeline-swipe-area {
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+}
+
+.timeline-slide-left {
+  animation: timelineSlideLeft 0.18s ease;
+}
+
+.timeline-slide-right {
+  animation: timelineSlideRight 0.18s ease;
+}
+
+@keyframes timelineSlideLeft {
+  from { opacity: 0.35; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes timelineSlideRight {
+  from { opacity: 0.35; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 .chip {
@@ -4303,15 +4350,12 @@ input[type='time']::-webkit-datetime-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 40px;
-  padding: 0 13px;
-  border-radius: 999px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
   box-shadow: 0 6px 18px var(--accent-glow);
   cursor: pointer;
   transition: transform 0.16s ease, opacity 0.18s ease, background 0.15s ease;

@@ -264,17 +264,37 @@ export default function App() {
     const map = {};
     vehicles.forEach((v) => {
       const vRefs = refuels.filter((r) => r.vehicleId === v.id);
+      const vExps = expenses.filter((e) => e.vehicleId === v.id);
       const vStats = computeRefuelStats(vRefs);
+      const fuelSpend = vRefs.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+      const serviceSpend = vExps
+        .filter((e) => e.type === 'service')
+        .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const odoList = [...vRefs, ...vExps]
+        .map((x) => Number(x.odometer))
+        .filter((n) => isFinite(n) && n > 0);
+      const odoSpan = odoList.length >= 2 ? Math.max(...odoList) - Math.min(...odoList) : 0;
+      const costDistance =
+        vStats.totalMeasuredDistance > 0 ? Math.max(vStats.totalMeasuredDistance, odoSpan) : odoSpan;
+      const fuelServiceCostPerKm =
+        costDistance > 0 ? (fuelSpend + serviceSpend) / costDistance : null;
+
+      const roadTaxRem = reminders
+        .filter((r) => r.vehicleId === v.id && !r.completed && r.type === 'road_tax' && r.dueDate)
+        .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0];
+
       map[v.id] = {
         odo: allVehicleOdoMap[v.id] ?? v.initialOdometer ?? 0,
         avgFuelCostPerKm: vStats.avgFuelCostPerKm ?? null,
+        fuelServiceCostPerKm,
+        roadTaxDueDate: roadTaxRem?.dueDate || '',
         avgKmPerL: vStats.avgKmPerL ?? null,
         worstKmPerL: vStats.worstKmPerL ?? null,
         bestKmPerL: vStats.bestKmPerL ?? null,
       };
     });
     return map;
-  }, [vehicles, refuels, allVehicleOdoMap]);
+  }, [vehicles, refuels, expenses, reminders, allVehicleOdoMap]);
 
   const allActiveReminders = useMemo(() => {
     const vNameMap = Object.fromEntries(vehicles.map((v) => [v.id, formatVehicleDisplayName(v)]));
