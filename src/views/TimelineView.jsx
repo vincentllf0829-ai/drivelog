@@ -251,12 +251,17 @@ export default function TimelineView({
   ];
 
   const chipRefs = useRef({});
+  const chipRowRef = useRef(null);
+  const timelinePageRef = useRef(null);
   const swipeStartRef = useRef(null);
+  const suppressSwipeClickRef = useRef(false);
+  const filterRef = useRef(filter);
+  const switchCategoryRef = useRef(null);
   const [slideAnim, setSlideAnim] = useState({ seq: 0, dir: '' });
 
   const switchCategory = (nextId, dirHint = '') => {
-    if (!nextId || nextId === filter) return;
-    const prevIdx = filterOrder.indexOf(filter);
+    if (!nextId || nextId === filterRef.current) return;
+    const prevIdx = filterOrder.indexOf(filterRef.current);
     const nextIdx = filterOrder.indexOf(nextId);
     const dir = dirHint || (nextIdx >= prevIdx ? 'left' : 'right');
     setSlideAnim((prev) => ({ seq: prev.seq + 1, dir }));
@@ -265,44 +270,126 @@ export default function TimelineView({
   };
 
   useEffect(() => {
+    filterRef.current = filter;
+    switchCategoryRef.current = switchCategory;
+  });
+
+  useEffect(() => {
     const el = chipRefs.current[filter];
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    const row = chipRowRef.current;
+    if (el && row) {
+      const targetLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+      row.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
     }
   }, [filter]);
 
-  const handleTouchStart = (e) => {
-    if (e.target?.closest?.('.timeline-sticky-bar, .chip-row, .modal-backdrop, input, textarea, select')) {
+  useEffect(() => {
+    const container = timelinePageRef.current;
+    if (!container) return;
+
+    const onTouchStart = (e) => {
+      if (e.touches?.length !== 1) {
+        swipeStartRef.current = null;
+        return;
+      }
+      if (e.target?.closest?.('.timeline-sticky-bar, .chip-row, .modal-backdrop, input, textarea, select')) {
+        swipeStartRef.current = null;
+        return;
+      }
+      const t0 = e.touches[0];
+      swipeStartRef.current = {
+        x: t0.clientX,
+        y: t0.clientY,
+        lastX: t0.clientX,
+        lastY: t0.clientY,
+        time: Date.now(),
+        lockedHorizontal: false,
+        canceledVertical: false,
+      };
+    };
+
+    const onTouchMove = (e) => {
+      const start = swipeStartRef.current;
+      if (!start || start.canceledVertical) return;
+      const t1 = e.touches?.[0];
+      if (!t1) return;
+      start.lastX = t1.clientX;
+      start.lastY = t1.clientY;
+      const dx = t1.clientX - start.x;
+      const dy = t1.clientY - start.y;
+
+      if (!start.lockedHorizontal) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          start.lockedHorizontal = true;
+        } else {
+          start.canceledVertical = true;
+          return;
+        }
+      }
+      // Lock horizontal swipe so mid-list scrolling cannot cancel the gesture
+      if (start.lockedHorizontal && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const finishSwipe = (tEnd) => {
+      const start = swipeStartRef.current;
       swipeStartRef.current = null;
-      return;
-    }
-    const t0 = e.touches?.[0];
-    if (!t0) return;
-    swipeStartRef.current = { x: t0.clientX, y: t0.clientY, time: Date.now() };
-  };
+      if (!start || start.canceledVertical) return;
+      const endX = tEnd ? tEnd.clientX : start.lastX;
+      const endY = tEnd ? tEnd.clientY : start.lastY;
+      const dx = endX - start.x;
+      const dy = endY - start.y;
+      const dt = Date.now() - start.time;
+      const valid = start.lockedHorizontal
+        ? Math.abs(dx) >= 42 && dt <= 1000
+        : dt <= 900 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+      if (!valid) return;
 
-  const handleTouchEnd = (e) => {
-    const start = swipeStartRef.current;
-    swipeStartRef.current = null;
-    if (!start) return;
-    const t1 = e.changedTouches?.[0];
-    if (!t1) return;
-    const dx = t1.clientX - start.x;
-    const dy = t1.clientY - start.y;
-    const dt = Date.now() - start.time;
-    if (dt > 900 || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    const idx = filterOrder.indexOf(filter);
-    if (idx < 0) return;
-    if (dx < 0 && idx < filterOrder.length - 1) {
-      switchCategory(filterOrder[idx + 1], 'left');
-    } else if (dx > 0 && idx > 0) {
-      switchCategory(filterOrder[idx - 1], 'right');
-    }
-  };
+      suppressSwipeClickRef.current = true;
+      setTimeout(() => {
+        suppressSwipeClickRef.current = false;
+      }, 260);
 
-  const handleTouchCancel = () => {
-    swipeStartRef.current = null;
-  };
+      const curFilter = filterRef.current;
+      const idx = filterOrder.indexOf(curFilter);
+      if (idx < 0) return;
+      if (dx < 0 && idx < filterOrder.length - 1) {
+        switchCategoryRef.current?.(filterOrder[idx + 1], 'left');
+      } else if (dx > 0 && idx > 0) {
+        switchCategoryRef.current?.(filterOrder[idx - 1], 'right');
+      }
+    };
+
+    const onTouchEnd = (e) => finishSwipe(e.changedTouches?.[0]);
+    const onTouchCancel = (e) => {
+      if (swipeStartRef.current?.lockedHorizontal) {
+        finishSwipe(e.changedTouches?.[0]);
+      } else {
+        swipeStartRef.current = null;
+      }
+    };
+    const onClickCapture = (e) => {
+      if (suppressSwipeClickRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    container.addEventListener('click', onClickCapture, true);
+    return () => {
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', onTouchCancel);
+      container.removeEventListener('click', onClickCapture, true);
+    };
+  }, [filterOrder]);
 
   const periodLabels = {
     this_week: t('filterThisWeek'),
@@ -327,13 +414,11 @@ export default function TimelineView({
     <div
       className="page-content timeline-page"
       id="timeline-page-container"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchCancel}
+      ref={timelinePageRef}
     >
       <div className="timeline-sticky-bar">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div className="chip-row" style={{ flex: 1 }}>
+          <div className="chip-row" ref={chipRowRef} style={{ flex: 1 }}>
             {filters.map((f) => (
               <button
                 key={f.id}

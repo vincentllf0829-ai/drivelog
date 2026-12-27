@@ -543,6 +543,9 @@ export default function App() {
     if (removedReceiptIds.length > 0) {
       await Promise.all(removedReceiptIds.map((id) => deleteItem('receipts', id)));
     }
+    if (formState?.pendingReminder) {
+      await completeReminderInDb(formState.pendingReminder);
+    }
     await reloadFromDb();
     setFormState(null);
     showToast(t('savedToast'));
@@ -558,9 +561,7 @@ export default function App() {
     maybeAutoSyncCloud();
   };
 
-  // Reminder Mark Done (+ optional auto-recurrence & log entry)
-  const handleMarkReminderDone = async (rem, alsoLog) => {
-    const { vehicleName: _vn, vehicleOdo: _vo, eval: _ev, ...cleanRem } = rem;
+  const completeReminderInDb = async (cleanRem) => {
     const targetOdo = allVehicleOdoMap[cleanRem.vehicleId] ?? currentOdo;
     await putItem('reminders', { ...cleanRem, completed: true, completedAt: todayIso() });
     if (cleanRem.repeatKm || cleanRem.repeatMonths) {
@@ -582,9 +583,18 @@ export default function App() {
       };
       await putItem('reminders', next);
     }
-    await reloadFromDb();
+  };
+
+  // Reminder Mark Done (+ optional auto-recurrence & log entry)
+  const handleMarkReminderDone = async (rem, alsoLog) => {
+    const { vehicleName: _vn, vehicleOdo: _vo, eval: _ev, ...cleanRem } = rem;
+    const targetOdo = allVehicleOdoMap[cleanRem.vehicleId] ?? currentOdo;
     if (alsoLog) {
-      const isExpenseType = cleanRem.type === 'insurance' || cleanRem.type === 'road_tax';
+      // Do NOT mark the reminder completed until the user actually saves the record!
+      const isExpenseType =
+        cleanRem.type === 'insurance' ||
+        cleanRem.type === 'road_tax' ||
+        cleanRem.type === 'inspection';
       setFormState({
         type: isExpenseType ? 'expense' : 'service',
         record: {
@@ -598,10 +608,13 @@ export default function App() {
           mapsUrl: cleanRem.mapsUrl || '',
           notes: cleanRem.title,
         },
+        pendingReminder: cleanRem,
       });
-    } else {
-      showToast(t('savedToast'));
+      return;
     }
+    await completeReminderInDb(cleanRem);
+    await reloadFromDb();
+    showToast(t('savedToast'));
     maybeAutoSyncCloud();
   };
 
@@ -1080,6 +1093,7 @@ export default function App() {
                 onAddReminder={() => setFormState({ type: 'reminder', record: null })}
                 onEditReminder={(record) => setFormState({ type: 'reminder', record })}
                 onMarkDone={handleMarkReminderDone}
+                onDeleteReminder={(id) => handleDeleteRecord('reminder', id)}
               />
             )}
 

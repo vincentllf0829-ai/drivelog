@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Bell, Plus, Calendar, Gauge, Repeat, Wrench, ChevronLeft } from 'lucide-react';
 import { evaluateReminder, formatNumber } from '../utils/calculations';
 import { getReminderTypeLabel } from '../constants';
 import MapsLink from '../components/MapsLink';
+import SwipeActionRow from '../components/SwipeActionRow';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function RemindersView({
   reminders,
@@ -13,7 +15,17 @@ export default function RemindersView({
   onAddReminder,
   onEditReminder,
   onMarkDone,
+  onDeleteReminder,
 }) {
+  const [openSwipeId, setOpenSwipeId] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  useEffect(() => {
+    const close = () => setOpenSwipeId(null);
+    window.addEventListener('scroll', close, { passive: true });
+    return () => window.removeEventListener('scroll', close);
+  }, []);
+
   const evaluated = useMemo(() => {
     const order = { overdue: 0, soon: 1, upcoming: 2, done: 3 };
     return reminders
@@ -25,6 +37,9 @@ export default function RemindersView({
       });
   }, [reminders, currentOdo]);
 
+  const activeItems = useMemo(() => evaluated.filter((r) => r.eval.status !== 'done'), [evaluated]);
+  const doneItems = useMemo(() => evaluated.filter((r) => r.eval.status === 'done'), [evaluated]);
+
   const statusBadge = (ev) => {
     if (ev.status === 'done') return <span className="tag">{t('remStatusDone')}</span>;
     if (ev.status === 'overdue') return <span className="tag danger">{t('remStatusOverdue')}</span>;
@@ -32,8 +47,122 @@ export default function RemindersView({
     return <span className="tag accent">{t('remStatusUpcoming')}</span>;
   };
 
+  const renderCardBody = (r) => {
+    const ev = r.eval;
+    return (
+      <>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.title}</span>
+              {statusBadge(ev)}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <span>
+                {getReminderTypeLabel(r.type, lang)}
+                {r.vendor ? ` · ${r.vendor}` : ''}
+                {r.notes ? ` · ${r.notes}` : ''}
+              </span>
+              {(r.vendor || r.mapsUrl || (r.lat !== '' && r.lat !== undefined)) && (
+                <MapsLink
+                  query={r.vendor || r.title}
+                  lat={r.lat}
+                  lng={r.lng}
+                  mapsUrl={r.mapsUrl}
+                  compact
+                  label={t('mapsShort')}
+                  title={t('openInMaps')}
+                />
+              )}
+            </div>
+          </div>
+          {(r.repeatKm || r.repeatMonths) && (
+            <span className="tag" style={{ flexShrink: 0 }}>
+              <Repeat size={11} />
+              {r.repeatKm ? `${formatNumber(r.repeatKm)}km` : ''}
+              {r.repeatKm && r.repeatMonths ? ' / ' : ''}
+              {r.repeatMonths ? `${r.repeatMonths}mo` : ''}
+            </span>
+          )}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 14,
+            marginTop: 12,
+            fontSize: 12.5,
+            color: 'var(--text-secondary)',
+          }}
+          className="num"
+        >
+          {r.dueDate && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Calendar size={14} color="var(--text-muted)" />
+              <span>{r.dueDate}</span>
+              {ev.daysLeft !== null && (
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: ev.daysLeft < 0 ? 'var(--danger)' : ev.daysLeft <= 14 ? 'var(--warn)' : 'var(--accent)',
+                  }}
+                >
+                  (
+                  {ev.daysLeft === 0
+                    ? t('remDueToday')
+                    : ev.daysLeft > 0
+                    ? `${ev.daysLeft} ${t('remDaysLeft')}`
+                    : `${Math.abs(ev.daysLeft)} ${t('remDaysOver')}`}
+                  )
+                </span>
+              )}
+            </span>
+          )}
+          {r.dueOdometer ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Gauge size={14} color="var(--text-muted)" />
+              <span>{formatNumber(r.dueOdometer)} km</span>
+              {ev.kmLeft !== null && (
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: ev.kmLeft < 0 ? 'var(--danger)' : ev.kmLeft <= 1000 ? 'var(--warn)' : 'var(--accent)',
+                  }}
+                >
+                  (
+                  {ev.kmLeft >= 0
+                    ? `${formatNumber(ev.kmLeft)} ${t('remKmLeft')}`
+                    : `${formatNumber(Math.abs(ev.kmLeft))} ${t('remKmOver')}`}
+                  )
+                </span>
+              )}
+            </span>
+          ) : null}
+        </div>
+
+        {ev.status !== 'done' && (
+          <div
+            style={{ display: 'flex', gap: 8, marginTop: 13 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ flex: 1 }}
+              onClick={() => onMarkDone(r, true)}
+            >
+              <Wrench size={15} />
+              {t('remDoneAndLog')}
+            </button>
+          </div>
+        )}
+      </>
+    );
+  };
+
   return (
-    <div className="page-content">
+    <div className="page-content" onClick={() => openSwipeId && setOpenSwipeId(null)}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {onBack && (
@@ -74,129 +203,62 @@ export default function RemindersView({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {evaluated.map((r) => {
-            const ev = r.eval;
-            return (
-              <div
-                key={r.id}
-                className="card"
-                style={{
-                  opacity: ev.status === 'done' ? 0.68 : 1,
-                  padding: 15,
-                  cursor: 'pointer',
-                }}
-                onClick={() => onEditReminder(r)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.title}</span>
-                      {statusBadge(ev)}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                      <span>
-                        {getReminderTypeLabel(r.type, lang)}
-                        {r.vendor ? ` · ${r.vendor}` : ''}
-                        {r.notes ? ` · ${r.notes}` : ''}
-                      </span>
-                      {(r.vendor || r.mapsUrl || (r.lat !== '' && r.lat !== undefined)) && (
-                        <MapsLink
-                          query={r.vendor || r.title}
-                          lat={r.lat}
-                          lng={r.lng}
-                          mapsUrl={r.mapsUrl}
-                          compact
-                          label={t('mapsShort')}
-                          title={t('openInMaps')}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  {(r.repeatKm || r.repeatMonths) && (
-                    <span className="tag" style={{ flexShrink: 0 }}>
-                      <Repeat size={11} />
-                      {r.repeatKm ? `${formatNumber(r.repeatKm)}km` : ''}
-                      {r.repeatKm && r.repeatMonths ? ' / ' : ''}
-                      {r.repeatMonths ? `${r.repeatMonths}mo` : ''}
-                    </span>
-                  )}
-                </div>
+          {activeItems.map((r) => (
+            <div
+              key={r.id}
+              id={`reminder-card-${r.id}`}
+              className="card"
+              style={{ padding: 15, cursor: 'pointer' }}
+              onClick={() => onEditReminder(r)}
+            >
+              {renderCardBody(r)}
+            </div>
+          ))}
 
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 14,
-                    marginTop: 12,
-                    fontSize: 12.5,
-                    color: 'var(--text-secondary)',
-                  }}
-                  className="num"
-                >
-                  {r.dueDate && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Calendar size={14} color="var(--text-muted)" />
-                      <span>{r.dueDate}</span>
-                      {ev.daysLeft !== null && (
-                        <span
-                          style={{
-                            fontWeight: 700,
-                            color: ev.daysLeft < 0 ? 'var(--danger)' : ev.daysLeft <= 14 ? 'var(--warn)' : 'var(--accent)',
-                          }}
-                        >
-                          (
-                          {ev.daysLeft === 0
-                            ? t('remDueToday')
-                            : ev.daysLeft > 0
-                            ? `${ev.daysLeft} ${t('remDaysLeft')}`
-                            : `${Math.abs(ev.daysLeft)} ${t('remDaysOver')}`}
-                          )
-                        </span>
-                      )}
-                    </span>
-                  )}
-                  {r.dueOdometer ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Gauge size={14} color="var(--text-muted)" />
-                      <span>{formatNumber(r.dueOdometer)} km</span>
-                      {ev.kmLeft !== null && (
-                        <span
-                          style={{
-                            fontWeight: 700,
-                            color: ev.kmLeft < 0 ? 'var(--danger)' : ev.kmLeft <= 1000 ? 'var(--warn)' : 'var(--accent)',
-                          }}
-                        >
-                          (
-                          {ev.kmLeft >= 0
-                            ? `${formatNumber(ev.kmLeft)} ${t('remKmLeft')}`
-                            : `${formatNumber(Math.abs(ev.kmLeft))} ${t('remKmOver')}`}
-                          )
-                        </span>
-                      )}
-                    </span>
-                  ) : null}
-                </div>
-
-                {ev.status !== 'done' && (
-                  <div
-                    style={{ display: 'flex', gap: 8, marginTop: 13 }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      className="btn btn-primary btn-sm"
-                      style={{ flex: 1 }}
-                      onClick={() => onMarkDone(r, true)}
-                    >
-                      <Wrench size={15} />
-                      {t('remDoneAndLog')}
-                    </button>
-                  </div>
-                )}
+          {doneItems.length > 0 && (
+            <>
+              <div className="cat-swipe-hint" style={{ marginTop: activeItems.length > 0 ? 4 : -4 }}>
+                {t('reminderDoneSwipeHint')}
               </div>
-            );
-          })}
+              {doneItems.map((r) => (
+                <SwipeActionRow
+                  key={r.id}
+                  id={`reminder-done-row-${r.id}`}
+                  deleteBtnId={`reminder-delete-btn-${r.id}`}
+                  openSide={openSwipeId === r.id ? 'delete' : null}
+                  hasOtherOpen={Boolean(openSwipeId && openSwipeId !== r.id)}
+                  onOpenChange={(side) => setOpenSwipeId(side === 'delete' ? r.id : null)}
+                  onCloseAll={() => setOpenSwipeId(null)}
+                  disablePin
+                  deleteLabel={t('delete')}
+                  onDelete={() => setConfirmDelete(r)}
+                  onClick={() => onEditReminder(r)}
+                  foregroundStyle={{
+                    padding: 15,
+                    display: 'block',
+                  }}
+                >
+                  <div style={{ opacity: 0.72 }}>{renderCardBody(r)}</div>
+                </SwipeActionRow>
+              ))}
+            </>
+          )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title={t('delete')}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          const target = confirmDelete;
+          setConfirmDelete(null);
+          if (target) onDeleteReminder?.(target.id);
+        }}
+      />
     </div>
   );
 }
