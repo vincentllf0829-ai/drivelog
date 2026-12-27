@@ -26,8 +26,8 @@ import {
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
-import { getCategoryMeta, getIncomeBreakdownEntries, getServiceBreakdownEntries } from '../constants';
-import MapsLink from '../components/MapsLink';
+import { getCategoryMeta, getFuelTagClass, getIncomeBreakdownEntries, getServiceBreakdownEntries } from '../constants';
+import { detectStationBrand, splitStationBrandAndArea } from '../data/fuelStations';
 import StationLogo from '../components/StationLogo';
 import FilterSheet from '../components/FilterSheet';
 import BackToTopButton from '../components/BackToTopButton';
@@ -234,28 +234,33 @@ export default function AnalyticsView({
     return Array.from(map.values()).sort((a, b) => b.net - a.net);
   }, [fIncomes, lang, settings.categories]);
 
-  // Station stats
+  // Station stats (merged by brand, split by fuel grade)
   const stationStats = useMemo(() => {
     const map = new Map();
     fRefuels.forEach((r) => {
-      const hasName = Boolean(r.station && r.station.trim());
-      const st = hasName
-        ? r.station.trim()
-        : lang === 'en'
-          ? 'Unknown'
-          : lang === 'ms'
-            ? 'Tidak diketahui'
-            : '未填写';
-      if (!map.has(st)) map.set(st, { station: st, hasName, lat: '', lng: '', mapsUrl: '', spend: 0, liters: 0, count: 0 });
-      const s = map.get(st);
+      const rawName = (r.station || '').trim();
+      const detected = rawName ? detectStationBrand(rawName) : null;
+      const splitBrand = rawName ? splitStationBrandAndArea(rawName).brand : '';
+      const brand = detected
+        ? detected.name
+        : splitBrand || rawName || (lang === 'en' ? 'Unknown' : lang === 'ms' ? 'Tidak diketahui' : '未填写');
+      const fuelType = String(r.fuelType || 'Other').trim();
+      const key = `${brand.toLowerCase()}__${fuelType.toLowerCase()}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          brand,
+          fuelType,
+          color: detected?.color || '#0B7A75',
+          spend: 0,
+          liters: 0,
+          count: 0,
+        });
+      }
+      const s = map.get(key);
       s.spend += Number(r.totalCost) || 0;
       s.liters += Number(r.liters) || 0;
       s.count += 1;
-      if (r.lat !== '' && r.lat !== undefined && r.lat !== null && r.lng !== '' && r.lng !== undefined && r.lng !== null) {
-        s.lat = r.lat;
-        s.lng = r.lng;
-      }
-      if (r.mapsUrl && r.mapsUrl.trim()) s.mapsUrl = r.mapsUrl.trim();
     });
     return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
   }, [fRefuels, lang]);
@@ -599,38 +604,49 @@ export default function AnalyticsView({
             </div>
           ) : (
             <div>
-              {stationStats.map((s) => (
-                <div key={s.station} className="stat-row">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-                    <StationLogo name={s.station} size={34} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                        <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.station}</span>
-                        {(s.hasName || s.mapsUrl || (s.lat !== '' && s.lat !== undefined)) && (
-                          <MapsLink
-                            query={s.hasName ? s.station : ''}
-                            lat={s.lat}
-                            lng={s.lng}
-                            mapsUrl={s.mapsUrl}
-                            compact
-                            label={t('mapsShort')}
-                            title={t('openInMaps')}
-                          />
-                        )}
+              {stationStats.map((s) => {
+                const pct = summary.fuelSpend > 0 ? (s.spend / summary.fuelSpend) * 100 : 0;
+                const isEv = s.fuelType.toUpperCase() === 'EV';
+                const unit = isEv ? 'kWh' : 'L';
+                const fuelCls = getFuelTagClass(s.fuelType);
+                return (
+                  <div key={s.key} style={{ marginBottom: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                        <StationLogo name={s.brand} size={34} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.brand}</span>
+                            <span className={`tag fuel compact-tag ${fuelCls}`.trim()}>
+                              {s.fuelType}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }} className="num">
+                            {s.count}x · {s.liters.toFixed(1)} {unit}
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }} className="num">
-                        {s.count}x · {s.liters.toFixed(1)} L
+                      <div style={{ textAlign: 'right', flexShrink: 0 }} className="num">
+                        <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                          {formatMoney(s.spend, currency)}{' '}
+                          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                            ({pct.toFixed(0)}%)
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {s.liters > 0 ? `${formatMoney(s.spend / s.liters, currency, 2)}/${unit}` : ''}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }} className="num">
-                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{formatMoney(s.spend, currency)}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      {s.liters > 0 ? `${formatMoney(s.spend / s.liters, currency, 2)}/L` : ''}
+                    <div className="progress-track" style={{ marginTop: 7 }}>
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${Math.min(100, pct)}%`, background: s.color || 'var(--accent)' }}
+                      />
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
