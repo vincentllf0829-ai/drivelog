@@ -72,7 +72,7 @@ export default function VehiclesView({
             const displayName = formatVehicleDisplayName(v);
             const vStats = vehicleStatsMap[v.id] || {};
             const vOdo = vStats.odo ?? v.initialOdometer ?? 0;
-            const vCostPerKm = vStats.avgFuelCostPerKm ?? null;
+            const vCostPerKm = vStats.fuelServiceCostPerKm ?? vStats.avgFuelCostPerKm ?? null;
             const isFirst = idx === 0;
             const isLast = idx === vehicles.length - 1;
 

@@ -34,11 +34,11 @@ function FilterSheetContent({
 
   const categoryOptions = [
     { id: 'all', label: t('filterAll') },
+    { id: 'income', label: t('typeIncome') },
     { id: 'spend', label: t('filterSpend') },
     { id: 'refuel', label: t('typeRefuel') },
-    { id: 'expense', label: t('typeExpense') },
     { id: 'service', label: t('typeService') },
-    { id: 'income', label: t('typeIncome') },
+    { id: 'expense', label: t('typeExpense') },
   ];
 
   const hasCustomDates = Boolean(draft.customStart || draft.customEnd);
