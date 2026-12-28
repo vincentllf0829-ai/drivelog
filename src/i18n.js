@@ -24,6 +24,7 @@ const dict = {
     // Overview
     currentOdo: '当前里程',
     avgEconomy: '平均油耗',
+    allTimeMini: '历史',
     minEconomy: '最低',
     maxEconomy: '最高',
     worstEconomy: '最差',
@@ -398,6 +399,7 @@ const dict = {
     // Overview
     currentOdo: 'Odometer',
     avgEconomy: 'Avg Economy',
+    allTimeMini: 'All',
     minEconomy: 'Min',
     maxEconomy: 'Max',
     worstEconomy: 'Worst',
@@ -772,6 +774,7 @@ const dict = {
     // Overview
     currentOdo: 'Odometer',
     avgEconomy: 'Purata Jimat',
+    allTimeMini: 'Semua',
     minEconomy: 'Minimum',
     maxEconomy: 'Maksimum',
     worstEconomy: 'Paling Boros',

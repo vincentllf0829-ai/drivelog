@@ -236,6 +236,23 @@ export default function OverviewView({
         }
       }
 
+      const validTanks = refuelList
+        .map((r) => refuelStats.enrichedMap?.[r.id] || r)
+        .filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
+      let wDist = 0;
+      let wLiters = 0;
+      validTanks.forEach((r) => {
+        const dist = Number(r.distance) || 0;
+        const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
+        if (dist > 0 && liters > 0) {
+          wDist += dist;
+          wLiters += liters;
+        }
+      });
+      const periodAvgKmPerL = wLiters > 0 ? wDist / wLiters : null;
+      const hasPeriodEconomy = validTanks.length > 0 && periodAvgKmPerL !== null;
+      const isEconomyFallback = !hasPeriodEconomy && refuelStats.avgKmPerL !== null;
+
       return {
         fuelSpend,
         serviceSpend,
@@ -247,9 +264,17 @@ export default function OverviewView({
         incJobs,
         periodDistance,
         net: incNet - totalSpend,
+        avgKmPerL: hasPeriodEconomy ? periodAvgKmPerL : refuelStats.avgKmPerL,
+        worstKmPerL: hasPeriodEconomy
+          ? Math.min(...validTanks.map((r) => r.kmPerL))
+          : refuelStats.worstKmPerL,
+        bestKmPerL: hasPeriodEconomy
+          ? Math.max(...validTanks.map((r) => r.kmPerL))
+          : refuelStats.bestKmPerL,
+        isEconomyFallback,
       };
     },
-    [refuelStats.enrichedMap]
+    [refuelStats]
   );
 
   const monthStats = useMemo(
@@ -619,13 +644,33 @@ export default function OverviewView({
                     }
                   >
                     <div className="kpi-top">
-                      <span className="kpi-label">{t('avgEconomy')}</span>
+                      <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                        <span>{t('avgEconomy')}</span>
+                        {slide.stats.isEconomyFallback && (
+                          <span
+                            className="kpi-alltime-badge"
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                              padding: '1px 5px',
+                              borderRadius: 999,
+                              background: 'var(--surface-2)',
+                              color: 'var(--text-muted)',
+                              border: '1px solid var(--border)',
+                              lineHeight: 1.35,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {t('allTimeMini')}
+                          </span>
+                        )}
+                      </span>
                       <span className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                         <Gauge size={14} />
                       </span>
                     </div>
                     <div className="kpi-value kpi-quad-value num">
-                      {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}{' '}
+                      {formatEconomy(slide.stats.avgKmPerL, fuelUnit)}{' '}
                       <span className="kpi-quad-unit">{unitLabel}</span>
                     </div>
                     <div className="kpi-quad-sub num">
@@ -634,7 +679,7 @@ export default function OverviewView({
                           {fuelUnit === 'l_100km' ? t('worstEconomy') : t('minEconomy')}
                         </span>
                         <span className="kpi-3-stat-val kpi-eco-min">
-                          {formatEconomy(refuelStats.worstKmPerL, fuelUnit, 1)}
+                          {formatEconomy(slide.stats.worstKmPerL, fuelUnit, 1)}
                         </span>
                       </div>
                       <div className="kpi-3-stat right">
@@ -642,7 +687,7 @@ export default function OverviewView({
                           {fuelUnit === 'l_100km' ? t('bestEconomy') : t('maxEconomy')}
                         </span>
                         <span className="kpi-3-stat-val kpi-eco-max">
-                          {formatEconomy(refuelStats.bestKmPerL, fuelUnit, 1)}
+                          {formatEconomy(slide.stats.bestKmPerL, fuelUnit, 1)}
                         </span>
                       </div>
                     </div>
