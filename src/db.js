@@ -313,7 +313,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Expense');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Notes');
   expenses
     .filter((e) => e.type !== 'service')
     .forEach((e) => {
@@ -327,7 +327,6 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
           e.vendor || '',
           e.lat ?? '',
           e.lng ?? '',
-          e.paymentMethod || '',
           e.notes || '',
         ]
           .map(csvEscape)
@@ -337,7 +336,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Service');
-  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Payment,Notes');
+  lines.push('Vehicle,Date,Odometer,Category,Amount,Vendor,Lat,Lng,Notes');
   expenses
     .filter((e) => e.type === 'service')
     .forEach((e) => {
@@ -357,7 +356,6 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
               e.vendor || '',
               e.lat ?? '',
               e.lng ?? '',
-              e.paymentMethod || '',
               e.notes || '',
             ]
               .map(csvEscape)
@@ -375,7 +373,6 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
             e.vendor || '',
             e.lat ?? '',
             e.lng ?? '',
-            e.paymentMethod || '',
             e.notes || '',
           ]
             .map(csvEscape)
@@ -386,7 +383,7 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
 
   lines.push('');
   lines.push('##Income');
-  lines.push('Vehicle,Date,Platform,GrossAmount,PlatformFee,NetAmount,Trips,Hours,Odometer,Notes');
+  lines.push('Vehicle,Date,Platform,NetAmount,Trips,Hours,TodayDistance,Notes');
   incomes.forEach((i) => {
     const platformCol =
       Array.isArray(i.breakdown) && i.breakdown.length > 1
@@ -400,12 +397,10 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
         vMap[i.vehicleId]?.name || '',
         i.date,
         platformCol,
-        i.grossAmount,
-        i.platformFee || 0,
         i.netAmount,
         i.trips || '',
         i.hours || '',
-        i.odometer || '',
+        i.distance !== '' && i.distance != null ? i.distance : '',
         i.notes || '',
       ]
         .map(csvEscape)
@@ -505,7 +500,7 @@ export async function restoreFromBackupCsv(csvText, mode = 'merge') {
   const incomesToAdd = dedupe(
     parsed.incomes,
     existing.incomes,
-    (i) => `${i.vehicleId}||${i.date}||${i.platform}||${i.netAmount}||${i.trips ?? ''}||${i.hours ?? ''}`
+    (i) => `${i.vehicleId}||${i.date}||${i.platform}||${i.netAmount}||${i.trips ?? ''}||${i.hours ?? ''}||${i.distance ?? ''}`
   );
   const remindersToAdd = dedupe(
     parsed.reminders,
