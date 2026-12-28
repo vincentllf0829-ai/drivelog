@@ -393,10 +393,10 @@ export default function TimelineView({
 
   const periodLabels = {
     this_week: t('filterThisWeek'),
+    last_week: t('filterLastWeek'),
     this_month: t('filterThisMonth'),
     last_month: t('filterLastMonth'),
     '3m': t('filter3M'),
-    '6m': t('filter6M'),
     this_year: t('filterThisYear'),
   };
 
@@ -407,8 +407,9 @@ export default function TimelineView({
     ? periodLabels[period] || period
     : '';
 
+  const isNonDefaultPeriod = hasCustomDates || period !== DEFAULT_FILTER_STATE.period;
   const advancedFilterCount =
-    (period !== 'all' || hasCustomDates ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
+    (isNonDefaultPeriod ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
 
   return (
     <div
@@ -472,7 +473,7 @@ export default function TimelineView({
               <X size={12} />
             </button>
           )}
-          {(periodLabel || hasReceiptOnly || filter !== 'all') && (
+          {(isNonDefaultPeriod || hasReceiptOnly || filter !== 'all') && (
             <button
               type="button"
               id="timeline-clear-filters-btn"
