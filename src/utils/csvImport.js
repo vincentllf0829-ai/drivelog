@@ -161,12 +161,17 @@ function parseIncomeBreakdown(platformCell, customCategories) {
     };
   }
 
-  const primary =
-    breakdown.find((b) => b.platform !== 'bonus' && b.platform !== 'other_income') ||
-    breakdown[0];
+  if (breakdown.length > 1) {
+    return {
+      platform: 'combined',
+      customLabel: '',
+      breakdown,
+    };
+  }
+  const single = breakdown[0];
   return {
-    platform: primary.platform,
-    customLabel: primary.platform === 'other_income' ? primary.label : '',
+    platform: single.platform,
+    customLabel: single.platform === 'other_income' ? single.label : '',
     breakdown,
   };
 }
@@ -427,6 +432,7 @@ export function parseMyJalanCsv(csvText, options = {}) {
       const parsedPlat = parseIncomeBreakdown(row.platform, customCategories);
       const netAmount = toNum(row.netamount, 0);
       const grossAmount = toNum(row.grossamount, netAmount);
+      const distance = toOptNum(row.todaydistance !== undefined && row.todaydistance !== '' ? row.todaydistance : row.distance);
       const rec = {
         id: idFactory('inc'),
         vehicleId,
@@ -438,6 +444,7 @@ export function parseMyJalanCsv(csvText, options = {}) {
         netAmount,
         trips: toOptNum(row.trips),
         hours: toOptNum(row.hours),
+        distance,
         odometer: toOptNum(row.odometer),
         notes: String(row.notes || ''),
         createdAt: nowIso,
