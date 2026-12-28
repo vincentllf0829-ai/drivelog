@@ -191,17 +191,68 @@ export default function AnalyticsView({
       }));
   }, [fRefuels, fExpenses, fIncomes, lang]);
 
-  // Fuel economy trend data
+  // Determine whether fuel economy trend should aggregate by weighted monthly average
+  const useMonthlyEconomy = useMemo(() => {
+    const hasCustom = Boolean(filterState.customStart || filterState.customEnd);
+    if (hasCustom) {
+      if (filterState.customStart && filterState.customEnd) {
+        const ms = new Date(filterState.customEnd).getTime() - new Date(filterState.customStart).getTime();
+        return ms >= 365 * 24 * 60 * 60 * 1000;
+      }
+      return true;
+    }
+    const p = filterState.period || DEFAULT_FILTER_STATE.period;
+    return p === 'this_year' || p === 'all';
+  }, [filterState]);
+
+  // Weighted filtered period average (total distance / total liters across valid tanks)
+  const filteredAvgKmPerL = useMemo(() => {
+    let wDist = 0;
+    let wLiters = 0;
+    for (const r of fRefuels) {
+      if (r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80) {
+        const dist = Number(r.distance) || 0;
+        const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
+        if (dist > 0 && liters > 0) {
+          wDist += dist;
+          wLiters += liters;
+        }
+      }
+    }
+    return wLiters > 0 ? wDist / wLiters : null;
+  }, [fRefuels]);
+
+  // Fuel economy trend data (weighted monthly average for year / all / >=365d ranges)
   const economyData = useMemo(() => {
-    return fRefuels
-      .filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80)
-      .map((r) => ({
-        date: r.date.slice(5),
-        value: convertEconomyNumber(r.kmPerL, fuelUnit),
-        station: r.station || '',
-        odo: r.odometer,
-      }));
-  }, [fRefuels, fuelUnit]);
+    const valid = fRefuels.filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
+    if (useMonthlyEconomy) {
+      const mMap = new Map();
+      for (const r of valid) {
+        const mk = monthKey(r.date);
+        if (!mk) continue;
+        const dist = Number(r.distance) || 0;
+        const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
+        if (dist <= 0 || liters <= 0) continue;
+        if (!mMap.has(mk)) mMap.set(mk, { mk, dist: 0, liters: 0 });
+        const b = mMap.get(mk);
+        b.dist += dist;
+        b.liters += liters;
+      }
+      const monthly = Array.from(mMap.values())
+        .sort((a, b) => a.mk.localeCompare(b.mk))
+        .map((b) => ({
+          date: formatShortMonth(b.mk, lang),
+          value: convertEconomyNumber(b.dist / b.liters, fuelUnit),
+        }));
+      if (monthly.length >= 2) return monthly;
+    }
+    return valid.map((r) => ({
+      date: r.date.slice(5),
+      value: convertEconomyNumber(r.kmPerL, fuelUnit),
+      station: r.station || '',
+      odo: r.odometer,
+    }));
+  }, [fRefuels, fuelUnit, useMonthlyEconomy, lang]);
 
   // Expense breakdown pie chart
   const breakdownData = useMemo(() => {
@@ -295,10 +346,10 @@ export default function AnalyticsView({
 
   const periodLabels = {
     this_week: t('filterThisWeek'),
+    last_week: t('filterLastWeek'),
     this_month: t('filterThisMonth'),
     last_month: t('filterLastMonth'),
     '3m': t('filter3M'),
-    '6m': t('filter6M'),
     this_year: t('filterThisYear'),
   };
   const typeLabels = {
@@ -316,8 +367,28 @@ export default function AnalyticsView({
     ? periodLabels[filterState.period] || filterState.period
     : '';
 
+  const isNonDefaultPeriod = hasCustomDates || filterState.period !== DEFAULT_FILTER_STATE.period;
   const activeFilterCount =
-    (periodLabel ? 1 : 0) + (fType !== 'all' ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
+    (isNonDefaultPeriod ? 1 : 0) + (fType !== 'all' ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
+  const showFilterRow = Boolean(periodLabel || fType !== 'all' || hasReceiptOnly);
+
+  // Dynamic top-corner radius for stacked spend bars (whichever segment is topmost gets rounded top corners)
+  const renderSpendBarShape = (key) => (props) => {
+    const { x, y, width, height, fill, payload } = props;
+    if (!width || !height || height <= 0) return null;
+    const hasService = (payload?.service || 0) > 0;
+    const hasExpense = (payload?.expense || 0) > 0;
+    const isTop =
+      (key === 'service' && hasService) ||
+      (key === 'expense' && !hasService && hasExpense) ||
+      (key === 'fuel' && !hasService && !hasExpense);
+    if (!isTop) {
+      return <rect x={x} y={y} width={width} height={height} fill={fill} />;
+    }
+    const r = Math.min(5, width / 2, height);
+    const d = `M${x},${y + height} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + width - r},${y} Q${x + width},${y} ${x + width},${y + r} L${x + width},${y + height} Z`;
+    return <path d={d} fill={fill} />;
+  };
 
   return (
     <div className="page-content">
@@ -341,7 +412,7 @@ export default function AnalyticsView({
         </button>
       </div>
 
-      {activeFilterCount > 0 && (
+      {showFilterRow && (
         <div className="log-active-filters" style={{ marginTop: -4 }}>
           {periodLabel && (
             <button
@@ -375,14 +446,16 @@ export default function AnalyticsView({
               <X size={12} />
             </button>
           )}
-          <button
-            type="button"
-            id="stats-clear-filters-btn"
-            className="log-filter-clear"
-            onClick={() => setFilterState({ ...DEFAULT_FILTER_STATE })}
-          >
-            {t('filterClearAll')}
-          </button>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              id="stats-clear-filters-btn"
+              className="log-filter-clear"
+              onClick={() => setFilterState({ ...DEFAULT_FILTER_STATE })}
+            >
+              {t('filterClearAll')}
+            </button>
+          )}
         </div>
       )}
 
@@ -449,98 +522,40 @@ export default function AnalyticsView({
         </div>
       </div>
 
-      {/* Monthly Cashflow Chart */}
-      <div className="card">
-        <div className="card-header">
-          <h2 className="card-title">{t('cashflowChart')}</h2>
-          <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#059669' }} />
-              {t('legendIncome')}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#D97706' }} />
-              {t('legendFuel')}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#2563EB' }} />
-              {t('legendExpense')}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#475569' }} />
-              {t('legendService')}
-            </span>
-          </div>
-        </div>
-        {cashflowData.length === 0 ? (
-          <div className="empty-state" style={{ padding: 24 }}>
-            <div className="empty-sub">{t('noChartData')}</div>
-          </div>
-        ) : (
-          <div className="chart-box">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashflowData} margin={{ top: 8, right: 6, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--surface-elevated)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 12,
-                    fontSize: 12.5,
-                  }}
-                  formatter={(value) => formatMoney(value, currency, 0)}
-                />
-                <Bar dataKey="income" name={t('legendIncome')} fill="#059669" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="fuel" name={t('legendFuel')} stackId="spend" fill="#D97706" />
-                <Bar dataKey="expense" name={t('legendExpense')} stackId="spend" fill="#2563EB" />
-                <Bar dataKey="service" name={t('legendService')} stackId="spend" fill="#475569" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
-      {/* Two-Column Charts: Fuel Trend & Expense Breakdown */}
+      {/* 1. Income Sources & 2. Expense Breakdown */}
       <div className="chart-grid two-col">
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">{t('fuelTrendChart')} ({unitLabel})</h2>
-            <span className="tag accent num">
-              Avg {formatEconomy(refuelStats.avgKmPerL, fuelUnit)}
-            </span>
+            <h2 className="card-title">{t('incomePlatforms')}</h2>
           </div>
-          {economyData.length < 2 ? (
-            <div className="empty-state" style={{ padding: 24 }}>
+          {platformStats.length === 0 ? (
+            <div className="empty-state" style={{ padding: 20 }}>
               <div className="empty-sub">{t('noChartData')}</div>
             </div>
           ) : (
-            <div className="chart-box">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={economyData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
-                  <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'var(--surface-elevated)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 12,
-                      fontSize: 12.5,
-                    }}
-                    formatter={(val) => [`${val} ${unitLabel}`, t('avgEconomy')]}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="value"
-                    stroke="#0B7A75"
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: '#0B7A75', strokeWidth: 0 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+            <div>
+              {platformStats.map((p) => {
+                const pct = summary.totalIncome > 0 ? (p.net / summary.totalIncome) * 100 : 0;
+                return (
+                  <div key={p.id} style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, fontWeight: 700 }}>
+                      <span>{p.label}</span>
+                      <span className="num" style={{ color: 'var(--income)' }}>
+                        {formatMoney(p.net, currency, 0)} ({pct.toFixed(0)}%)
+                      </span>
+                    </div>
+                    <div className="progress-track">
+                      <div className="progress-fill" style={{ width: `${pct}%`, background: p.color }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }} className="num">
+                      <span>{p.trips > 0 ? `${p.trips} ${t('jobsShort')}` : '—'}</span>
+                      <span>
+                        {p.trips > 0 ? `${t('earnPerTrip')}: ${formatMoney(p.net / p.trips, currency)}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -605,40 +620,102 @@ export default function AnalyticsView({
         </div>
       </div>
 
-      {/* Rideshare Platforms & Gas Stations */}
+      {/* 3. Monthly Cashflow Chart */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">{t('cashflowChart')}</h2>
+          <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#059669' }} />
+              {t('legendIncome')}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#D97706' }} />
+              {t('legendFuel')}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#2563EB' }} />
+              {t('legendExpense')}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#475569' }} />
+              {t('legendService')}
+            </span>
+          </div>
+        </div>
+        {cashflowData.length === 0 ? (
+          <div className="empty-state" style={{ padding: 24 }}>
+            <div className="empty-sub">{t('noChartData')}</div>
+          </div>
+        ) : (
+          <div className="chart-box">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cashflowData} margin={{ top: 8, right: 6, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--surface-elevated)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 12,
+                    fontSize: 12.5,
+                  }}
+                  formatter={(value) => formatMoney(value, currency, 0)}
+                />
+                <Bar dataKey="income" name={t('legendIncome')} fill="#059669" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="fuel" name={t('legendFuel')} stackId="spend" fill="#D97706" shape={renderSpendBarShape('fuel')} />
+                <Bar dataKey="expense" name={t('legendExpense')} stackId="spend" fill="#2563EB" shape={renderSpendBarShape('expense')} />
+                <Bar dataKey="service" name={t('legendService')} stackId="spend" fill="#475569" shape={renderSpendBarShape('service')} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Fuel Trend & 5. Gas Station Stats */}
       <div className="chart-grid two-col">
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">{t('incomePlatforms')}</h2>
+            <h2 className="card-title">{t('fuelTrendChart')} ({unitLabel})</h2>
+            <span
+              className="tag accent num"
+              id="stats-fuel-avg-badge"
+              style={{ fontSize: 13.5, fontWeight: 700, padding: '4px 10px' }}
+            >
+              {t('avgLabel')} {formatEconomy(filteredAvgKmPerL, fuelUnit)}
+            </span>
           </div>
-          {platformStats.length === 0 ? (
-            <div className="empty-state" style={{ padding: 20 }}>
+          {economyData.length < 2 ? (
+            <div className="empty-state" style={{ padding: 24 }}>
               <div className="empty-sub">{t('noChartData')}</div>
             </div>
           ) : (
-            <div>
-              {platformStats.map((p) => {
-                const pct = summary.totalIncome > 0 ? (p.net / summary.totalIncome) * 100 : 0;
-                return (
-                  <div key={p.id} style={{ marginBottom: 12 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, fontWeight: 700 }}>
-                      <span>{p.label}</span>
-                      <span className="num" style={{ color: 'var(--income)' }}>
-                        {formatMoney(p.net, currency, 0)} ({pct.toFixed(0)}%)
-                      </span>
-                    </div>
-                    <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${pct}%`, background: p.color }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }} className="num">
-                      <span>{p.trips > 0 ? `${p.trips} ${t('jobsShort')}` : '—'}</span>
-                      <span>
-                        {p.trips > 0 ? `${t('earnPerTrip')}: ${formatMoney(p.net / p.trips, currency)}` : ''}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="chart-box">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={economyData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                  <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: 'var(--surface-elevated)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 12,
+                      fontSize: 12.5,
+                    }}
+                    formatter={(val) => [`${val} ${unitLabel}`, t('avgEconomy')]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="value"
+                    stroke="var(--accent)"
+                    strokeWidth={2.6}
+                    dot={false}
+                    activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           )}
         </div>

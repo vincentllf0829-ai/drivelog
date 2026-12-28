@@ -4213,6 +4213,11 @@ input[type='time']::-webkit-datetime-edit {
   padding: 0 18px;
 }
 
+.tp-labels.dp-wheel-labels {
+  grid-template-columns: 1.25fr 1fr 1fr;
+  padding: 0 10px;
+}
+
 .tp-wheel-wrap {
   position: relative;
   display: grid;
@@ -4225,6 +4230,10 @@ input[type='time']::-webkit-datetime-edit {
   border: 1px solid var(--border);
   overflow: hidden;
   contain: layout style;
+}
+
+.tp-wheel-wrap.dp-wheel-wrap {
+  grid-template-columns: 1.25fr 1fr 1fr;
 }
 
 .tp-highlight-band {

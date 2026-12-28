@@ -18,18 +18,20 @@ function FilterSheetContent({
   t,
 }) {
   const [draft, setDraft] = useState(() => ({ ...DEFAULT_FILTER_STATE, ...(value || {}) }));
+  const [dateError, setDateError] = useState('');
+  const [shaking, setShaking] = useState(false);
 
   const isEn = lang === 'en';
   const mondayLabel = formatShortDayLabel(getLatestMondayIso(), lang);
 
   const periodOptions = [
-    { id: 'all', label: t('filterAllTime') },
-    { id: 'this_week', label: `${t('filterThisWeek')} (${mondayLabel}~)` },
+    { id: 'this_year', label: t('filterThisYear') },
     { id: 'this_month', label: t('filterThisMonth') },
     { id: 'last_month', label: t('filterLastMonth') },
+    { id: 'this_week', label: `${t('filterThisWeek')} (${mondayLabel}~)` },
+    { id: 'last_week', label: t('filterLastWeek') },
     { id: '3m', label: t('filter3M') },
-    { id: '6m', label: t('filter6M') },
-    { id: 'this_year', label: t('filterThisYear') },
+    { id: 'all', label: t('filterAllTime') },
   ];
 
   const categoryOptions = [
@@ -43,28 +45,41 @@ function FilterSheetContent({
 
   const hasCustomDates = Boolean(draft.customStart || draft.customEnd);
 
+  const triggerShake = () => {
+    setShaking(false);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(60); } catch {}
+    }
+    requestAnimationFrame(() => setShaking(true));
+  };
+
   const patchDraft = (patch) => {
+    if ('customStart' in patch || 'customEnd' in patch || 'period' in patch) {
+      setDateError('');
+    }
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
   const handleResetDraft = () => {
+    setDateError('');
     setDraft({ ...DEFAULT_FILTER_STATE });
   };
 
   const handleConfirm = () => {
-    let start = draft.customStart || '';
-    let end = draft.customEnd || '';
-    if (start && end && start > end) {
-      const tmp = start;
-      start = end;
-      end = tmp;
+    const start = draft.customStart || '';
+    const end = draft.customEnd || '';
+    if (start && end && end < start) {
+      setDateError(t('filterDateRangeError'));
+      triggerShake();
+      return;
     }
+    setDateError('');
     onConfirm({
       ...DEFAULT_FILTER_STATE,
       ...draft,
       customStart: start,
       customEnd: end,
-      period: start || end ? 'all' : draft.period || 'all',
+      period: start || end ? 'all' : draft.period || 'this_year',
     });
   };
 
@@ -75,9 +90,10 @@ function FilterSheetContent({
       onClick={onClose}
     >
       <div
-        className="modal-sheet"
+        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
         id="shared-filter-sheet"
         style={{ maxHeight: '84vh' }}
+        onAnimationEnd={() => setShaking(false)}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
@@ -125,6 +141,7 @@ function FilterSheetContent({
                   value={draft.customStart || ''}
                   lang={lang}
                   allowClear
+                  hasError={Boolean(dateError)}
                   placeholder={isEn ? 'Start date' : lang === 'ms' ? 'Pilih tarikh mula' : '选择开始日期'}
                   onChange={(next) => patchDraft({ customStart: next, period: 'all' })}
                 />
@@ -138,11 +155,17 @@ function FilterSheetContent({
                   value={draft.customEnd || ''}
                   lang={lang}
                   allowClear
+                  hasError={Boolean(dateError)}
                   placeholder={isEn ? 'End date' : lang === 'ms' ? 'Pilih tarikh tamat' : '选择结束日期'}
                   onChange={(next) => patchDraft({ customEnd: next, period: 'all' })}
                 />
               </div>
             </div>
+            {dateError && (
+              <span className="field-error-text" id="filter-date-range-error">
+                {dateError}
+              </span>
+            )}
           </div>
 
           {showCategory && (

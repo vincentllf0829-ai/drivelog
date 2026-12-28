@@ -306,7 +306,7 @@ export function formatShortDayLabel(iso, lang = 'zh') {
 
 export const DEFAULT_FILTER_STATE = {
   type: 'all',
-  period: 'all',
+  period: 'this_year',
   customStart: '',
   customEnd: '',
   hasReceipt: false,
@@ -316,7 +316,7 @@ export const DEFAULT_FILTER_STATE = {
  * Computes inclusive [startIso, endIso] bounds for a filter state object.
  */
 export function getFilterDateBounds(filterState = DEFAULT_FILTER_STATE) {
-  const period = filterState?.period || 'all';
+  const period = filterState?.period || 'this_year';
   const customStart = filterState?.customStart || '';
   const customEnd = filterState?.customEnd || '';
   if (customStart || customEnd) {
@@ -327,6 +327,13 @@ export function getFilterDateBounds(filterState = DEFAULT_FILTER_STATE) {
   const m = now.getMonth();
   if (period === 'this_week') {
     return { start: getLatestMondayIso(now), end: getLocalIso(now) };
+  }
+  if (period === 'last_week') {
+    const thisMondayIso = getLatestMondayIso(now);
+    const [my, mm, md] = thisMondayIso.split('-').map(Number);
+    const prevMonday = new Date(my, mm - 1, md - 7);
+    const prevSunday = new Date(my, mm - 1, md - 1);
+    return { start: getLocalIso(prevMonday), end: getLocalIso(prevSunday) };
   }
   if (period === 'this_month') {
     return {
@@ -341,10 +348,6 @@ export function getFilterDateBounds(filterState = DEFAULT_FILTER_STATE) {
   }
   if (period === '3m') {
     const d = new Date(y, m - 3, now.getDate());
-    return { start: getLocalIso(d), end: '' };
-  }
-  if (period === '6m') {
-    const d = new Date(y, m - 6, now.getDate());
     return { start: getLocalIso(d), end: '' };
   }
   if (period === 'this_year') {
