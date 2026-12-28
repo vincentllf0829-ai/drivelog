@@ -1,3 +1,5 @@
+import { hasCustomBrandSvg } from './customBrandSlugs';
+
 /**
  * Comprehensive global & Malaysian automotive brand directory (130 brands).
  * Logo URLs prioritize official HD logos from open CDN datasets
@@ -200,34 +202,34 @@ export function findBrandByName(name) {
   );
 }
 
+const LOGO_SLUG_OVERRIDES = {
+  gwm: 'great-wall',
+  gac: 'trumpchi',
+  'range-rover': 'land-rover',
+  'ud-trucks': 'ud',
+};
+
+const VEHICLESPECS_SVG_SLUGS = new Set(['baic']);
+const SIMPLEICONS_SVG_SLUGS = new Set(['ducati', 'vespa']);
+
 export function getBrandLogoSources(brand, opts = {}) {
   if (!brand) return [];
+  const s1 = String(brand.slug || '').toLowerCase();
+  if (!s1 || hasCustomBrandSvg(s1)) return [];
+  if (VEHICLESPECS_SVG_SLUGS.has(s1)) {
+    return [`https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`];
+  }
+  if (SIMPLEICONS_SVG_SLUGS.has(s1)) {
+    return [`https://cdn.simpleicons.org/${s1}`];
+  }
   const highRes = Boolean(opts.highRes);
-  const s1 = brand.slug;
-  const s2 = brand.altSlug || brand.slug;
+  const slug = LOGO_SLUG_OVERRIDES[s1] || s1;
   const primaryFolder = highRes ? 'optimized' : 'thumb';
   const secondaryFolder = highRes ? 'thumb' : 'optimized';
-  const urls = [
-    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${primaryFolder}/${s1}.png`,
-    `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`,
-    `https://cdn.simpleicons.org/${s1}`,
+  return [
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${primaryFolder}/${slug}.png`,
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${secondaryFolder}/${slug}.png`,
   ];
-  if (s2 !== s1) {
-    urls.push(
-      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${primaryFolder}/${s2}.png`,
-      `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s2}-logo.svg`,
-      `https://cdn.simpleicons.org/${s2}`
-    );
-  }
-  urls.push(
-    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${secondaryFolder}/${s1}.png`
-  );
-  if (s2 !== s1) {
-    urls.push(
-      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${secondaryFolder}/${s2}.png`
-    );
-  }
-  return urls;
 }
 
 const DEFAULT_HERO_GRADIENT = 'linear-gradient(135deg, #0B7A75 0%, #095C58 58%, #0F172A 150%)';
