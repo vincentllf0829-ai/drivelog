@@ -69,14 +69,6 @@ export const INCOME_PLATFORMS = [
   { id: 'other_income', name: 'Other', zh: '其他收入', en: 'Other Income', ms: 'Pendapatan Lain', color: '#475569', bg: '#EEF2F6' },
 ];
 
-export const PAYMENT_METHODS = [
-  { id: 'tng', zh: 'TNG eWallet', en: 'TNG eWallet', ms: 'TNG eWallet' },
-  { id: 'duitnow', zh: 'DuitNow QR', en: 'DuitNow QR', ms: 'DuitNow QR' },
-  { id: 'card', zh: '银行卡', en: 'Card', ms: 'Kad' },
-  { id: 'cash', zh: '现金', en: 'Cash', ms: 'Tunai' },
-  { id: 'fleet_card', zh: '油卡', en: 'Fleet Card', ms: 'Kad Minyak' },
-];
-
 export const REMINDER_TYPES = [
   { id: 'oil_change', zh: '换机油', en: 'Oil Change', ms: 'Tukar Minyak Enjin' },
   { id: 'general_service', zh: '常规保养', en: 'General Service', ms: 'Servis Biasa' },
@@ -87,16 +79,6 @@ export const REMINDER_TYPES = [
   { id: 'battery', zh: '检查电瓶', en: 'Battery Check', ms: 'Semak Bateri' },
   { id: 'inspection', zh: '验车 / Puspakom', en: 'Inspection', ms: 'Pemeriksaan / Puspakom' },
   { id: 'custom', zh: '自定义提醒', en: 'Custom', ms: 'Tersuai' },
-];
-
-export const VEHICLE_COLORS = [
-  '#0B7A75',
-  '#1D4ED8',
-  '#334155',
-  '#B45309',
-  '#BE123C',
-  '#047857',
-  '#4338CA',
 ];
 
 export const CATEGORY_COLOR_PALETTE = [

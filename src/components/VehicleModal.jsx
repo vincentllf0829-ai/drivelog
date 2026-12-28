@@ -34,7 +34,7 @@ export default function VehicleModal({
   const [isCustomBrand, setIsCustomBrand] = useState(
     Boolean(initialBrand && !findBrandByName(initialBrand))
   );
-  const [year, setYear] = useState(() => vehicle?.year || new Date().getFullYear());
+  const [year, setYear] = useState(() => (vehicle?.year ? String(vehicle.year) : ''));
   const [initialOdometer, setInitialOdometer] = useState(
     isEdit && vehicle?.initialOdometer !== '' && vehicle?.initialOdometer != null
       ? String(vehicle.initialOdometer)
@@ -114,7 +114,7 @@ export default function VehicleModal({
         name: name.trim(),
         plate: plate.trim().toUpperCase(),
         brand: brand.trim(),
-        year: Number(year) || new Date().getFullYear(),
+        year: String(year).trim() ? Number(year) : '',
         initialOdometer: Number(odoStr),
         tankCapacity: Number(tankStr),
         fuelType,
@@ -230,8 +230,13 @@ export default function VehicleModal({
               <label className="field-label">{t('year')}</label>
               <input
                 type="number"
+                inputMode="numeric"
+                min="1900"
+                max="2100"
                 className={`input num ${errors.year ? 'input-error' : ''}`}
+                id="vehicle-year-input"
                 value={year}
+                placeholder={t('yearPlaceholder')}
                 onChange={(e) => {
                   setYear(e.target.value);
                   clearError('year');

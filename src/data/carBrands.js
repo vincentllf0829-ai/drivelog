@@ -1,7 +1,8 @@
 /**
- * Comprehensive global & Malaysian automotive brand directory (130+ brands).
- * Logo URLs try two open CDN datasets (vehiclespecs/brand-logos SVG &
- * filippofilip95/car-logos-dataset PNG thumb) with a crisp color monogram fallback.
+ * Comprehensive global & Malaysian automotive brand directory (130 brands).
+ * Logo URLs prioritize official HD logos from open CDN datasets
+ * (filippofilip95/car-logos-dataset optimized/thumb, vehiclespecs/brand-logos SVG,
+ * Simple Icons SVG) with offline vector fallbacks only for brands missing on CDNs.
  */
 const B = (name, slug, color, opts = {}) => ({
   name,
@@ -9,7 +10,6 @@ const B = (name, slug, color, opts = {}) => ({
   color,
   popular: Boolean(opts.popular),
   altSlug: opts.altSlug || slug,
-  monogram: opts.monogram || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase(),
 });
 
 export const CAR_BRANDS = [
@@ -26,7 +26,7 @@ export const CAR_BRANDS = [
   B('BMW', 'bmw', '#0066B1', { popular: true }),
   B('Bugatti', 'bugatti', '#1D4ED8'),
   B('Buick', 'buick', '#374151'),
-  B('BYD', 'byd', '#C8102E', { popular: true, monogram: 'BYD' }),
+  B('BYD', 'byd', '#C8102E', { popular: true }),
   B('Cadillac', 'cadillac', '#1F2937'),
   B('Changan', 'changan', '#0369A1'),
   B('Chery', 'chery', '#B91C1C', { popular: true }),
@@ -48,12 +48,12 @@ export const CAR_BRANDS = [
   B('Ford', 'ford', '#003478', { popular: true }),
   B('Foton', 'foton', '#1D4ED8'),
   B('Fuso', 'fuso', '#B91C1C', { altSlug: 'mitsubishi-fuso' }),
-  B('GAC', 'gac', '#1E3A8A', { monogram: 'GAC' }),
+  B('GAC', 'gac', '#1E3A8A', { altSlug: 'trumpchi' }),
   B('Geely', 'geely', '#0369A1'),
   B('Genesis', 'genesis', '#1F2937'),
-  B('GMC', 'gmc', '#B91C1C', { monogram: 'GMC' }),
+  B('GMC', 'gmc', '#B91C1C'),
   B('Great Wall', 'great-wall', '#374151', { altSlug: 'gwm' }),
-  B('GWM', 'gwm', '#374151', { popular: true, monogram: 'GWM' }),
+  B('GWM', 'gwm', '#374151', { popular: true, altSlug: 'great-wall' }),
   B('Haval', 'haval', '#B91C1C'),
   B('Hino', 'hino', '#DC2626'),
   B('Honda', 'honda', '#CC0000', { popular: true }),
@@ -70,10 +70,10 @@ export const CAR_BRANDS = [
   B('Jetour', 'jetour', '#1E40AF', { popular: true }),
   B('JMC', 'jmc', '#DC2626'),
   B('Kawasaki', 'kawasaki', '#16A34A'),
-  B('KGM', 'kgm', '#1E3A8A', { altSlug: 'ssangyong', monogram: 'KGM' }),
-  B('Kia', 'kia', '#05141F', { popular: true, monogram: 'KIA' }),
+  B('KGM', 'kgm', '#1E3A8A', { altSlug: 'ssangyong' }),
+  B('Kia', 'kia', '#05141F', { popular: true }),
   B('Koenigsegg', 'koenigsegg', '#374151'),
-  B('KTM', 'ktm', '#FF6600', { monogram: 'KTM' }),
+  B('KTM', 'ktm', '#FF6600'),
   B('Lada', 'lada', '#1D4ED8'),
   B('Lamborghini', 'lamborghini', '#CA8A04'),
   B('Lancia', 'lancia', '#1E3A8A'),
@@ -86,20 +86,20 @@ export const CAR_BRANDS = [
   B('Lucid', 'lucid', '#111827'),
   B('Lynk & Co', 'lynk-and-co', '#111827'),
   B('Mahindra', 'mahindra', '#DC2626'),
-  B('MAN', 'man', '#1F2937', { monogram: 'MAN' }),
+  B('MAN', 'man', '#1F2937'),
   B('Maserati', 'maserati', '#1E3A8A'),
   B('Maxus', 'maxus', '#0369A1'),
   B('Maybach', 'maybach', '#111827'),
   B('Mazda', 'mazda', '#101010', { popular: true }),
   B('McLaren', 'mclaren', '#F97316'),
-  B('Mercedes-Benz', 'mercedes-benz', '#1F2937', { popular: true, monogram: 'MB' }),
-  B('MG', 'mg', '#C8102E', { popular: true, monogram: 'MG' }),
+  B('Mercedes-Benz', 'mercedes-benz', '#1F2937', { popular: true }),
+  B('MG', 'mg', '#C8102E', { popular: true }),
   B('Mini', 'mini', '#111827'),
   B('Mitsubishi', 'mitsubishi', '#E60012', { popular: true }),
   B('Modenas', 'modenas', '#1D4ED8'),
   B('Naza', 'naza', '#0369A1'),
   B('Neta', 'neta', '#0D9488'),
-  B('NIO', 'nio', '#0284C7', { monogram: 'NIO' }),
+  B('NIO', 'nio', '#0284C7'),
   B('Nissan', 'nissan', '#C3002F', { popular: true }),
   B('Oldsmobile', 'oldsmobile', '#374151'),
   B('Omoda', 'omoda', '#0F172A'),
@@ -113,11 +113,11 @@ export const CAR_BRANDS = [
   B('Pontiac', 'pontiac', '#B91C1C'),
   B('Porsche', 'porsche', '#B91C1C', { popular: true }),
   B('Proton', 'proton', '#003876', { popular: true }),
-  B('Ram', 'ram', '#1F2937', { monogram: 'RAM' }),
+  B('Ram', 'ram', '#1F2937'),
   B('Range Rover', 'range-rover', '#005A2B', { altSlug: 'land-rover' }),
   B('Renault', 'renault', '#CA8A04'),
   B('Rivian', 'rivian', '#0F766E'),
-  B('Rolls-Royce', 'rolls-royce', '#1F2937', { monogram: 'RR' }),
+  B('Rolls-Royce', 'rolls-royce', '#1F2937'),
   B('Rover', 'rover', '#7F1D1D'),
   B('Saab', 'saab', '#1E3A8A'),
   B('Scania', 'scania', '#1E3A8A'),
@@ -129,16 +129,16 @@ export const CAR_BRANDS = [
   B('SsangYong', 'ssangyong', '#1E3A8A'),
   B('Subaru', 'subaru', '#003399', { popular: true }),
   B('Suzuki', 'suzuki', '#003893', { popular: true }),
-  B('SYM', 'sym', '#DC2626', { monogram: 'SYM' }),
+  B('SYM', 'sym', '#DC2626'),
   B('Tank', 'tank', '#374151'),
   B('Tata', 'tata', '#1D4ED8'),
   B('Tesla', 'tesla', '#E31937', { popular: true }),
   B('Toyota', 'toyota', '#EB0A1E', { popular: true }),
-  B('UD Trucks', 'ud-trucks', '#DC2626'),
+  B('UD Trucks', 'ud-trucks', '#DC2626', { altSlug: 'ud' }),
   B('Vauxhall', 'vauxhall', '#DC2626'),
   B('Vespa', 'vespa', '#059669'),
   B('VinFast', 'vinfast', '#1D4ED8'),
-  B('Volkswagen', 'volkswagen', '#001E50', { popular: true, monogram: 'VW' }),
+  B('Volkswagen', 'volkswagen', '#001E50', { popular: true }),
   B('Volvo', 'volvo', '#003057', { popular: true }),
   B('Wuling', 'wuling', '#DC2626'),
   B('XPeng', 'xpeng', '#0F172A'),
@@ -200,22 +200,31 @@ export function findBrandByName(name) {
   );
 }
 
-export function getBrandLogoSources(brand) {
+export function getBrandLogoSources(brand, opts = {}) {
   if (!brand) return [];
+  const highRes = Boolean(opts.highRes);
   const s1 = brand.slug;
   const s2 = brand.altSlug || brand.slug;
+  const primaryFolder = highRes ? 'optimized' : 'thumb';
+  const secondaryFolder = highRes ? 'thumb' : 'optimized';
   const urls = [
-    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s1}.png`,
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${primaryFolder}/${s1}.png`,
     `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s1}-logo.svg`,
     `https://cdn.simpleicons.org/${s1}`,
-    `https://raw.githubusercontent.com/filippofilip95/car-logos-dataset/master/logos/thumb/${s1}.png`,
-    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/optimized/${s1}.png`,
   ];
   if (s2 !== s1) {
     urls.push(
-      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/thumb/${s2}.png`,
+      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${primaryFolder}/${s2}.png`,
       `https://cdn.jsdelivr.net/gh/vehiclespecs/brand-logos@main/${s2}-logo.svg`,
       `https://cdn.simpleicons.org/${s2}`
+    );
+  }
+  urls.push(
+    `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${secondaryFolder}/${s1}.png`
+  );
+  if (s2 !== s1) {
+    urls.push(
+      `https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@v2.8.0/logos/${secondaryFolder}/${s2}.png`
     );
   }
   return urls;

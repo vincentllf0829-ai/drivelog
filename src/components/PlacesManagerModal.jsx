@@ -157,7 +157,7 @@ export default function PlacesManagerModal({
             <div className="modal-body">
               {nameError && <div className="form-error-banner">{nameError}</div>}
 
-              {/* Prominent Draggable Map Scan Button (like Drivvo photo!) */}
+              {/* Prominent Draggable Map Scan Button */}
               <button
                 type="button"
                 id="open-map-picker-btn"

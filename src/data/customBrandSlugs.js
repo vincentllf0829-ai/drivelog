@@ -1,53 +1,17 @@
 /**
- * Slugs for car/truck/motorcycle brands that have offline inline SVG emblems
- * in CustomBrandSvg.jsx (brands often missing or flaky on open CDNs).
+ * Slugs for the few brands that currently have no match on open car-logo CDNs.
+ * BrandLogo.jsx always tries official CDN logos first for all 130 brands, and
+ * falls back to CustomBrandSvg.jsx only when every CDN source fails.
  */
 export const CUSTOM_BRAND_SLUGS = new Set([
   'fuso',
-  'gac',
-  'aion',
-  'hino',
-  'foton',
-  'maxus',
-  'jetour',
-  'jaecoo',
-  'omoda',
-  'leapmotor',
-  'neta',
-  'zeekr',
-  'denza',
-  'hongqi',
-  'gwm',
-  'great-wall',
-  'haval',
-  'ora',
-  'tank',
-  'kgm',
-  'ud-trucks',
-  'isuzu',
-  'scania',
-  'man',
-  'iveco',
-  'xpeng',
-  'li-auto',
-  'nio',
-  'wuling',
-  'changan',
-  'chery',
-  'vinfast',
-  'lynk-and-co',
+  'kawasaki',
   'modenas',
   'naza',
-  'sym',
-  'sinotruk',
-  'jac',
-  'jmc',
-  'baic',
-  'dongfeng',
+  'neta',
   'piaggio',
-  'range-rover',
+  'sym',
   'yamaha',
-  'kawasaki',
 ]);
 
 export function hasCustomBrandSvg(slug = '') {
