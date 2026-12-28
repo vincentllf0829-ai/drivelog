@@ -9,30 +9,31 @@ const loadedLogoCache = new Set();
 
 /**
  * Displays a car brand's real official emblem/logo:
- * - Instant offline inline SVG emblems for brands often missing from CDNs (Fuso, GAC, Aion, etc.).
- * - Open CDN datasets with in-memory loadedLogoCache for all other global brands.
- * - Clean minimalist neutral car icon while loading (zero colored monogram letters).
- * - Supports `heroIcon` (and legacy `watermark` alias) mode: frameless full-color official emblem
- *   with zero white box background and soft drop shadow for Hero Card.
+ * - Always tries official HD CDN logos first for all 130 brands (optimized PNG for
+ *   Hero Cards / large emblems; fast thumb PNG for compact picker lists).
+ * - Falls back to offline vector emblems in CustomBrandSvg.jsx only for brands
+ *   with no reachable CDN image (e.g. Fuso, Neta, Modenas, Naza, SYM, Yamaha, Kawasaki, Piaggio).
+ * - Shows a neutral car icon while loading or if unknown.
  */
 export default function BrandLogo({ brand, size = 36, className = '', heroIcon = false, watermark = false }) {
   const isHeroEmblem = Boolean(heroIcon || watermark);
+  const highRes = isHeroEmblem || size >= 56;
   const entry = useMemo(
     () => (typeof brand === 'string' ? findBrandByName(brand) : brand),
     [brand]
   );
 
-  const useInlineSvg = Boolean(entry?.slug && hasCustomBrandSvg(entry.slug));
+  const hasFallbackSvg = Boolean(entry?.slug && hasCustomBrandSvg(entry.slug));
   const sources = useMemo(
-    () => (useInlineSvg ? [] : getBrandLogoSources(entry)),
-    [entry, useInlineSvg]
+    () => getBrandLogoSources(entry, { highRes }),
+    [entry, highRes]
   );
   const cachedIdx = useMemo(
     () => sources.findIndex((url) => loadedLogoCache.has(url)),
     [sources]
   );
 
-  const brandKey = entry?.slug || String(brand || '');
+  const brandKey = `${entry?.slug || String(brand || '')}:${highRes ? 'hd' : 'sm'}`;
   const [imgState, setImgState] = useState(() => ({
     key: brandKey,
     srcIdx: cachedIdx >= 0 ? cachedIdx : 0,
@@ -59,12 +60,13 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
     });
   };
 
-  const activeUrl = !useInlineSvg && srcIdx < sources.length ? sources[srcIdx] : null;
+  const activeUrl = srcIdx < sources.length ? sources[srcIdx] : null;
+  const showFallbackSvg = !activeUrl && hasFallbackSvg;
   const label = typeof brand === 'string' ? brand.trim() : entry?.name || '';
 
   // Catch already-complete cached images whose onLoad fired before effect attached
   useEffect(() => {
-    if (useInlineSvg || !activeUrl || loaded) return;
+    if (!activeUrl || loaded) return;
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       loadedLogoCache.add(activeUrl);
@@ -75,17 +77,17 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
       });
       return () => cancelAnimationFrame(id);
     }
-  }, [activeUrl, brandKey, loaded, srcIdx, useInlineSvg]);
+  }, [activeUrl, brandKey, loaded, srcIdx]);
 
   if (isHeroEmblem) {
-    if (!useInlineSvg && !activeUrl) return null;
+    if (!activeUrl && !showFallbackSvg) return null;
     return (
       <span
         className={`hero-brand-emblem ${className}`.trim()}
         style={{ width: size, height: size }}
         title={label}
       >
-        {useInlineSvg ? (
+        {showFallbackSvg ? (
           <CustomBrandSvg slug={entry.slug} size={size} />
         ) : (
           <img
@@ -132,7 +134,7 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
       }}
       title={label}
     >
-      {useInlineSvg ? (
+      {showFallbackSvg ? (
         <CustomBrandSvg slug={entry.slug} size={Math.round(size * 0.86)} />
       ) : (
         <>

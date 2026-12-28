@@ -98,7 +98,7 @@ export function currentTimeStr() {
 
 /**
  * Compute full-to-full tank fuel economy for a vehicle's refuels.
- * Handles partial fills and missedPrevious reset flags identically to Drivvo.
+ * Handles partial fills and missedPrevious reset flags accurately.
  */
 export function computeRefuelStats(refuels = []) {
   const sorted = [...refuels].sort((a, b) => {
