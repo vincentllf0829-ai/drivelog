@@ -21,19 +21,30 @@ export default function LocalBackupView({
   onExportJson,
   onRestoreJson,
   onExportCsv,
+  onRestoreCsv,
   onLoadSample,
   onClearAll,
 }) {
   const [includePhotos, setIncludePhotos] = useState(true);
-  const [restoreText, setRestoreText] = useState(null);
+  const [restorePayload, setRestorePayload] = useState(null); // { kind: 'json' | 'csv', text }
+  const [pendingCsvReplace, setPendingCsvReplace] = useState(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const restoreRef = useRef(null);
+  const csvRestoreRef = useRef(null);
 
   const handleRestoreFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    setRestoreText(text);
+    setRestorePayload({ kind: 'json', text });
+    e.target.value = '';
+  };
+
+  const handleRestoreCsvFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setRestorePayload({ kind: 'csv', text });
     e.target.value = '';
   };
 
@@ -160,6 +171,28 @@ export default function LocalBackupView({
               <ChevronRight size={18} className="profile-row-chevron" />
             </span>
           </button>
+
+          <button
+            type="button"
+            id="local-import-csv-btn"
+            className="profile-row"
+            onClick={() => csvRestoreRef.current?.click()}
+          >
+            <span className="profile-row-left">
+              <Download size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('importCsv')}</span>
+            </span>
+            <span className="profile-row-right">
+              <ChevronRight size={18} className="profile-row-chevron" />
+            </span>
+          </button>
+          <input
+            ref={csvRestoreRef}
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            onChange={handleRestoreCsvFile}
+            style={{ display: 'none' }}
+          />
         </div>
       </section>
 
@@ -205,29 +238,52 @@ export default function LocalBackupView({
       </section>
 
       {/* Restore Mode Dialog */}
-      {restoreText && (
-        <div className="modal-backdrop" onClick={() => setRestoreText(null)}>
+      {restorePayload && (
+        <div className="modal-backdrop" onClick={() => setRestorePayload(null)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
             <div className="modal-header">
               <h2 className="modal-title">{t('restoreModeTitle')}</h2>
             </div>
             <div className="modal-body">
+              {restorePayload.kind === 'csv' && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    color: 'var(--warn)',
+                    background: 'var(--warn-soft)',
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                  }}
+                >
+                  {t('csvImportNote')}
+                </div>
+              )}
               <button
                 type="button"
+                id="restore-mode-merge-btn"
                 className="btn btn-primary"
                 onClick={() => {
-                  onRestoreJson(restoreText, 'merge');
-                  setRestoreText(null);
+                  const payload = restorePayload;
+                  setRestorePayload(null);
+                  if (payload.kind === 'csv') onRestoreCsv?.(payload.text, 'merge');
+                  else onRestoreJson(payload.text, 'merge');
                 }}
               >
                 {t('restoreMerge')}
               </button>
               <button
                 type="button"
+                id="restore-mode-replace-btn"
                 className="btn btn-danger"
                 onClick={() => {
-                  onRestoreJson(restoreText, 'replace');
-                  setRestoreText(null);
+                  const payload = restorePayload;
+                  setRestorePayload(null);
+                  if (payload.kind === 'csv') {
+                    setPendingCsvReplace(payload.text);
+                  } else {
+                    onRestoreJson(payload.text, 'replace');
+                  }
                 }}
               >
                 {t('restoreReplace')}
@@ -238,7 +294,7 @@ export default function LocalBackupView({
                 type="button"
                 className="btn btn-secondary"
                 style={{ width: '100%' }}
-                onClick={() => setRestoreText(null)}
+                onClick={() => setRestorePayload(null)}
               >
                 {t('cancel')}
               </button>
@@ -246,6 +302,21 @@ export default function LocalBackupView({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingCsvReplace)}
+        title={t('restoreReplace')}
+        message={t('csvImportReplaceConfirm')}
+        confirmLabel={t('restoreReplace')}
+        cancelLabel={t('cancel')}
+        countdownSeconds={10}
+        onCancel={() => setPendingCsvReplace(null)}
+        onConfirm={() => {
+          const text = pendingCsvReplace;
+          setPendingCsvReplace(null);
+          onRestoreCsv?.(text, 'replace');
+        }}
+      />
 
       <ConfirmDialog
         open={confirmClearOpen}

@@ -1,3 +1,5 @@
+import { parseMyJalanCsv } from './utils/csvImport.js';
+
 const DB_NAME = 'drivelog_db';
 const DB_VERSION = 2;
 
@@ -436,6 +438,106 @@ export function exportAllToCsv({ vehicles, refuels, expenses, incomes, reminders
   });
 
   return '\uFEFF' + lines.join('\n');
+}
+
+export async function restoreFromBackupCsv(csvText, mode = 'merge') {
+  const existing = await loadAllData();
+  const isReplace = mode === 'replace';
+
+  // Parse strictly BEFORE clearing any store so an invalid file never wipes data
+  const parsed = parseMyJalanCsv(csvText, {
+    existingVehicles: isReplace ? [] : existing.vehicles,
+    customCategories: existing.settings?.categories || null,
+    idFactory: uid,
+  });
+
+  if (isReplace) {
+    const keepSettings = {
+      lang: existing.settings?.lang,
+      currency: existing.settings?.currency,
+      fuelUnit: existing.settings?.fuelUnit,
+      theme: existing.settings?.theme,
+      categories: existing.settings?.categories,
+      hiddenIncomePlatforms: existing.settings?.hiddenIncomePlatforms,
+      cloudConfig: existing.settings?.cloudConfig,
+      incomePlatformsResetV2: existing.settings?.incomePlatformsResetV2,
+    };
+    await clearAllStores();
+    for (const [k, v] of Object.entries(keepSettings)) {
+      if (v !== undefined) await saveSetting(k, v);
+    }
+  }
+
+  let skipped = 0;
+  const dedupe = (items, existingItems, keyFn) => {
+    if (isReplace || !Array.isArray(existingItems) || existingItems.length === 0) {
+      return items;
+    }
+    const seen = new Set(existingItems.map(keyFn));
+    const kept = [];
+    for (const item of items) {
+      const k = keyFn(item);
+      if (seen.has(k)) {
+        skipped += 1;
+        continue;
+      }
+      seen.add(k);
+      kept.push(item);
+    }
+    return kept;
+  };
+
+  const placesToAdd = dedupe(
+    parsed.places,
+    existing.places,
+    (p) => `${p.kind}||${String(p.name || '').toLowerCase()}||${p.lat ?? ''}||${p.lng ?? ''}`
+  );
+  const refuelsToAdd = dedupe(
+    parsed.refuels,
+    existing.refuels,
+    (r) => `${r.vehicleId}||${r.date}||${r.time || ''}||${r.odometer}||${r.liters}||${r.totalCost}`
+  );
+  const expensesToAdd = dedupe(
+    parsed.expenses,
+    existing.expenses,
+    (e) => `${e.vehicleId}||${e.type}||${e.date}||${e.odometer ?? ''}||${e.category}||${e.amount}||${String(e.vendor || '').toLowerCase()}`
+  );
+  const incomesToAdd = dedupe(
+    parsed.incomes,
+    existing.incomes,
+    (i) => `${i.vehicleId}||${i.date}||${i.platform}||${i.netAmount}||${i.trips ?? ''}||${i.hours ?? ''}`
+  );
+  const remindersToAdd = dedupe(
+    parsed.reminders,
+    existing.reminders,
+    (rm) => `${rm.vehicleId}||${String(rm.title || '').toLowerCase()}||${rm.type}||${rm.dueDate || ''}||${rm.dueOdometer ?? ''}`
+  );
+
+  if (parsed.vehicles.length > 0) await putMany('vehicles', parsed.vehicles);
+  if (placesToAdd.length > 0) await putMany('places', placesToAdd);
+  if (refuelsToAdd.length > 0) await putMany('refuels', refuelsToAdd);
+  if (expensesToAdd.length > 0) await putMany('expenses', expensesToAdd);
+  if (incomesToAdd.length > 0) await putMany('incomes', incomesToAdd);
+  if (remindersToAdd.length > 0) await putMany('reminders', remindersToAdd);
+
+  if (isReplace || !existing.settings?.activeVehicleId) {
+    const firstVeh = parsed.vehicles[0] || existing.vehicles[0];
+    if (firstVeh?.id) await saveSetting('activeVehicleId', firstVeh.id);
+  }
+  await saveSetting('isSampleData', false);
+  await saveSetting('initialized', true);
+
+  return {
+    vehicles: parsed.vehicles.length,
+    places: placesToAdd.length,
+    refuels: refuelsToAdd.length,
+    expenses: expensesToAdd.length,
+    incomes: incomesToAdd.length,
+    reminders: remindersToAdd.length,
+    totalRecords:
+      refuelsToAdd.length + expensesToAdd.length + incomesToAdd.length + remindersToAdd.length,
+    skipped,
+  };
 }
 
 export function triggerDownload(content, filename, mimeType = 'text/plain;charset=utf-8') {
