@@ -19,6 +19,7 @@ import {
   clearAllStores,
   buildBackupJson,
   restoreFromBackupJson,
+  restoreFromBackupCsv,
   exportAllToCsv,
   triggerDownload,
   uid,
@@ -650,6 +651,21 @@ export default function App() {
     }
   };
 
+  const handleRestoreCsv = async (text, mode) => {
+    try {
+      const res = await restoreFromBackupCsv(text, mode);
+      await reloadFromDb();
+      const summary =
+        res.skipped > 0
+          ? `${t('csvImportedToast')} ${res.totalRecords} (${t('csvSkippedSuffix')} ${res.skipped})`
+          : `${t('csvImportedToast')} ${res.totalRecords}`;
+      showToast(summary);
+      maybeAutoSyncCloud();
+    } catch {
+      showToast(t('csvInvalidToast'));
+    }
+  };
+
   const handleSavePlace = async (place) => {
     await putItem('places', place);
     await reloadFromDb();
@@ -1119,6 +1135,7 @@ export default function App() {
                 onExportJson={handleExportJson}
                 onRestoreJson={handleRestoreJson}
                 onExportCsv={handleExportCsv}
+                onRestoreCsv={handleRestoreCsv}
                 onLoadSample={handleLoadSample}
                 onClearAll={handleClearSampleOrAll}
               />
