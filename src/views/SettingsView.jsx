@@ -13,6 +13,7 @@ import {
   Cloud,
   Bell,
   Tags,
+  CheckCircle2,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS, getCategoryList } from '../constants';
 
@@ -31,6 +32,8 @@ export default function SettingsView({
   onOpenLocalBackup,
   onOpenCloudSync,
   onUpdateSetting,
+  pwaInstall,
+  onTriggerInstall,
 }) {
   const totalCatCount =
     getCategoryList('expense', settings.categories).length +
@@ -279,17 +282,45 @@ export default function SettingsView({
         </div>
       </section>
 
-      {/* Card 4: PWA Install Tip */}
+      {/* Card 4: PWA Install Card */}
       <section className="profile-card">
-        <div className="profile-card-header" style={{ paddingBottom: 6 }}>
-          <h2 className="profile-card-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <Smartphone size={16} />
-            <span>{t('installTipTitle')}</span>
-          </h2>
-        </div>
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '0 18px 16px', lineHeight: 1.55 }}>
-          {t('installTipSub')}
-        </div>
+        {pwaInstall?.isStandalone ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <CheckCircle2 size={18} style={{ color: 'var(--income)', flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
+                  {t('installInstalledBadge')}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
+                  {t('installInstalledSub')}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            id="settings-install-btn"
+            className="settings-install-card-btn"
+            onClick={onTriggerInstall}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
+              <Smartphone size={18} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
+                  {t('installTipTitle')}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.45 }}>
+                  {t('installBannerSub')}
+                </div>
+              </div>
+            </div>
+            <span className="btn btn-primary btn-sm" style={{ flexShrink: 0, pointerEvents: 'none', borderRadius: 10 }}>
+              {pwaInstall?.canNativePrompt ? t('installNowBtn') : t('installHowBtn')}
+            </span>
+          </button>
+        )}
       </section>
     </div>
   );
