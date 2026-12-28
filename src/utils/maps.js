@@ -134,7 +134,11 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -233,8 +237,21 @@ function dedupeAndSortStations(items, lat, lng, maxDist, limit = 15) {
   return out.sort((a, b) => a.dist - b.dist).slice(0, limit);
 }
 
+const OVERPASS_MIRROR_COOLDOWN_MS = 5 * 60 * 1000;
+const OVERPASS_TIMEOUT_MS = 5500;
+const overpassMirrorFailedAt = new Map();
+
+function shouldCooldownOverpassError(err) {
+  if (!err) return true;
+  if (err.name === 'AbortError') return true;
+  if (err.status === 429 || err.status === 504 || (err.status >= 500 && err.status < 600)) {
+    return true;
+  }
+  return err.status === undefined;
+}
+
 async function queryOverpassFuel(lat, lng, radius) {
-  const query = `[out:json][timeout:10];(node["amenity"="fuel"](around:${radius},${lat},${lng});way["amenity"="fuel"](around:${radius},${lat},${lng});relation["amenity"="fuel"](around:${radius},${lat},${lng}););out center tags 40;`;
+  const query = `[out:json][timeout:6];(node["amenity"="fuel"](around:${radius},${lat},${lng});way["amenity"="fuel"](around:${radius},${lat},${lng}););out center tags 40;`;
   const body = `data=${encodeURIComponent(query)}`;
   const mirrors = [
     'https://overpass-api.de/api/interpreter',
@@ -242,6 +259,10 @@ async function queryOverpassFuel(lat, lng, radius) {
   ];
   let anyResponded = false;
   for (const endpoint of mirrors) {
+    const failedAt = overpassMirrorFailedAt.get(endpoint);
+    if (failedAt && Date.now() - failedAt < OVERPASS_MIRROR_COOLDOWN_MS) {
+      continue;
+    }
     try {
       const data = await fetchWithTimeout(
         endpoint,
@@ -250,9 +271,10 @@ async function queryOverpassFuel(lat, lng, radius) {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body,
         },
-        7500
+        OVERPASS_TIMEOUT_MS
       );
       if (Array.isArray(data?.elements)) {
+        overpassMirrorFailedAt.delete(endpoint);
         anyResponded = true;
         const parsed = [];
         for (const el of data.elements) {
@@ -281,8 +303,13 @@ async function queryOverpassFuel(lat, lng, radius) {
           });
         }
         if (parsed.length > 0) return { stations: parsed, ok: true, source: 'Overpass' };
+      } else {
+        overpassMirrorFailedAt.set(endpoint, Date.now());
       }
-    } catch {
+    } catch (err) {
+      if (shouldCooldownOverpassError(err)) {
+        overpassMirrorFailedAt.set(endpoint, Date.now());
+      }
       // try next mirror
     }
   }

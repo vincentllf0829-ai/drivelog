@@ -16,11 +16,11 @@ import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
   distanceMeters,
-  findNearbyFuelStations,
   formatDistance,
   formatStationDisplayName,
   hasCoords,
   reverseGeocode,
+  scanNearbyFuelStationsWithMeta,
 } from '../utils/maps';
 import LocationField from './LocationField';
 import StationLogo from './StationLogo';
@@ -33,6 +33,13 @@ import TimePickerField from './TimePickerField';
 import DurationPickerField from './DurationPickerField';
 
 const MapPickerModal = lazy(() => import('./MapPickerModal'));
+
+const AUTO_LOCATE_CACHE_TTL_MS = 5 * 60 * 1000;
+const AUTO_LOCATE_CACHE_RADIUS_M = 100;
+const autoLocateCache = {
+  strict: null,
+  wide: null,
+};
 
 function findLatestRefuel(list = [], fuelTypeFilter = null) {
   const candidates = fuelTypeFilter
@@ -114,11 +121,26 @@ export default function RecordFormModal({
   const [stationPickerOpen, setStationPickerOpen] = useState(false);
   const [autoLocateState, setAutoLocateState] = useState({ status: 'idle', detail: '' });
 
-  // Detect gas station within 100m
+  const isMountedRef = useRef(true);
+  const locatingRef = useRef(false);
+  const autoLocateTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Detect gas station within 100m (with duplicate-request lock and 5-min / 100m memory cache)
   const detectStationWithin100m = async (strict100m = true) => {
+    if (locatingRef.current) return;
+    locatingRef.current = true;
     setAutoLocateState({ status: 'locating', detail: '' });
     try {
       const pos = await detectCurrentPosition(7000);
+      if (!isMountedRef.current) return;
+
       const savedStations = places.filter((p) => p.kind === 'station' && hasCoords(p));
       const savedNearby = savedStations
         .map((p) => ({
@@ -142,11 +164,35 @@ export default function RecordFormModal({
         return;
       }
 
-      const [rawOsm, addr] = await Promise.all([
-        findNearbyFuelStations(pos.lat, pos.lng, strict100m ? 250 : 2500),
+      const cacheKey = strict100m ? 'strict' : 'wide';
+      const cached = autoLocateCache[cacheKey];
+      const now = Date.now();
+      if (
+        cached &&
+        cached.lang === lang &&
+        now - cached.timestamp <= AUTO_LOCATE_CACHE_TTL_MS &&
+        distanceMeters(pos.lat, pos.lng, cached.lat, cached.lng) <= AUTO_LOCATE_CACHE_RADIUS_M
+      ) {
+        if (cached.status === 'found' && cached.station) {
+          const liveDist = distanceMeters(pos.lat, pos.lng, cached.station.lat, cached.station.lng);
+          setStation(cached.station.name);
+          setStationAddress(cached.station.address);
+          setLat(cached.station.lat);
+          setLng(cached.station.lng);
+          setAutoLocateState({ status: 'found', detail: formatDistance(liveDist) });
+        } else {
+          setAutoLocateState({ status: 'none', detail: '' });
+        }
+        return;
+      }
+
+      const [scanRes, addr] = await Promise.all([
+        scanNearbyFuelStationsWithMeta(pos.lat, pos.lng, strict100m ? 250 : 2500, lang),
         reverseGeocode(pos.lat, pos.lng, lang),
       ]);
+      if (!isMountedRef.current) return;
 
+      const rawOsm = scanRes?.stations || [];
       const osmInRange = rawOsm
         .filter((st) => st.dist <= radius)
         .map((st) => {
@@ -163,16 +209,38 @@ export default function RecordFormModal({
 
       if (osmInRange.length > 0) {
         const best = osmInRange[0];
+        autoLocateCache[cacheKey] = {
+          lat: pos.lat,
+          lng: pos.lng,
+          lang,
+          timestamp: Date.now(),
+          status: 'found',
+          station: best,
+        };
         setStation(best.name);
         setStationAddress(best.address);
         setLat(best.lat);
         setLng(best.lng);
         setAutoLocateState({ status: 'found', detail: formatDistance(best.dist) });
       } else {
+        if (scanRes?.anyOk) {
+          autoLocateCache[cacheKey] = {
+            lat: pos.lat,
+            lng: pos.lng,
+            lang,
+            timestamp: Date.now(),
+            status: 'none',
+            station: null,
+          };
+        }
         setAutoLocateState({ status: 'none', detail: '' });
       }
     } catch {
-      setAutoLocateState({ status: 'none', detail: '' });
+      if (isMountedRef.current) {
+        setAutoLocateState({ status: 'none', detail: '' });
+      }
+    } finally {
+      locatingRef.current = false;
     }
   };
 
@@ -181,7 +249,9 @@ export default function RecordFormModal({
     if (recordType !== 'refuel' || isEdit || initialRecord?.station) return undefined;
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) detectStationWithin100m(true);
+      if (cancelled || autoLocateTriggeredRef.current) return;
+      autoLocateTriggeredRef.current = true;
+      detectStationWithin100m(true);
     });
     return () => {
       cancelled = true;
