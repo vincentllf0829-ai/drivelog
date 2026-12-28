@@ -48,6 +48,8 @@ import SettingsView from './views/SettingsView';
 import QuickAddSheet from './components/QuickAddSheet';
 import VehicleModal from './components/VehicleModal';
 import RemindersPopover from './components/RemindersPopover';
+import { InstallFloatingBanner, InstallGuideModal } from './components/InstallPrompt';
+import { usePwaInstall } from './hooks/usePwaInstall';
 
 const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
 const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
@@ -87,10 +89,25 @@ export default function App() {
   const [logFilter, setLogFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const pwaInstall = usePwaInstall();
 
   const lang = settings.lang || 'zh';
   const t = useMemo(() => createT(lang), [lang]);
+
+  const handleTriggerInstall = useCallback(async () => {
+    if (pwaInstall.canNativePrompt) {
+      const outcome = await pwaInstall.promptInstall();
+      if (outcome === 'accepted') {
+        setInstallGuideOpen(false);
+      } else if (outcome === 'unavailable') {
+        setInstallGuideOpen(true);
+      }
+      return;
+    }
+    setInstallGuideOpen(true);
+  }, [pwaInstall]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -1136,6 +1153,8 @@ export default function App() {
                 cloudConfig={settings.cloudConfig}
                 onOpenCloudSync={() => navigateTab('cloud_sync')}
                 onUpdateSetting={handleUpdateSetting}
+                pwaInstall={pwaInstall}
+                onTriggerInstall={handleTriggerInstall}
               />
             )}
           </>
@@ -1255,6 +1274,36 @@ export default function App() {
           onSave={handleSaveVehicle}
           onDelete={handleDeleteVehicle}
           onClose={() => setVehicleModal(null)}
+        />
+      )}
+
+      {tab === 'home' &&
+        pwaInstall.showBanner &&
+        !quickAddOpen &&
+        !formState &&
+        !vehicleModal &&
+        !placeFormModal &&
+        !remindersOpen &&
+        !installGuideOpen && (
+          <InstallFloatingBanner
+            logoSrc={appLogoSrc}
+            canNativePrompt={pwaInstall.canNativePrompt}
+            t={t}
+            onAction={handleTriggerInstall}
+            onDismiss={pwaInstall.dismissBanner}
+          />
+        )}
+
+      {installGuideOpen && (
+        <InstallGuideModal
+          logoSrc={appLogoSrc}
+          canNativePrompt={pwaInstall.canNativePrompt}
+          isIos={pwaInstall.isIos}
+          isIosSafari={pwaInstall.isIosSafari}
+          isInAppBrowser={pwaInstall.isInAppBrowser}
+          t={t}
+          onNativeInstall={handleTriggerInstall}
+          onClose={() => setInstallGuideOpen(false)}
         />
       )}
 
