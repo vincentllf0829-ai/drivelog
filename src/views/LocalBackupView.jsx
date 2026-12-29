@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   ChevronLeft,
+  ChevronDown,
   Database,
   Upload,
   Download,
@@ -11,6 +12,11 @@ import {
   Car,
   FileText,
   Image as ImageIcon,
+  Fuel,
+  TrendingUp,
+  Wrench,
+  Receipt,
+  Bell,
 } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -26,11 +32,21 @@ export default function LocalBackupView({
   onClearAll,
 }) {
   const [includePhotos, setIncludePhotos] = useState(true);
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const [restorePayload, setRestorePayload] = useState(null); // { kind: 'json' | 'csv', text }
   const [pendingCsvReplace, setPendingCsvReplace] = useState(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const restoreRef = useRef(null);
   const csvRestoreRef = useRef(null);
+
+  const bd = counts.breakdown || {};
+  const breakdownItems = [
+    { key: 'refuels', label: t('typeRefuel'), value: bd.refuels ?? 0, Icon: Fuel, color: 'var(--fuel)' },
+    { key: 'incomes', label: t('typeIncome'), value: bd.incomes ?? 0, Icon: TrendingUp, color: 'var(--income)' },
+    { key: 'services', label: t('typeService'), value: bd.services ?? 0, Icon: Wrench, color: 'var(--accent)' },
+    { key: 'expenses', label: t('typeExpense'), value: bd.expenses ?? 0, Icon: Receipt, color: 'var(--expense)' },
+    { key: 'reminders', label: t('navReminders'), value: bd.reminders ?? 0, Icon: Bell, color: 'var(--warn)' },
+  ];
 
   const handleRestoreFile = async (e) => {
     const file = e.target.files?.[0];
@@ -69,32 +85,118 @@ export default function LocalBackupView({
         </h1>
       </div>
 
-      {/* Data summary stats */}
-      <div
-        className="card"
-        style={{
-          padding: '14px 16px',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: 10,
-          textAlign: 'center',
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <Car size={17} color="var(--accent)" />
-          <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.vehicles ?? 0}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('vehicles')}</div>
+      {/* Data summary stats (middle Records cell toggles type breakdown) */}
+      <div className="card" style={{ padding: '14px 16px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: 10,
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <Car size={17} color="var(--accent)" />
+            <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.vehicles ?? 0}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('vehicles')}</div>
+          </div>
+          <button
+            type="button"
+            id="local-backup-records-toggle"
+            aria-expanded={showBreakdown}
+            onClick={() => setShowBreakdown((v) => !v)}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 4,
+              background: showBreakdown ? 'var(--accent-soft)' : 'transparent',
+              border: showBreakdown ? '1px solid color-mix(in srgb, var(--accent) 26%, transparent)' : '1px solid transparent',
+              borderRadius: 12,
+              padding: '6px 4px',
+              margin: '-6px -4px',
+              cursor: 'pointer',
+              color: 'inherit',
+              font: 'inherit',
+              transition: 'background 0.18s ease, border-color 0.18s ease',
+            }}
+          >
+            <FileText size={17} color="var(--accent)" />
+            <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.records ?? 0}</div>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 2,
+                fontSize: 11.5,
+                color: showBreakdown ? 'var(--accent)' : 'var(--text-muted)',
+                fontWeight: showBreakdown ? 700 : 500,
+              }}
+            >
+              <span>{t('navLog')}</span>
+              <ChevronDown
+                size={13}
+                style={{
+                  transform: showBreakdown ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.2s ease',
+                }}
+              />
+            </div>
+          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <ImageIcon size={17} color="var(--accent)" />
+            <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.receipts ?? 0}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('receipts')}</div>
+          </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <FileText size={17} color="var(--accent)" />
-          <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.records ?? 0}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('navLog')}</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <ImageIcon size={17} color="var(--accent)" />
-          <div className="num" style={{ fontSize: 18, fontWeight: 800 }}>{counts.receipts ?? 0}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t('receipts')}</div>
-        </div>
+
+        {showBreakdown && (
+          <div
+            id="local-backup-records-breakdown"
+            style={{
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: 8,
+            }}
+          >
+            {breakdownItems.map(({ key, label, value, Icon, color }) => (
+              <div
+                key={key}
+                style={{
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 11,
+                  padding: '8px 6px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 3,
+                  minWidth: 0,
+                }}
+              >
+                <Icon size={14} style={{ color, flexShrink: 0 }} />
+                <div className="num" style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.2 }}>
+                  {value}
+                </div>
+                <div
+                  style={{
+                    fontSize: 10.5,
+                    color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {label}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Backup & Restore Card */}
