@@ -13,7 +13,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal, X, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   DEFAULT_FILTER_STATE,
   formatMoney,
@@ -74,6 +74,17 @@ export default function AnalyticsView({
 }) {
   const [localFilter, setLocalFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [showAllStations, setShowAllStations] = useState(false);
+  const [expandedStationKeys, setExpandedStationKeys] = useState(() => new Set());
+
+  const toggleStationKey = (key) => {
+    setExpandedStationKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const filterState = filterStateProp || localFilter;
   const setFilterState = onChangeFilterState || setLocalFilter;
@@ -313,16 +324,17 @@ export default function AnalyticsView({
     return Array.from(map.values()).sort((a, b) => b.net - a.net);
   }, [fIncomes, lang, settings.categories]);
 
-  // Station stats (merged by brand, split by fuel grade)
+  // Station stats (merged by brand, split by fuel grade, with sub-station drilldown)
   const stationStats = useMemo(() => {
     const map = new Map();
+    const unknownLabel = lang === 'en' ? 'Unknown' : lang === 'ms' ? 'Tidak diketahui' : '未填写';
     fRefuels.forEach((r) => {
       const rawName = (r.station || '').trim();
       const detected = rawName ? detectStationBrand(rawName) : null;
-      const splitBrand = rawName ? splitStationBrandAndArea(rawName).brand : '';
+      const splitParts = rawName ? splitStationBrandAndArea(rawName) : { brand: '', area: '' };
       const brand = detected
         ? detected.name
-        : splitBrand || rawName || (lang === 'en' ? 'Unknown' : lang === 'ms' ? 'Tidak diketahui' : '未填写');
+        : splitParts.brand || rawName || unknownLabel;
       const fuelType = String(r.fuelType || 'Other').trim();
       const key = `${brand.toLowerCase()}__${fuelType.toLowerCase()}`;
       if (!map.has(key)) {
@@ -334,14 +346,41 @@ export default function AnalyticsView({
           spend: 0,
           liters: 0,
           count: 0,
+          subMap: new Map(),
         });
       }
       const s = map.get(key);
-      s.spend += Number(r.totalCost) || 0;
-      s.liters += Number(r.liters) || 0;
+      const cost = Number(r.totalCost) || 0;
+      const liters = Number(r.liters) || 0;
+      s.spend += cost;
+      s.liters += liters;
       s.count += 1;
+
+      const subLabel = rawName
+        ? (splitParts.area || rawName)
+        : unknownLabel;
+      const subKey = subLabel.toLowerCase();
+      if (!s.subMap.has(subKey)) {
+        s.subMap.set(subKey, {
+          key: subKey,
+          name: subLabel,
+          rawName: rawName || unknownLabel,
+          spend: 0,
+          liters: 0,
+          count: 0,
+        });
+      }
+      const sub = s.subMap.get(subKey);
+      sub.spend += cost;
+      sub.liters += liters;
+      sub.count += 1;
     });
-    return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
+    return Array.from(map.values())
+      .map(({ subMap, ...rest }) => ({
+        ...rest,
+        subStations: Array.from(subMap.values()).sort((a, b) => b.spend - a.spend),
+      }))
+      .sort((a, b) => b.spend - a.spend);
   }, [fRefuels, lang]);
 
   const periodLabels = {
@@ -720,9 +759,14 @@ export default function AnalyticsView({
           )}
         </div>
 
-        <div className="card">
+        <div className="card" id="stats-stations-card">
           <div className="card-header">
             <h2 className="card-title">{t('stationStats')}</h2>
+            {stationStats.length > 0 && (
+              <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                {stationStats.length}
+              </span>
+            )}
           </div>
           {stationStats.length === 0 ? (
             <div className="empty-state" style={{ padding: 20 }}>
@@ -730,49 +774,181 @@ export default function AnalyticsView({
             </div>
           ) : (
             <div>
-              {stationStats.map((s) => {
+              {(showAllStations ? stationStats : stationStats.slice(0, 3)).map((s) => {
                 const pct = summary.fuelSpend > 0 ? (s.spend / summary.fuelSpend) * 100 : 0;
                 const isEv = s.fuelType.toUpperCase() === 'EV';
                 const unit = isEv ? 'kWh' : 'L';
                 const fuelCls = getFuelTagClass(s.fuelType);
+                const isExpanded = expandedStationKeys.has(s.key);
+                const hasSubs = s.subStations && s.subStations.length > 0;
                 return (
-                  <div key={s.key} style={{ marginBottom: 14 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                        <StationLogo name={s.brand} size={34} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.brand}</span>
-                            <span className={`tag fuel compact-tag ${fuelCls}`.trim()}>
-                              {s.fuelType}
-                            </span>
+                  <div key={s.key} style={{ marginBottom: 12 }}>
+                    <button
+                      type="button"
+                      className="station-expand-row"
+                      aria-expanded={isExpanded}
+                      onClick={() => hasSubs && toggleStationKey(s.key)}
+                      style={{
+                        width: '100%',
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '4px 2px',
+                        cursor: hasSubs ? 'pointer' : 'default',
+                        color: 'inherit',
+                        font: 'inherit',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                          <StationLogo name={s.brand} size={34} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 700, fontSize: 13.5 }}>{s.brand}</span>
+                              <span className={`tag fuel compact-tag ${fuelCls}`.trim()}>
+                                {s.fuelType}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }} className="num">
+                              {s.count}x · {s.liters.toFixed(1)} {unit}
+                              {s.subStations.length > 1 ? ` · ${s.subStations.length} ${t('stationSubBranches')}` : ''}
+                            </div>
                           </div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }} className="num">
-                            {s.count}x · {s.liters.toFixed(1)} {unit}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                          <div style={{ textAlign: 'right' }} className="num">
+                            <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                              {formatMoney(s.spend, currency)}{' '}
+                              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                                ({pct.toFixed(0)}%)
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {s.liters > 0 ? `${formatMoney(s.spend / s.liters, currency, 2)}/${unit}` : ''}
+                            </div>
                           </div>
+                          {hasSubs && (
+                            <ChevronDown
+                              size={16}
+                              style={{
+                                color: 'var(--text-muted)',
+                                flexShrink: 0,
+                                transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                                transition: 'transform 0.2s ease',
+                              }}
+                            />
+                          )}
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }} className="num">
-                        <div style={{ fontWeight: 700, fontSize: 13.5 }}>
-                          {formatMoney(s.spend, currency)}{' '}
-                          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
-                            ({pct.toFixed(0)}%)
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                          {s.liters > 0 ? `${formatMoney(s.spend / s.liters, currency, 2)}/${unit}` : ''}
-                        </div>
+                      <div className="progress-track" style={{ marginTop: 7 }}>
+                        <div
+                          className="progress-fill"
+                          style={{ width: `${Math.min(100, pct)}%`, background: s.color || 'var(--accent)' }}
+                        />
                       </div>
-                    </div>
-                    <div className="progress-track" style={{ marginTop: 7 }}>
+                    </button>
+
+                    {isExpanded && hasSubs && (
                       <div
-                        className="progress-fill"
-                        style={{ width: `${Math.min(100, pct)}%`, background: s.color || 'var(--accent)' }}
-                      />
-                    </div>
+                        style={{
+                          marginTop: 6,
+                          marginLeft: 12,
+                          paddingLeft: 12,
+                          borderLeft: '2px solid var(--border)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        {s.subStations.map((sub) => {
+                          const subPct = s.spend > 0 ? (sub.spend / s.spend) * 100 : 0;
+                          return (
+                            <div
+                              key={sub.key}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 10,
+                                background: 'var(--surface-2)',
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div
+                                  style={{
+                                    fontSize: 12.5,
+                                    fontWeight: 600,
+                                    color: 'var(--text)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {sub.name}
+                                </div>
+                                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }} className="num">
+                                  {sub.count}x · {sub.liters.toFixed(1)} {unit}
+                                </div>
+                              </div>
+                              <div style={{ textAlign: 'right', flexShrink: 0 }} className="num">
+                                <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+                                  {formatMoney(sub.spend, currency)}{' '}
+                                  <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                                    ({subPct.toFixed(0)}%)
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                  {sub.liters > 0 ? `${formatMoney(sub.spend / sub.liters, currency, 2)}/${unit}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
+
+              {stationStats.length > 3 && (
+                <button
+                  type="button"
+                  id="stats-stations-toggle-btn"
+                  onClick={() => setShowAllStations((v) => !v)}
+                  style={{
+                    width: '100%',
+                    marginTop: 4,
+                    padding: '9px 12px',
+                    borderRadius: 11,
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-2)',
+                    color: 'var(--text-secondary, var(--text-muted))',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showAllStations ? (
+                    <>
+                      <span>{t('collapseCategories')}</span>
+                      <ChevronUp size={15} />
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {t('showAllStations')} ({stationStats.length})
+                      </span>
+                      <ChevronDown size={15} />
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Car,
   Fuel,
@@ -14,8 +15,14 @@ import {
   Bell,
   Tags,
   CheckCircle2,
+  Info,
+  Database,
+  RefreshCw,
 } from 'lucide-react';
 import { CURRENCIES, CONSUMPTION_UNITS, getCategoryList } from '../constants';
+
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+const APP_CACHE_NAME = typeof __APP_CACHE_NAME__ !== 'undefined' ? __APP_CACHE_NAME__ : 'dev';
 
 export default function SettingsView({
   vehicles,
@@ -35,10 +42,39 @@ export default function SettingsView({
   pwaInstall,
   onTriggerInstall,
 }) {
+  const [updateStatus, setUpdateStatus] = useState('idle'); // idle | checking | latest | ready | unsupported
   const totalCatCount =
     getCategoryList('expense', settings.categories).length +
     getCategoryList('service', settings.categories).length +
     getCategoryList('income', settings.categories).length;
+
+  const handleCheckUpdate = async () => {
+    if (updateStatus === 'ready') {
+      window.location.reload();
+      return;
+    }
+    if (updateStatus === 'checking') return;
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      setUpdateStatus('unsupported');
+      return;
+    }
+    setUpdateStatus('checking');
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        setUpdateStatus('unsupported');
+        return;
+      }
+      await reg.update();
+      if (reg.waiting || reg.installing) {
+        setUpdateStatus('ready');
+      } else {
+        setUpdateStatus('latest');
+      }
+    } catch {
+      setUpdateStatus('unsupported');
+    }
+  };
 
   return (
     <div className="page-content">
@@ -321,6 +357,84 @@ export default function SettingsView({
             </span>
           </button>
         )}
+      </section>
+
+      {/* Card 5: About & Version */}
+      <section className="profile-card" id="settings-about-card">
+        <div className="profile-card-header">
+          <h2 className="profile-card-title">{t('aboutTitle')}</h2>
+        </div>
+
+        <div className="profile-row-list">
+          <div className="profile-row static">
+            <span className="profile-row-left">
+              <Info size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('appVersionLabel')}</span>
+            </span>
+            <span className="profile-row-right">
+              <span className="tag accent num" id="settings-app-version" style={{ fontWeight: 700 }}>
+                {APP_VERSION}
+              </span>
+            </span>
+          </div>
+
+          <div className="profile-row static">
+            <span className="profile-row-left">
+              <Database size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <span className="profile-row-title">{t('cacheVersionLabel')}</span>
+            </span>
+            <span className="profile-row-right">
+              <span
+                className="profile-row-count num"
+                style={{ fontSize: 11.5, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+              >
+                {APP_CACHE_NAME}
+              </span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="profile-row"
+            id="settings-check-update-btn"
+            onClick={handleCheckUpdate}
+          >
+            <span className="profile-row-left">
+              <RefreshCw
+                size={20}
+                strokeWidth={1.85}
+                className="profile-row-icon"
+                style={
+                  updateStatus === 'checking'
+                    ? { animation: 'spin 0.9s linear infinite' }
+                    : updateStatus === 'ready'
+                      ? { color: 'var(--accent)' }
+                      : undefined
+                }
+              />
+              <span
+                className="profile-row-title"
+                style={updateStatus === 'ready' ? { color: 'var(--accent)', fontWeight: 700 } : undefined}
+              >
+                {updateStatus === 'ready' ? t('updateFoundReload') : t('checkUpdateBtn')}
+              </span>
+            </span>
+            <span className="profile-row-right">
+              {updateStatus === 'checking' && (
+                <span className="profile-row-count" style={{ fontSize: 11.5 }}>{t('updateChecking')}</span>
+              )}
+              {updateStatus === 'latest' && (
+                <span className="profile-row-count" style={{ fontSize: 11.5, color: 'var(--income)' }}>
+                  {t('updateUpToDate')}
+                </span>
+              )}
+              {updateStatus === 'unsupported' && (
+                <span className="profile-row-count" style={{ fontSize: 11.5 }}>{t('updateUnsupported')}</span>
+              )}
+              {updateStatus === 'idle' && <ChevronRight size={18} className="profile-row-chevron" />}
+            </span>
+          </button>
+        </div>
       </section>
     </div>
   );

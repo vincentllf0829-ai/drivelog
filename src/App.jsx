@@ -1129,6 +1129,13 @@ export default function App() {
                   vehicles: vehicles.length,
                   records: totalRecordCount,
                   receipts: receipts.length,
+                  breakdown: {
+                    refuels: refuels.length,
+                    incomes: incomes.length,
+                    services: expenses.filter((e) => e.type === 'service').length,
+                    expenses: expenses.filter((e) => e.type !== 'service').length,
+                    reminders: reminders.length,
+                  },
                 }}
                 t={t}
                 onBack={() => navigateTab('settings')}

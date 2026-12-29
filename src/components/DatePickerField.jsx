@@ -9,6 +9,16 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MS_MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const ZH_WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MS_WEEKDAYS = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+
+function getWeekdayLabel(y, mo, d, lang = 'zh') {
+  const dow = new Date(y, mo, d).getDay();
+  if (lang === 'en') return EN_WEEKDAYS[dow];
+  if (lang === 'ms') return MS_WEEKDAYS[dow];
+  return ZH_WEEKDAYS[dow];
+}
 
 function getDaysInMonth(y, mo) {
   return new Date(y, mo + 1, 0).getDate();
@@ -215,7 +225,7 @@ export default function DatePickerField({
 
   const displayStr = formatDisplayDate(value, lang);
   const ph = placeholder || tr('选择日期', 'Select date', 'Pilih tarikh');
-  const previewStr = formatDisplayDate(toIsoDate(draftY, draftM, safeDay), lang);
+  const previewStr = `${formatDisplayDate(toIsoDate(draftY, draftM, safeDay), lang)} · ${getWeekdayLabel(draftY, draftM, safeDay, lang)}`;
 
   return (
     <>
@@ -324,7 +334,8 @@ export default function DatePickerField({
                     className={`tp-wheel-item num ${safeDay === d ? 'active' : ''}`}
                     onClick={() => pickDay(d)}
                   >
-                    {String(d).padStart(2, '0')}
+                    <span>{String(d).padStart(2, '0')}</span>
+                    <span className="dp-wheel-weekday">{getWeekdayLabel(draftY, draftM, d, lang)}</span>
                   </button>
                 ))}
                 <div className="tp-wheel-spacer" />
