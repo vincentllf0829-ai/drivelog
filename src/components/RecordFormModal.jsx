@@ -3,8 +3,10 @@ import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, Ma
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
+  EXPENSE_CATEGORIES,
   FUEL_TYPES,
   REMINDER_TYPES,
+  SERVICE_CATEGORIES,
   getCategoryList,
   getCategoryMeta,
   getOtherCategoryId,
@@ -31,8 +33,13 @@ import ConfirmDialog from './ConfirmDialog';
 import DatePickerField from './DatePickerField';
 import TimePickerField from './TimePickerField';
 import DurationPickerField from './DurationPickerField';
+import CategoryPickerSheet from './CategoryPickerSheet';
 
 const MapPickerModal = lazy(() => import('./MapPickerModal'));
+
+const COMMON_PILL_LIMIT = 8;
+const BUILTIN_EXPENSE_IDS = new Set(EXPENSE_CATEGORIES.map((c) => c.id));
+const BUILTIN_SERVICE_IDS = new Set(SERVICE_CATEGORIES.map((c) => c.id));
 
 const AUTO_LOCATE_CACHE_TTL_MS = 5 * 60 * 1000;
 const AUTO_LOCATE_CACHE_RADIUS_M = 100;
@@ -311,6 +318,31 @@ export default function RecordFormModal({
   const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
 
   // Service fields (multi-category + multiple custom items combined into ONE record)
+  const expenseCategories = useMemo(
+    () => getCategoryList('expense', customCategories),
+    [customCategories]
+  );
+  const otherExpenseId = getOtherCategoryId('expense');
+  const regularExpenseCategories = useMemo(
+    () => expenseCategories.filter((c) => c.id !== otherExpenseId),
+    [expenseCategories, otherExpenseId]
+  );
+  const visibleExpenseCategories = useMemo(() => {
+    const head = regularExpenseCategories.slice(0, COMMON_PILL_LIMIT);
+    const headIds = new Set(head.map((c) => c.id));
+    if (category && category !== otherExpenseId && !headIds.has(category)) {
+      const activeExtra = regularExpenseCategories.find((c) => c.id === category);
+      if (activeExtra) return [...head, activeExtra];
+    }
+    return head;
+  }, [regularExpenseCategories, category, otherExpenseId]);
+  const expenseHiddenCount = Math.max(
+    0,
+    regularExpenseCategories.length - visibleExpenseCategories.length
+  );
+  const [expensePickerOpen, setExpensePickerOpen] = useState(false);
+  const [saveExpenseCustomToCat, setSaveExpenseCustomToCat] = useState(true);
+
   const serviceCategories = useMemo(
     () => getCategoryList('service', customCategories),
     [customCategories]
@@ -372,6 +404,7 @@ export default function RecordFormModal({
           key: `sci-init-${idx}`,
           label: it.label || '',
           amount: String(it.amount),
+          saveToCat: true,
         }));
     }
     if (initialRecord.category === otherServiceId && Number(initialRecord.amount) > 0) {
@@ -380,6 +413,7 @@ export default function RecordFormModal({
           key: 'sci-init-0',
           label: initialRecord.customLabel || '',
           amount: String(initialRecord.amount),
+          saveToCat: true,
         },
       ];
     }
@@ -399,7 +433,10 @@ export default function RecordFormModal({
   };
 
   const addServiceCustomItem = () => {
-    setServiceCustomItems((prev) => [...prev, { key: uid('sci'), label: '', amount: '' }]);
+    setServiceCustomItems((prev) => [
+      ...prev,
+      { key: uid('sci'), label: '', amount: '', saveToCat: true },
+    ]);
     clearErrors('serviceAny');
   };
 
@@ -449,64 +486,19 @@ export default function RecordFormModal({
     return { filled, totalAmount };
   }, [selectedServiceIds, serviceAmounts, serviceCustomItems, lang, customCategories, otherServiceId]);
 
-  const [serviceCatsExpanded, setServiceCatsExpanded] = useState(false);
-  const servicePillGridRef = useRef(null);
-  const serviceAutoExpandedRef = useRef(false);
-  const initialSelectedServiceIdsRef = useRef(selectedServiceIds);
-  const [servicePillCollapse, setServicePillCollapse] = useState({ maxHeight: null, hiddenCount: 0 });
-
-  useEffect(() => {
-    if (recordType !== 'service') return;
-    const grid = servicePillGridRef.current;
-    if (!grid) return;
-
-    const measure = () => {
-      const buttons = Array.from(grid.querySelectorAll('button[data-cat-id]'));
-      if (buttons.length === 0) {
-        setServicePillCollapse({ maxHeight: null, hiddenCount: 0 });
-        return;
-      }
-      const rowTops = [];
-      let hidden = 0;
-      let thirdRowBottom = null;
-      let hasHiddenSelected = false;
-
-      buttons.forEach((btn) => {
-        const top = btn.offsetTop;
-        let rowIdx = rowTops.findIndex((rt) => Math.abs(rt - top) <= 6);
-        if (rowIdx === -1) {
-          rowTops.push(top);
-          rowTops.sort((a, b) => a - b);
-          rowIdx = rowTops.findIndex((rt) => Math.abs(rt - top) <= 6);
-        }
-        if (rowIdx === 2) {
-          const bottom = top + btn.offsetHeight;
-          if (thirdRowBottom === null || bottom > thirdRowBottom) thirdRowBottom = bottom;
-        }
-        if (rowIdx >= 3) {
-          hidden += 1;
-          const id = btn.getAttribute('data-cat-id');
-          if (id && initialSelectedServiceIdsRef.current.includes(id)) {
-            hasHiddenSelected = true;
-          }
-        }
-      });
-
-      if (hidden > 0 && thirdRowBottom !== null) {
-        setServicePillCollapse({ maxHeight: thirdRowBottom + 2, hiddenCount: hidden });
-        if (hasHiddenSelected && !serviceAutoExpandedRef.current) {
-          serviceAutoExpandedRef.current = true;
-          setServiceCatsExpanded(true);
-        }
-      } else {
-        setServicePillCollapse({ maxHeight: null, hiddenCount: 0 });
-      }
-    };
-
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [recordType, regularServiceCategories, lang]);
+  const visibleServiceCategories = useMemo(() => {
+    const head = regularServiceCategories.slice(0, COMMON_PILL_LIMIT);
+    const headIds = new Set(head.map((c) => c.id));
+    const extras = regularServiceCategories.filter(
+      (c) => selectedServiceIds.includes(c.id) && !headIds.has(c.id)
+    );
+    return [...head, ...extras];
+  }, [regularServiceCategories, selectedServiceIds]);
+  const serviceHiddenCount = Math.max(
+    0,
+    regularServiceCategories.length - visibleServiceCategories.length
+  );
+  const [servicePickerOpen, setServicePickerOpen] = useState(false);
 
   // Income fields (multi-platform combined into ONE record)
   const incomePlatforms = useMemo(
@@ -1253,7 +1245,19 @@ export default function RecordFormModal({
       };
     }
 
-    onSave(recordType, record, { newReceipts, removedReceiptIds });
+    let customCategoryLabels = null;
+    if (recordType === 'expense') {
+      customCategoryLabels =
+        category === otherExpenseId && saveExpenseCustomToCat && customLabel.trim()
+          ? [customLabel.trim()]
+          : [];
+    } else if (recordType === 'service') {
+      customCategoryLabels = serviceCustomItems
+        .filter((it) => it.saveToCat !== false && (parseFloat(it.amount) || 0) > 0 && it.label.trim())
+        .map((it) => it.label.trim());
+    }
+
+    onSave(recordType, record, { newReceipts, removedReceiptIds, customCategoryLabels });
   };
 
   const errorList = Object.values(errors);
@@ -1717,9 +1721,22 @@ export default function RecordFormModal({
           {recordType === 'expense' && (
             <>
               <div className="field">
-                <label className="field-label">{t('category')}</label>
-                <div className="pill-grid">
-                  {getCategoryList('expense', customCategories).map((c) => (
+                <div className="cat-field-header">
+                  <label className="field-label">{t('category')}</label>
+                  {regularExpenseCategories.length > COMMON_PILL_LIMIT && (
+                    <button
+                      type="button"
+                      id="expense-cats-all-btn"
+                      className="cat-all-trigger"
+                      onClick={() => setExpensePickerOpen(true)}
+                    >
+                      <span>{t('catAllBtn')} ({regularExpenseCategories.length})</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
+                <div className="pill-grid" id="expense-category-pills">
+                  {visibleExpenseCategories.map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -1730,9 +1747,30 @@ export default function RecordFormModal({
                     </button>
                   ))}
                 </div>
+                <div className="service-pill-actions-row">
+                  <button
+                    type="button"
+                    id="expense-pill-other_expense"
+                    className={`choice-pill ${category === otherExpenseId ? 'active' : ''}`}
+                    onClick={() => setCategory(otherExpenseId)}
+                  >
+                    + {getCategoryMeta(otherExpenseId, 'expense', lang, customCategories, '').label}
+                  </button>
+                  {expenseHiddenCount > 0 && (
+                    <button
+                      type="button"
+                      id="expense-cats-more-btn"
+                      className="cat-pill-more-btn"
+                      onClick={() => setExpensePickerOpen(true)}
+                    >
+                      <span>+ {t('catMoreBtn')} ({expenseHiddenCount})</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {category === getOtherCategoryId('expense') && (
+              {category === otherExpenseId && (
                 <div className="field">
                   <label className="field-label">{t('customOtherName')}</label>
                   <input
@@ -1742,6 +1780,18 @@ export default function RecordFormModal({
                     onChange={(e) => setCustomLabel(e.target.value)}
                     placeholder={t('customOtherNamePh')}
                   />
+                  <label
+                    className={`save-to-cat-toggle ${saveExpenseCustomToCat ? 'active' : ''}`}
+                    style={{ marginTop: 6 }}
+                  >
+                    <input
+                      type="checkbox"
+                      id="expense-save-to-cat-checkbox"
+                      checked={saveExpenseCustomToCat}
+                      onChange={(e) => setSaveExpenseCustomToCat(e.target.checked)}
+                    />
+                    <span>{t('saveToCategories')}</span>
+                  </label>
                 </div>
               )}
 
@@ -1772,6 +1822,7 @@ export default function RecordFormModal({
                 mapsUrl={initialRecord?.mapsUrl || ''}
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
+                showPills={false}
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
@@ -1795,32 +1846,36 @@ export default function RecordFormModal({
               )}
 
               <div className="field">
-                <label className="field-label">{t('category')}</label>
-                <div
-                  className={`service-pill-grid-wrap ${!serviceCatsExpanded && servicePillCollapse.hiddenCount > 0 ? 'collapsed' : ''}`}
-                  style={
-                    !serviceCatsExpanded && servicePillCollapse.maxHeight
-                      ? { maxHeight: `${servicePillCollapse.maxHeight}px` }
-                      : undefined
-                  }
-                >
-                  <div className="pill-grid" id="service-category-pills" ref={servicePillGridRef}>
-                    {regularServiceCategories.map((c) => {
-                      const active = selectedServiceIds.includes(c.id);
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          id={`service-pill-${c.id}`}
-                          data-cat-id={c.id}
-                          className={`choice-pill ${active ? 'active' : ''}`}
-                          onClick={() => toggleServiceCategory(c.id)}
-                        >
-                          {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="cat-field-header">
+                  <label className="field-label">{t('category')}</label>
+                  {regularServiceCategories.length > COMMON_PILL_LIMIT && (
+                    <button
+                      type="button"
+                      id="service-cats-all-btn"
+                      className="cat-all-trigger"
+                      onClick={() => setServicePickerOpen(true)}
+                    >
+                      <span>{t('catAllBtn')} ({regularServiceCategories.length})</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
+                <div className="pill-grid" id="service-category-pills">
+                  {visibleServiceCategories.map((c) => {
+                    const active = selectedServiceIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        id={`service-pill-${c.id}`}
+                        data-cat-id={c.id}
+                        className={`choice-pill ${active ? 'active' : ''}`}
+                        onClick={() => toggleServiceCategory(c.id)}
+                      >
+                        {lang === 'en' ? (c.en || c.zh) : lang === 'ms' ? (c.ms || c.en || c.zh) : (c.zh || c.en)}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="service-pill-actions-row">
                   <button
@@ -1836,24 +1891,15 @@ export default function RecordFormModal({
                         : otherMeta.label;
                     })()}
                   </button>
-                  {servicePillCollapse.hiddenCount > 0 && (
+                  {serviceHiddenCount > 0 && (
                     <button
                       type="button"
-                      id="service-cats-expand-btn"
-                      className="service-expand-btn"
-                      onClick={() => setServiceCatsExpanded((v) => !v)}
+                      id="service-cats-more-btn"
+                      className="cat-pill-more-btn"
+                      onClick={() => setServicePickerOpen(true)}
                     >
-                      {serviceCatsExpanded ? (
-                        <>
-                          <span>{t('collapseCategories')}</span>
-                          <ChevronUp size={15} />
-                        </>
-                      ) : (
-                        <>
-                          <span>{t('expandCategories')} (+{servicePillCollapse.hiddenCount})</span>
-                          <ChevronDown size={15} />
-                        </>
-                      )}
+                      <span>+ {t('catMoreBtn')} ({serviceHiddenCount})</span>
+                      <ChevronRight size={14} />
                     </button>
                   )}
                 </div>
@@ -1903,40 +1949,52 @@ export default function RecordFormModal({
 
                 {serviceCustomItems.map((item, idx) => {
                   const filled = (parseFloat(item.amount) || 0) > 0;
+                  const saveChecked = item.saveToCat !== false;
                   return (
                     <div
                       key={item.key}
                       id={`service-custom-row-${idx}`}
-                      className={`service-custom-row ${filled ? 'filled' : ''}`}
+                      className={`service-custom-card ${filled ? 'filled' : ''}`}
                     >
-                      <input
-                        className="input service-custom-name-input"
-                        id={`service-custom-name-${idx}`}
-                        value={item.label}
-                        onChange={(e) => updateServiceCustomItem(item.key, 'label', e.target.value)}
-                        placeholder={t('serviceCustomItemPh')}
-                      />
-                      <div className="service-amount-wrap">
-                        <span className="service-amount-prefix">{currency}</span>
+                      <div className="service-custom-card-top">
                         <input
-                          type="number"
-                          step="0.01"
-                          inputMode="decimal"
-                          id={`service-custom-amount-${idx}`}
-                          className="service-amount-input num"
-                          value={item.amount}
-                          onChange={(e) => updateServiceCustomItem(item.key, 'amount', e.target.value)}
-                          placeholder="0.00"
+                          className="input service-custom-name-input"
+                          id={`service-custom-name-${idx}`}
+                          value={item.label}
+                          onChange={(e) => updateServiceCustomItem(item.key, 'label', e.target.value)}
+                          placeholder={t('serviceCustomItemPh')}
                         />
+                        <div className="service-amount-wrap">
+                          <span className="service-amount-prefix">{currency}</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            inputMode="decimal"
+                            id={`service-custom-amount-${idx}`}
+                            className="service-amount-input num"
+                            value={item.amount}
+                            onChange={(e) => updateServiceCustomItem(item.key, 'amount', e.target.value)}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="service-item-remove-btn"
+                          aria-label={t('delete')}
+                          onClick={() => removeServiceCustomItem(item.key)}
+                        >
+                          <X size={14} />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="service-item-remove-btn"
-                        aria-label={t('delete')}
-                        onClick={() => removeServiceCustomItem(item.key)}
-                      >
-                        <X size={14} />
-                      </button>
+                      <label className={`save-to-cat-toggle ${saveChecked ? 'active' : ''}`}>
+                        <input
+                          type="checkbox"
+                          id={`service-custom-save-${idx}`}
+                          checked={saveChecked}
+                          onChange={(e) => updateServiceCustomItem(item.key, 'saveToCat', e.target.checked)}
+                        />
+                        <span>{t('saveToCategories')}</span>
+                      </label>
                     </div>
                   );
                 })}
@@ -1992,6 +2050,7 @@ export default function RecordFormModal({
                 mapsUrl={initialRecord?.mapsUrl || ''}
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
+                showPills={false}
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
@@ -2505,6 +2564,7 @@ export default function RecordFormModal({
                 mapsUrl={initialRecord?.mapsUrl || ''}
                 placeholder={t('vendorPlaceholder')}
                 savedPlaces={places}
+                showPills={false}
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
                 t={t}
                 lang={lang}
@@ -2584,6 +2644,32 @@ export default function RecordFormModal({
           onClose={() => setStationPickerOpen(false)}
         />
       )}
+
+      <CategoryPickerSheet
+        open={expensePickerOpen}
+        title={t('catPickerTitleExpense')}
+        categories={regularExpenseCategories}
+        builtinIds={BUILTIN_EXPENSE_IDS}
+        selectedIds={category && category !== otherExpenseId ? [category] : []}
+        multi={false}
+        lang={lang}
+        t={t}
+        onSelectSingle={(catId) => setCategory(catId)}
+        onClose={() => setExpensePickerOpen(false)}
+      />
+
+      <CategoryPickerSheet
+        open={servicePickerOpen}
+        title={t('catPickerTitleService')}
+        categories={regularServiceCategories}
+        builtinIds={BUILTIN_SERVICE_IDS}
+        selectedIds={selectedServiceIds}
+        multi
+        lang={lang}
+        t={t}
+        onToggle={toggleServiceCategory}
+        onClose={() => setServicePickerOpen(false)}
+      />
 
       {vendorMapPickerOpen && (
         <Suspense fallback={null}>

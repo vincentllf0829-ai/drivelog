@@ -34,7 +34,7 @@ import {
   addMonthsIso,
 } from './utils/calculations';
 import { buildSampleDataset } from './utils/sampleData';
-import { DEFAULT_HIDDEN_INCOME_PLATFORMS, mergeCustomCategoriesFromExpenses } from './constants';
+import { DEFAULT_HIDDEN_INCOME_PLATFORMS, getOtherCategoryId, mergeCustomCategoriesFromExpenses } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
@@ -499,7 +499,7 @@ export default function App() {
     return 'reminders';
   };
 
-  const handleSaveRecord = async (type, record, { newReceipts = [], removedReceiptIds = [] } = {}) => {
+  const handleSaveRecord = async (type, record, { newReceipts = [], removedReceiptIds = [], customCategoryLabels = null } = {}) => {
     const store = storeForType(type);
     await putItem(store, record);
     if (type === 'refuel' && record.station && record.station.trim()) {
@@ -571,13 +571,25 @@ export default function App() {
       }
     }
     if (type === 'expense' || type === 'service') {
-      const { nextCategories, addedCount } = mergeCustomCategoriesFromExpenses(
-        [record],
-        settings.categories || null,
-        uid
-      );
-      if (addedCount > 0) {
-        await saveSetting('categories', nextCategories);
+      const catRecords = Array.isArray(customCategoryLabels)
+        ? customCategoryLabels
+            .map((label) => String(label || '').trim())
+            .filter(Boolean)
+            .map((label) => ({
+              type,
+              category: getOtherCategoryId(type),
+              customLabel: label,
+            }))
+        : [record];
+      if (catRecords.length > 0) {
+        const { nextCategories, addedCount } = mergeCustomCategoriesFromExpenses(
+          catRecords,
+          settings.categories || null,
+          uid
+        );
+        if (addedCount > 0) {
+          await saveSetting('categories', nextCategories);
+        }
       }
     }
     if (newReceipts.length > 0) {
