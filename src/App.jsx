@@ -589,6 +589,7 @@ export default function App() {
         );
         if (addedCount > 0) {
           await saveSetting('categories', nextCategories);
+          setSettings((prev) => ({ ...prev, categories: nextCategories }));
         }
       }
     }
