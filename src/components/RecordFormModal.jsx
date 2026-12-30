@@ -1721,20 +1721,7 @@ export default function RecordFormModal({
           {recordType === 'expense' && (
             <>
               <div className="field">
-                <div className="cat-field-header">
-                  <label className="field-label">{t('category')}</label>
-                  {regularExpenseCategories.length > COMMON_PILL_LIMIT && (
-                    <button
-                      type="button"
-                      id="expense-cats-all-btn"
-                      className="cat-all-trigger"
-                      onClick={() => setExpensePickerOpen(true)}
-                    >
-                      <span>{t('catAllBtn')} ({regularExpenseCategories.length})</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  )}
-                </div>
+                <label className="field-label">{t('category')}</label>
                 <div className="pill-grid" id="expense-category-pills">
                   {visibleExpenseCategories.map((c) => (
                     <button
@@ -1820,7 +1807,7 @@ export default function RecordFormModal({
                 value={vendor}
                 coords={lat !== '' && lng !== '' ? { lat, lng } : null}
                 mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('vendorPlaceholder')}
+                placeholder={t('vendorPlaceholderExpense')}
                 savedPlaces={places}
                 showPills={false}
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
@@ -1846,20 +1833,7 @@ export default function RecordFormModal({
               )}
 
               <div className="field">
-                <div className="cat-field-header">
-                  <label className="field-label">{t('category')}</label>
-                  {regularServiceCategories.length > COMMON_PILL_LIMIT && (
-                    <button
-                      type="button"
-                      id="service-cats-all-btn"
-                      className="cat-all-trigger"
-                      onClick={() => setServicePickerOpen(true)}
-                    >
-                      <span>{t('catAllBtn')} ({regularServiceCategories.length})</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  )}
-                </div>
+                <label className="field-label">{t('category')}</label>
                 <div className="pill-grid" id="service-category-pills">
                   {visibleServiceCategories.map((c) => {
                     const active = selectedServiceIds.includes(c.id);
@@ -1999,15 +1973,6 @@ export default function RecordFormModal({
                   );
                 })}
 
-                <button
-                  type="button"
-                  id="service-add-custom-btn"
-                  className="service-add-custom-btn"
-                  onClick={addServiceCustomItem}
-                >
-                  <Plus size={15} />
-                  <span>{t('serviceAddCustomItem')}</span>
-                </button>
               </div>
 
               {/* Live Service Summary Card */}
@@ -2048,7 +2013,7 @@ export default function RecordFormModal({
                 value={vendor}
                 coords={lat !== '' && lng !== '' ? { lat, lng } : null}
                 mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('vendorPlaceholder')}
+                placeholder={t('vendorPlaceholderService')}
                 savedPlaces={places}
                 showPills={false}
                 onOpenMapPicker={() => setVendorMapPickerOpen(true)}
