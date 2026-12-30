@@ -185,17 +185,17 @@ export default function ExpenseDonutChart({
   }, [visibleItems, total, activeId]);
 
   const toggleItem = (id) => {
+    const willHide = !effectiveHidden.has(id);
     setHiddenIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-        if (hoveredId === id) setHoveredId(null);
-        if (lockedId === id) setLockedId(null);
-      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
+    if (willHide) {
+      if (hoveredId === id) setHoveredId(null);
+      if (lockedId === id) setLockedId(null);
+    }
   };
 
   const resetAll = () => {
@@ -208,6 +208,7 @@ export default function ExpenseDonutChart({
   const canCollapse = series.length > COLLAPSE_THRESHOLD;
   const legendItems = canCollapse && !expanded ? series.slice(0, COLLAPSE_THRESHOLD) : series;
 
+  const activePct = activeItem && total > 0 ? (activeItem.value / total) * 100 : 0;
   const centerText = center?.value ? center.value(total) : formatValue(total);
   const centerLabelText = activeItem
     ? activeItem.name
@@ -218,7 +219,7 @@ export default function ExpenseDonutChart({
         : center?.label || '';
   const centerValueText = activeItem ? formatValue(activeItem.value) : centerText;
   const centerSubText = activeItem
-    ? `${activeItem.pct.toFixed(1)}%`
+    ? `${activePct.toFixed(1)}%`
     : hiddenCount > 0 && visibleItems.length > 0 && center?.hiddenLabel
       ? center.hiddenLabel(hiddenCount)
       : '';

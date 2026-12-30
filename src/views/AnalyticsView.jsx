@@ -619,7 +619,7 @@ export default function AnalyticsView({
                 color: entry.color || CHART_COLORS[idx % CHART_COLORS.length],
               }))}
               center={{
-                label: t('totalSpend'),
+                label: t('totalExpense'),
                 visibleLabel: t('donutVisibleTotal'),
                 emptyLabel: t('donutEmptyLabel'),
                 value: (total) => formatMoney(total, currency, 0),
