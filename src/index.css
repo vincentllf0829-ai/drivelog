@@ -1568,6 +1568,9 @@ button {
 .chart-box,
 .chart-box *:focus,
 .chart-box *:focus-visible,
+.chart-scroll-wrap,
+.chart-scroll-wrap *:focus,
+.chart-scroll-wrap *:focus-visible,
 .recharts-wrapper,
 .recharts-wrapper *:focus,
 .recharts-wrapper *:focus-visible,
@@ -1575,6 +1578,55 @@ button {
 .recharts-surface:focus-visible {
   outline: none !important;
   -webkit-tap-highlight-color: transparent;
+}
+
+.chart-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.chart-gran-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.chart-gran-btn {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  line-height: 1.25;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.chart-gran-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.chart-scroll-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin: -4px 0 6px;
+}
+
+.chart-scroll-wrap {
+  width: 100%;
+  height: 240px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .stat-row {
