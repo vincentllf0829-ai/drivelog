@@ -5,9 +5,6 @@ import {
   Bar,
   LineChart,
   Line,
-  PieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -31,6 +28,7 @@ import {
 import { getCategoryMeta, getFuelTagClass, getIncomeBreakdownEntries, getServiceBreakdownEntries } from '../constants';
 import { detectStationBrand, splitStationBrandAndArea } from '../data/fuelStations';
 import StationLogo from '../components/StationLogo';
+import ExpenseDonutChart from '../components/ExpenseDonutChart';
 import FilterSheet from '../components/FilterSheet';
 import BackToTopButton from '../components/BackToTopButton';
 
@@ -265,11 +263,11 @@ export default function AnalyticsView({
     }));
   }, [fRefuels, fuelUnit, useMonthlyEconomy, lang]);
 
-  // Expense breakdown pie chart
+  // Expense breakdown donut chart
   const breakdownData = useMemo(() => {
     const map = new Map();
     if (summary.fuelSpend > 0) {
-      map.set('fuel', { name: t('typeRefuel'), value: Number(summary.fuelSpend.toFixed(2)), color: '#D97706' });
+      map.set('fuel', { id: 'fuel', name: t('typeRefuel'), value: Number(summary.fuelSpend.toFixed(2)), color: '#D97706' });
     }
     fExpenses.forEach((e) => {
       const kind = e.type === 'service' ? 'service' : 'expense';
@@ -278,7 +276,7 @@ export default function AnalyticsView({
         entries.forEach((entry) => {
           const key = entry.label ? `service_${entry.category}_${entry.label}` : `service_${entry.category}`;
           if (!map.has(key)) {
-            map.set(key, { name: entry.displayLabel, value: 0, color: entry.color });
+            map.set(key, { id: key, name: entry.displayLabel, value: 0, color: entry.color });
           }
           map.get(key).value += Number(entry.amount) || 0;
         });
@@ -286,7 +284,7 @@ export default function AnalyticsView({
         const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
         const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
         if (!map.has(key)) {
-          map.set(key, { name: cat.label, value: 0, color: cat.color });
+          map.set(key, { id: key, name: cat.label, value: 0, color: cat.color });
         }
         map.get(key).value += Number(e.amount) || 0;
       }
@@ -599,62 +597,43 @@ export default function AnalyticsView({
           )}
         </div>
 
-        <div className="card">
+        <div className="card" id="stats-expense-breakdown-card">
           <div className="card-header">
             <h2 className="card-title">{t('expenseBreakdown')}</h2>
-            <span className="num" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>
-              {formatMoney(summary.totalSpend, currency, 0)}
-            </span>
+            {breakdownData.length > 0 && (
+              <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                {breakdownData.length}
+              </span>
+            )}
           </div>
           {breakdownData.length === 0 ? (
             <div className="empty-state" style={{ padding: 24 }}>
               <div className="empty-sub">{t('noChartData')}</div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ height: 170, width: '100%' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={breakdownData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={48}
-                      outerRadius={74}
-                      paddingAngle={2}
-                    >
-                      {breakdownData.map((entry, idx) => (
-                        <Cell key={entry.name} fill={entry.color || CHART_COLORS[idx % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(val) => formatMoney(val, currency)} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {breakdownData.slice(0, 6).map((item, idx) => {
-                  const pct = summary.totalSpend > 0 ? (item.value / summary.totalSpend) * 100 : 0;
-                  return (
-                    <div key={item.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12.5 }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                        <span
-                          style={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: 3,
-                            background: item.color || CHART_COLORS[idx % CHART_COLORS.length],
-                          }}
-                        />
-                        <span style={{ fontWeight: 600 }}>{item.name}</span>
-                      </span>
-                      <span className="num" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-                        {formatMoney(item.value, currency, 0)} ({pct.toFixed(0)}%)
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <ExpenseDonutChart
+              series={breakdownData.map((entry, idx) => ({
+                id: entry.id || `${entry.name}_${idx}`,
+                name: entry.name,
+                value: entry.value,
+                color: entry.color || CHART_COLORS[idx % CHART_COLORS.length],
+              }))}
+              center={{
+                label: t('totalSpend'),
+                visibleLabel: t('donutVisibleTotal'),
+                emptyLabel: t('donutEmptyLabel'),
+                value: (total) => formatMoney(total, currency, 0),
+                hiddenLabel: (count) =>
+                  t('donutHiddenPrefix')
+                    ? `${t('donutHiddenPrefix')} ${count} ${t('donutHiddenSuffix')}`
+                    : `${count} ${t('donutHiddenSuffix')}`,
+              }}
+              formatValue={(val) => formatMoney(val, currency, 0)}
+              ariaLabel={t('expenseBreakdown')}
+              showAllLabel={t('showAllStations')}
+              collapseLabel={t('collapseCategories')}
+              resetLabel={t('donutResetBtn')}
+            />
           )}
         </div>
       </div>
