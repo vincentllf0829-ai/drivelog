@@ -124,6 +124,7 @@ export async function loadAllData() {
     places,
     receipts,
     settings: {
+      ...settingsMap,
       lang: settingsMap.lang || 'zh',
       currency: settingsMap.currency || 'RM',
       fuelUnit: settingsMap.fuelUnit || 'km_l',

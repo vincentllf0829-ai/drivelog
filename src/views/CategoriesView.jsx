@@ -396,7 +396,7 @@ export default function CategoriesView({
         message={t('resetDefaultCatsConfirm')}
         confirmLabel={t('resetDefaultCats')}
         cancelLabel={t('cancel')}
-        danger={false}
+        countdownSeconds={10}
         onCancel={() => setConfirmResetOpen(false)}
         onConfirm={handleReset}
       />
