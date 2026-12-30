@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, MapPin, Loader2, Plus } from 'lucide-react';
+import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, MapPin, Loader2, Plus, Calculator } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
@@ -822,6 +822,43 @@ export default function RecordFormModal({
       ? String(initialRecord.distance)
       : '';
   });
+  const [odoHelperOpen, setOdoHelperOpen] = useState(false);
+  const [helperPrevOdo, setHelperPrevOdo] = useState(() => (lastOdometer > 0 ? String(lastOdometer) : ''));
+  const [helperCurrOdo, setHelperCurrOdo] = useState('');
+  const [helperAppliedHint, setHelperAppliedHint] = useState('');
+
+  const odoHelperCalc = useMemo(() => {
+    const prevRaw = String(helperPrevOdo ?? '').trim();
+    const currRaw = String(helperCurrOdo ?? '').trim();
+    if (!prevRaw || !currRaw) return { status: 'empty', diff: 0, prev: 0, curr: 0 };
+    const prev = parseFloat(prevRaw);
+    const curr = parseFloat(currRaw);
+    if (!isFinite(prev) || !isFinite(curr) || prev < 0 || curr < 0) {
+      return { status: 'invalid', diff: 0, prev: 0, curr: 0 };
+    }
+    const diff = Number((curr - prev).toFixed(1));
+    if (diff <= 0) return { status: 'non_positive', diff, prev, curr };
+    return { status: 'valid', diff, prev, curr };
+  }, [helperPrevOdo, helperCurrOdo]);
+
+  const handleToggleOdoHelper = () => {
+    setOdoHelperOpen((prev) => {
+      const next = !prev;
+      if (next && !String(helperPrevOdo ?? '').trim() && lastOdometer > 0) {
+        setHelperPrevOdo(String(lastOdometer));
+      }
+      return next;
+    });
+  };
+
+  const handleApplyOdoHelper = () => {
+    if (odoHelperCalc.status !== 'valid') return;
+    setTodayDistance(String(odoHelperCalc.diff));
+    setHelperAppliedHint(
+      `${odoHelperCalc.curr.toLocaleString('en-US')} − ${odoHelperCalc.prev.toLocaleString('en-US')} = ${odoHelperCalc.diff.toLocaleString('en-US')} km`
+    );
+    setOdoHelperOpen(false);
+  };
 
   const incomeSummary = useMemo(() => {
     let totalAmount = 0;
@@ -1296,30 +1333,123 @@ export default function RecordFormModal({
 
           {/* Income: online hours & today distance directly below Date */}
           {recordType === 'income' && (
-            <div className="field-grid-2" id="income-hours-distance-row">
-              <div className="field">
-                <label className="field-label">{t('totalOnlineHours')}</label>
-                <DurationPickerField
-                  id="income-total-hours-picker"
-                  value={totalIncomeHours}
-                  lang={lang}
-                  onChange={setTotalIncomeHours}
-                />
+            <>
+              <div className="field-grid-2" id="income-hours-distance-row">
+                <div className="field">
+                  <label className="field-label">{t('totalOnlineHours')}</label>
+                  <DurationPickerField
+                    id="income-total-hours-picker"
+                    value={totalIncomeHours}
+                    lang={lang}
+                    onChange={setTotalIncomeHours}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">{t('todayDistance')}</label>
+                  <input
+                    id="income-today-distance-input"
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    className="input num"
+                    value={todayDistance}
+                    onChange={(e) => {
+                      setHelperAppliedHint('');
+                      setTodayDistance(e.target.value);
+                    }}
+                    placeholder="180"
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label className="field-label">{t('todayDistance')}</label>
-                <input
-                  id="income-today-distance-input"
-                  type="number"
-                  step="0.1"
-                  inputMode="decimal"
-                  className="input num"
-                  value={todayDistance}
-                  onChange={(e) => setTodayDistance(e.target.value)}
-                  placeholder="180"
-                />
+
+              <div className="odo-helper-trigger-row">
+                {helperAppliedHint && (
+                  <span className="odo-helper-applied num" id="income-odo-helper-applied">
+                    {t('odoHelperApplied')}: {helperAppliedHint}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  id="income-odo-helper-toggle-btn"
+                  className="odo-helper-toggle-btn"
+                  aria-expanded={odoHelperOpen}
+                  onClick={handleToggleOdoHelper}
+                >
+                  <Calculator size={13} />
+                  <span>{odoHelperOpen ? t('odoHelperHide') : t('odoHelperBtn')}</span>
+                  {odoHelperOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
               </div>
-            </div>
+
+              {odoHelperOpen && (
+                <div className="odo-helper-card" id="income-odo-helper-card">
+                  <div className="odo-helper-card-head">
+                    <span className="odo-helper-card-title">{t('odoHelperHint')}</span>
+                  </div>
+                  <div className="field-grid-2">
+                    <div className="field" style={{ gap: 4 }}>
+                      <label className="field-label" htmlFor="income-odo-prev-input" style={{ fontSize: 11.5 }}>
+                        {t('odoHelperPrev')}
+                      </label>
+                      <input
+                        id="income-odo-prev-input"
+                        type="number"
+                        step="0.1"
+                        inputMode="decimal"
+                        className="input num odo-helper-input"
+                        value={helperPrevOdo}
+                        onChange={(e) => setHelperPrevOdo(e.target.value)}
+                        placeholder={lastOdometer > 0 ? String(lastOdometer) : '0'}
+                      />
+                    </div>
+                    <div className="field" style={{ gap: 4 }}>
+                      <label className="field-label" htmlFor="income-odo-curr-input" style={{ fontSize: 11.5 }}>
+                        {t('odoHelperCurr')}
+                      </label>
+                      <input
+                        id="income-odo-curr-input"
+                        type="number"
+                        step="0.1"
+                        inputMode="decimal"
+                        className="input num odo-helper-input"
+                        value={helperCurrOdo}
+                        onChange={(e) => setHelperCurrOdo(e.target.value)}
+                        placeholder={lastOdometer > 0 ? String(Math.round(lastOdometer) + 180) : '43776'}
+                      />
+                    </div>
+                  </div>
+                  <div className="odo-helper-card-foot">
+                    <span
+                      id="income-odo-helper-preview"
+                      className={`odo-helper-preview num ${
+                        odoHelperCalc.status === 'valid'
+                          ? 'valid'
+                          : odoHelperCalc.status === 'non_positive' || odoHelperCalc.status === 'invalid'
+                            ? 'error'
+                            : ''
+                      }`}
+                    >
+                      {odoHelperCalc.status === 'valid'
+                        ? `${odoHelperCalc.curr.toLocaleString('en-US')} − ${odoHelperCalc.prev.toLocaleString('en-US')} = ${odoHelperCalc.diff.toLocaleString('en-US')} km`
+                        : odoHelperCalc.status === 'non_positive'
+                          ? t('odoHelperInvalid')
+                          : odoHelperCalc.status === 'invalid'
+                            ? t('odoHelperEnterValid')
+                            : '—'}
+                    </span>
+                    <button
+                      type="button"
+                      id="income-odo-helper-apply-btn"
+                      className="btn btn-primary btn-sm odo-helper-apply-btn"
+                      disabled={odoHelperCalc.status !== 'valid'}
+                      onClick={handleApplyOdoHelper}
+                    >
+                      {t('odoHelperApply')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* REFUEL FORM */}
