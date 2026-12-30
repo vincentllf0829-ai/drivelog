@@ -25,7 +25,7 @@ import {
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
-import { getCategoryMeta, getFuelTagClass, getIncomeBreakdownEntries, getServiceBreakdownEntries } from '../constants';
+import { getCategoryMeta, getFuelTagClass, getIncomeBreakdownEntries } from '../constants';
 import { detectStationBrand, splitStationBrandAndArea } from '../data/fuelStations';
 import StationLogo from '../components/StationLogo';
 import ExpenseDonutChart from '../components/ExpenseDonutChart';
@@ -272,14 +272,18 @@ export default function AnalyticsView({
     fExpenses.forEach((e) => {
       const kind = e.type === 'service' ? 'service' : 'expense';
       if (kind === 'service') {
-        const entries = getServiceBreakdownEntries(e, lang, settings.categories);
-        entries.forEach((entry) => {
-          const key = entry.label ? `service_${entry.category}_${entry.label}` : `service_${entry.category}`;
-          if (!map.has(key)) {
-            map.set(key, { id: key, name: entry.displayLabel, value: 0, color: entry.color });
+        const amt = Number(e.amount) || 0;
+        if (amt > 0) {
+          if (!map.has('service')) {
+            map.set('service', {
+              id: 'service',
+              name: t('typeService'),
+              value: 0,
+              color: '#475569',
+            });
           }
-          map.get(key).value += Number(entry.amount) || 0;
-        });
+          map.get('service').value += amt;
+        }
       } else {
         const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
         const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
