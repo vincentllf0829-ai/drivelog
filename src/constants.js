@@ -285,3 +285,78 @@ export function getReminderTypeLabel(id, lang = 'zh') {
   if (lang === 'ms') return found.ms || found.en;
   return found.zh;
 }
+
+/**
+ * Extracts custom (other_service / other_expense) names from expense/service records
+ * and merges any missing entries into customCategories right before the protected "Other" item.
+ */
+export function mergeCustomCategoriesFromExpenses(records = [], customCategories = null, idFactory = (p) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`) {
+  const base = customCategories && typeof customCategories === 'object' ? { ...customCategories } : {};
+  const lists = {
+    service: [...getCategoryList('service', base)],
+    expense: [...getCategoryList('expense', base)],
+  };
+  let addedCount = 0;
+
+  const GENERIC_OTHER_NAMES = new Set(['其他', '其它', 'other', 'others', 'lain-lain', 'lain']);
+
+  const ensureName = (type, rawName) => {
+    const clean = String(rawName || '').trim();
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    if (GENERIC_OTHER_NAMES.has(lower)) return;
+    const list = lists[type];
+    const exists = list.some((c) =>
+      [c.id, c.zh, c.en, c.ms, c.name].some((v) => String(v || '').trim().toLowerCase() === lower)
+    );
+    if (exists) return;
+
+    const otherId = getOtherCategoryId(type);
+    const color = CATEGORY_COLOR_PALETTE[list.length % CATEGORY_COLOR_PALETTE.length] || '#0B7A75';
+    const newItem = {
+      id: idFactory('cat'),
+      zh: clean,
+      en: clean,
+      ms: clean,
+      color,
+    };
+    const otherIdx = list.findIndex((c) => c.id === otherId);
+    if (otherIdx >= 0) {
+      list.splice(otherIdx, 0, newItem);
+    } else {
+      list.push(newItem);
+    }
+    addedCount += 1;
+  };
+
+  (records || []).forEach((rec) => {
+    if (!rec) return;
+    const type = rec.type === 'service' ? 'service' : 'expense';
+    const otherId = getOtherCategoryId(type);
+    if (type === 'service') {
+      if (Array.isArray(rec.breakdown) && rec.breakdown.length > 0) {
+        rec.breakdown.forEach((it) => {
+          if (it?.category === otherId && it?.label) {
+            ensureName('service', it.label);
+          }
+        });
+      } else if (rec.category === otherId && rec.customLabel) {
+        ensureName('service', rec.customLabel);
+      }
+    } else if (rec.category === otherId && rec.customLabel) {
+      ensureName('expense', rec.customLabel);
+    }
+  });
+
+  if (addedCount === 0) {
+    return { nextCategories: customCategories, addedCount: 0 };
+  }
+  return {
+    nextCategories: {
+      ...base,
+      service: lists.service,
+      expense: lists.expense,
+    },
+    addedCount,
+  };
+}

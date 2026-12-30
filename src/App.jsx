@@ -34,7 +34,7 @@ import {
   addMonthsIso,
 } from './utils/calculations';
 import { buildSampleDataset } from './utils/sampleData';
-import { DEFAULT_HIDDEN_INCOME_PLATFORMS } from './constants';
+import { DEFAULT_HIDDEN_INCOME_PLATFORMS, mergeCustomCategoriesFromExpenses } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
@@ -186,15 +186,32 @@ export default function App() {
           if (mounted) await reloadFromDb();
         } else {
           let nextSettings = data.settings;
-          if (!data.settings.incomePlatformsResetV2) {
+          if (!nextSettings.incomePlatformsResetV2) {
             await Promise.all([
               saveSetting('hiddenIncomePlatforms', DEFAULT_HIDDEN_INCOME_PLATFORMS),
               saveSetting('incomePlatformsResetV2', true),
             ]);
             nextSettings = {
-              ...data.settings,
+              ...nextSettings,
               hiddenIncomePlatforms: DEFAULT_HIDDEN_INCOME_PLATFORMS,
               incomePlatformsResetV2: true,
+            };
+          }
+          if (!nextSettings.categoriesCustomBackfillV1) {
+            const { nextCategories, addedCount } = mergeCustomCategoriesFromExpenses(
+              data.expenses,
+              nextSettings.categories || null,
+              uid
+            );
+            const saves = [saveSetting('categoriesCustomBackfillV1', true)];
+            if (addedCount > 0) {
+              saves.push(saveSetting('categories', nextCategories));
+            }
+            await Promise.all(saves);
+            nextSettings = {
+              ...nextSettings,
+              ...(addedCount > 0 ? { categories: nextCategories } : {}),
+              categoriesCustomBackfillV1: true,
             };
           }
           if (mounted) {
@@ -553,6 +570,16 @@ export default function App() {
         });
       }
     }
+    if (type === 'expense' || type === 'service') {
+      const { nextCategories, addedCount } = mergeCustomCategoriesFromExpenses(
+        [record],
+        settings.categories || null,
+        uid
+      );
+      if (addedCount > 0) {
+        await saveSetting('categories', nextCategories);
+      }
+    }
     if (newReceipts.length > 0) {
       await putMany('receipts', newReceipts);
     }
@@ -654,7 +681,16 @@ export default function App() {
   const handleRestoreCsv = async (text, mode) => {
     try {
       const res = await restoreFromBackupCsv(text, mode);
-      await reloadFromDb();
+      const reloaded = await reloadFromDb();
+      const { nextCategories, addedCount } = mergeCustomCategoriesFromExpenses(
+        reloaded?.expenses || [],
+        reloaded?.settings?.categories || null,
+        uid
+      );
+      if (addedCount > 0) {
+        await saveSetting('categories', nextCategories);
+        setSettings((prev) => ({ ...prev, categories: nextCategories }));
+      }
       const summary =
         res.skipped > 0
           ? `${t('csvImportedToast')} ${res.totalRecords} (${t('csvSkippedSuffix')} ${res.skipped})`

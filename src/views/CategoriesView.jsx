@@ -25,7 +25,7 @@ export default function CategoriesView({
   onBack,
   onSaveCategories,
 }) {
-  const [activeType, setActiveType] = useState('expense'); // 'expense' | 'service' | 'income'
+  const [activeType, setActiveType] = useState('income'); // 'income' | 'service' | 'expense'
   const [editing, setEditing] = useState(null); // null | { id?, name, color }
   const [nameError, setNameError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -41,9 +41,9 @@ export default function CategoriesView({
   }, []);
 
   const tabs = [
-    { id: 'expense', label: t('typeExpense') },
-    { id: 'service', label: t('typeService') },
     { id: 'income', label: t('typeIncome') },
+    { id: 'service', label: t('typeService') },
+    { id: 'expense', label: t('typeExpense') },
   ];
 
   const list = getCategoryList(activeType, customCategories);
