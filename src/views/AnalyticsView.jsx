@@ -3,8 +3,8 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   Tooltip,
@@ -368,13 +368,14 @@ export default function AnalyticsView({
 
   const economyData = useMemo(() => {
     if (economyEffectiveGran === 'year' && economyYearlyData.length >= 2) {
-      return economyYearlyData;
+      return economyYearlyData.map((d) => ({ ...d, xKey: d.mk || d.date }));
     }
     if (useMonthlyEconomy && economyMonthlyData.length >= 2) {
-      return economyMonthlyData;
+      return economyMonthlyData.map((d) => ({ ...d, xKey: d.mk || d.date }));
     }
     const valid = fRefuels.filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
-    return valid.map((r) => ({
+    return valid.map((r, idx) => ({
+      xKey: `${r.id || r.date || 'pt'}_${idx}`,
       date: r.date.slice(5),
       value: convertEconomyNumber(r.kmPerL, fuelUnit),
       station: r.station || '',
@@ -388,6 +389,47 @@ export default function AnalyticsView({
     economyYearlyData,
     economyMonthlyData,
   ]);
+
+  const economyLabelMap = useMemo(() => {
+    const map = new Map();
+    economyData.forEach((d) => {
+      map.set(d.xKey, d.date);
+    });
+    return map;
+  }, [economyData]);
+
+  // Evenly distributed X-axis ticks when > 12 points are fitted into a single screen (e.g. 3 months)
+  const economyEvenTicks = useMemo(() => {
+    const n = economyData.length;
+    if (economyIsScroll || n <= 12) return undefined;
+    const target = Math.min(6, n);
+    const idxs = new Set();
+    for (let i = 0; i < target; i++) {
+      idxs.add(Math.round((i * (n - 1)) / (target - 1)));
+    }
+    return Array.from(idxs)
+      .sort((a, b) => a - b)
+      .map((i) => economyData[i].xKey);
+  }, [economyData, economyIsScroll]);
+
+  // Tight Y-axis domain so peaks/valleys fill the card nicely with zero bloated top margin
+  const economyYDomain = useMemo(() => {
+    const vals = economyData.map((d) => Number(d.value)).filter((v) => Number.isFinite(v) && v > 0);
+    if (vals.length === 0) return ['auto', 'auto'];
+    const rawMin = Math.min(...vals);
+    const rawMax = Math.max(...vals);
+    const span = Math.max(0.5, rawMax - rawMin);
+    const padBottom = Math.max(0.25, span * 0.08);
+    const padTop =
+      economyEffectiveGran === 'year'
+        ? Math.max(0.45, span * 0.24)
+        : Math.max(0.35, span * 0.12);
+    const min = Math.max(0, Math.floor((rawMin - padBottom) * 2) / 2);
+    const max = Math.ceil((rawMax + padTop) * 2) / 2;
+    return [min, Math.max(min + 1, max)];
+  }, [economyData, economyEffectiveGran]);
+
+  const economyShowDotsNormal = economyData.length <= 15;
 
   // Expense breakdown donut chart
   const breakdownData = useMemo(() => {
@@ -1115,7 +1157,7 @@ export default function AnalyticsView({
             </div>
           ) : economyIsScroll ? (
             <div className="chart-scroll-wrap" ref={fuelScrollRef}>
-              <LineChart
+              <AreaChart
                 key={`ft-scroll-${economyData.length}-${filterState.period || 'all'}`}
                 data={economyData}
                 width={Math.max(320, economyData.length * 40)}
@@ -1123,6 +1165,13 @@ export default function AnalyticsView({
                 accessibilityLayer={false}
                 margin={{ top: 12, right: 16, left: -14, bottom: 0 }}
               >
+                <defs>
+                  <linearGradient id="fuelAreaGradScroll" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                    <stop offset="68%" stopColor="var(--accent)" stopOpacity={0.09} />
+                    <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 {economyJanKeys.map((jk) => (
                   <ReferenceLine key={jk} x={jk} stroke="var(--border-strong)" strokeDasharray="3 3" strokeOpacity={0.7} />
@@ -1135,7 +1184,7 @@ export default function AnalyticsView({
                   tickLine={false}
                 />
                 <YAxis
-                  domain={['auto', 'auto']}
+                  domain={economyYDomain}
                   tickFormatter={(v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : v)}
                   tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }}
                   axisLine={false}
@@ -1150,51 +1199,67 @@ export default function AnalyticsView({
                   }}
                   formatter={(val) => [`${val} ${unitLabel}`, t('avgEconomy')]}
                 />
-                <Line
+                <Area
                   type="monotone"
                   dataKey="value"
+                  baseValue={typeof economyYDomain[0] === 'number' ? economyYDomain[0] : 'dataMin'}
                   stroke="var(--accent)"
-                  strokeWidth={2.6}
+                  strokeWidth={2.5}
+                  fill="url(#fuelAreaGradScroll)"
                   dot={{ r: 3.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2 }}
                   activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
+                  isAnimationActive
+                  animationDuration={600}
+                  animationEasing="ease-out"
                 />
-              </LineChart>
+              </AreaChart>
             </div>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart
+                <AreaChart
                   key={`ft-${economyEffectiveGran}-${economyData.length}-${filterState.period || 'all'}`}
                   data={economyData}
                   accessibilityLayer={false}
                   margin={{
-                    top: economyEffectiveGran === 'year' ? 26 : 8,
-                    right: economyEffectiveGran === 'year' ? 20 : 12,
+                    top: economyEffectiveGran === 'year' ? 26 : 10,
+                    right: economyEffectiveGran === 'year' ? 20 : 14,
                     left: -14,
                     bottom: 0,
                   }}
                 >
+                  <defs>
+                    <linearGradient id="fuelAreaGradNormal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                      <stop offset="68%" stopColor="var(--accent)" stopOpacity={0.09} />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
-                    dataKey="date"
-                    interval={economyData.length <= 12 ? 0 : 'preserveStartEnd'}
-                    padding={{ left: 8, right: 6 }}
+                    dataKey="xKey"
+                    ticks={economyEvenTicks}
+                    interval={0}
+                    padding={{ left: 10, right: 12 }}
+                    tickFormatter={(xk) => economyLabelMap.get(xk) || xk}
                     tick={{
                       fill: 'var(--text-muted)',
                       fontSize:
                         economyEffectiveGran === 'year'
                           ? 12
-                          : economyData.length > 8
-                            ? lang === 'zh'
-                              ? 11
-                              : 9.5
-                            : 11.5,
+                          : economyData.length > 12
+                            ? 10.5
+                            : economyData.length > 8
+                              ? lang === 'zh'
+                                ? 11
+                                : 9.5
+                              : 11.5,
                     }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    domain={['auto', 'auto']}
+                    domain={economyYDomain}
                     tickFormatter={(v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : v)}
                     tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }}
                     axisLine={false}
@@ -1207,19 +1272,27 @@ export default function AnalyticsView({
                       borderRadius: 12,
                       fontSize: 12.5,
                     }}
+                    labelFormatter={(xk) => economyLabelMap.get(xk) || xk}
                     formatter={(val) => [`${val} ${unitLabel}`, t('avgEconomy')]}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="value"
+                    baseValue={typeof economyYDomain[0] === 'number' ? economyYDomain[0] : 'dataMin'}
                     stroke="var(--accent)"
-                    strokeWidth={2.6}
+                    strokeWidth={economyData.length > 20 ? 2.2 : 2.6}
+                    fill="url(#fuelAreaGradNormal)"
                     dot={
                       economyEffectiveGran === 'year'
                         ? { r: 4.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2.3 }
-                        : { r: 3.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2 }
+                        : economyShowDotsNormal
+                          ? { r: 3.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2 }
+                          : false
                     }
                     activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
+                    isAnimationActive
+                    animationDuration={600}
+                    animationEasing="ease-out"
                   >
                     {economyEffectiveGran === 'year' && (
                       <LabelList
@@ -1232,8 +1305,8 @@ export default function AnalyticsView({
                         formatter={(v) => (typeof v === 'number' ? v.toFixed(1) : v)}
                       />
                     )}
-                  </Line>
-                </LineChart>
+                  </Area>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           )}
