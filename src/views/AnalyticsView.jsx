@@ -10,7 +10,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { SlidersHorizontal, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { SlidersHorizontal, X, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_FILTER_STATE,
   formatMoney,
@@ -74,6 +74,7 @@ export default function AnalyticsView({
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [showAllStations, setShowAllStations] = useState(false);
   const [expandedStationKeys, setExpandedStationKeys] = useState(() => new Set());
+  const [donutHiddenIds, setDonutHiddenIds] = useState(() => new Set());
 
   const toggleStationKey = (key) => {
     setExpandedStationKeys((prev) => {
@@ -174,7 +175,17 @@ export default function AnalyticsView({
     const map = new Map();
     const ensure = (mk) => {
       if (!map.has(mk)) {
-        map.set(mk, { mk, label: formatShortMonth(mk, lang), fuel: 0, expense: 0, service: 0, income: 0 });
+        const mNum = Number(mk.slice(5)) || 0;
+        const fullLabel = formatShortMonth(mk, lang);
+        map.set(mk, {
+          mk,
+          label: fullLabel,
+          axisLabel: lang === 'zh' && mNum ? String(mNum) : fullLabel,
+          fuel: 0,
+          expense: 0,
+          service: 0,
+          income: 0,
+        });
       }
       return map.get(mk);
     };
@@ -199,6 +210,23 @@ export default function AnalyticsView({
         income: Number(d.income.toFixed(0)),
       }));
   }, [fRefuels, fExpenses, fIncomes, lang]);
+
+  const cashflowYMax = useMemo(() => {
+    const maxRaw = cashflowData.reduce(
+      (m, d) => Math.max(m, d.income, d.fuel + d.expense + d.service),
+      0
+    );
+    if (maxRaw <= 0) return 1000;
+    if (maxRaw < 1000) return Math.ceil((maxRaw * 1.15) / 200) * 200;
+    if (maxRaw <= 3000) return Math.ceil((maxRaw * 1.12) / 500) * 500;
+    return Math.ceil((maxRaw * 1.12) / 1000) * 1000;
+  }, [cashflowData]);
+
+  const formatCashflowYTick = (v) => {
+    if (v === 0) return '0';
+    if (v >= 1000) return `${Number((v / 1000).toFixed(1))}k`;
+    return String(v);
+  };
 
   // Determine whether fuel economy trend should aggregate by weighted monthly average
   const useMonthlyEconomy = useMemo(() => {
@@ -431,6 +459,55 @@ export default function AnalyticsView({
     return <path d={d} fill={fill} />;
   };
 
+  const donutHiddenCount = useMemo(() => {
+    if (donutHiddenIds.size === 0) return 0;
+    const valid = new Set(breakdownData.map((entry, idx) => entry.id || `${entry.name}_${idx}`));
+    let count = 0;
+    donutHiddenIds.forEach((id) => {
+      if (valid.has(id)) count += 1;
+    });
+    return count;
+  }, [donutHiddenIds, breakdownData]);
+
+  const renderCashflowTooltip = ({ active, payload }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const row = payload[0]?.payload;
+    if (!row) return null;
+    const items = [
+      { key: 'income', label: t('legendIncome'), value: Number(row.income) || 0, color: 'var(--income)' },
+      { key: 'fuel', label: t('legendFuel'), value: Number(row.fuel) || 0, color: 'var(--fuel)' },
+      { key: 'expense', label: t('legendExpense'), value: Number(row.expense) || 0, color: 'var(--expense)' },
+      { key: 'service', label: t('legendService'), value: Number(row.service) || 0, color: 'var(--service)' },
+    ];
+    const shownItems = items.filter((it) => it.key === 'income' || it.value > 0);
+    const spendTotal = items[1].value + items[2].value + items[3].value;
+    const net = items[0].value - spendTotal;
+    return (
+      <div className="cashflow-tooltip">
+        <div className="cashflow-tooltip-title">{row.label}</div>
+        {shownItems.map((it) => (
+          <div key={it.key} className="cashflow-tooltip-row">
+            <span className="cashflow-tooltip-label">
+              <span className="cashflow-tooltip-dot" style={{ background: it.color }} />
+              {it.label}
+            </span>
+            <span className="cashflow-tooltip-val num">{formatMoney(it.value, currency, 0)}</span>
+          </div>
+        ))}
+        <div className="cashflow-tooltip-row cashflow-tooltip-net">
+          <span className="cashflow-tooltip-label">{t('netProfit')}</span>
+          <span
+            className="cashflow-tooltip-val num"
+            style={{ color: net >= 0 ? 'var(--income)' : 'var(--danger)' }}
+          >
+            {net > 0 ? '+' : ''}
+            {formatMoney(net, currency, 0)}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="page-content">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -604,11 +681,24 @@ export default function AnalyticsView({
         <div className="card" id="stats-expense-breakdown-card">
           <div className="card-header">
             <h2 className="card-title">{t('expenseBreakdown')}</h2>
-            {breakdownData.length > 0 && (
-              <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-                {breakdownData.length}
-              </span>
-            )}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {donutHiddenCount > 0 && (
+                <button
+                  type="button"
+                  id="expense-donut-reset-btn"
+                  className="expense-donut-header-reset-btn"
+                  onClick={() => setDonutHiddenIds(new Set())}
+                >
+                  <RotateCcw size={12} />
+                  <span>{t('donutResetBtn')}</span>
+                </button>
+              )}
+              {breakdownData.length > 0 && (
+                <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {breakdownData.length}
+                </span>
+              )}
+            </div>
           </div>
           {breakdownData.length === 0 ? (
             <div className="empty-state" style={{ padding: 24 }}>
@@ -636,31 +726,32 @@ export default function AnalyticsView({
               ariaLabel={t('expenseBreakdown')}
               showAllLabel={t('showAllStations')}
               collapseLabel={t('collapseCategories')}
-              resetLabel={t('donutResetBtn')}
+              hiddenIds={donutHiddenIds}
+              onChangeHiddenIds={setDonutHiddenIds}
             />
           )}
         </div>
       </div>
 
       {/* 3. Monthly Cashflow Chart */}
-      <div className="card">
-        <div className="card-header">
+      <div className="card" id="stats-cashflow-card">
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: '8px 12px' }}>
           <h2 className="card-title">{t('cashflowChart')}</h2>
-          <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#059669' }} />
+          <div className="cashflow-legend">
+            <span className="cashflow-legend-item">
+              <span className="cashflow-legend-dot" style={{ background: 'var(--income)' }} />
               {t('legendIncome')}
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#D97706' }} />
+            <span className="cashflow-legend-item">
+              <span className="cashflow-legend-dot" style={{ background: 'var(--fuel)' }} />
               {t('legendFuel')}
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#2563EB' }} />
+            <span className="cashflow-legend-item">
+              <span className="cashflow-legend-dot" style={{ background: 'var(--expense)' }} />
               {t('legendExpense')}
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#475569' }} />
+            <span className="cashflow-legend-item">
+              <span className="cashflow-legend-dot" style={{ background: 'var(--service)' }} />
               {t('legendService')}
             </span>
           </div>
@@ -672,23 +763,34 @@ export default function AnalyticsView({
         ) : (
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashflowData} margin={{ top: 8, right: 6, left: -12, bottom: 0 }}>
+              <BarChart data={cashflowData} margin={{ top: 8, right: 6, left: -8, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--surface-elevated)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 12,
-                    fontSize: 12.5,
+                <XAxis
+                  dataKey="axisLabel"
+                  interval={0}
+                  tick={{
+                    fill: 'var(--text-muted)',
+                    fontSize: cashflowData.length > 8 ? (lang === 'zh' ? 11 : 9.5) : 12,
                   }}
-                  formatter={(value) => formatMoney(value, currency, 0)}
+                  axisLine={false}
+                  tickLine={false}
                 />
-                <Bar dataKey="income" name={t('legendIncome')} fill="#059669" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="fuel" name={t('legendFuel')} stackId="spend" fill="#D97706" shape={renderSpendBarShape('fuel')} />
-                <Bar dataKey="expense" name={t('legendExpense')} stackId="spend" fill="#2563EB" shape={renderSpendBarShape('expense')} />
-                <Bar dataKey="service" name={t('legendService')} stackId="spend" fill="#475569" shape={renderSpendBarShape('service')} />
+                <YAxis
+                  domain={[0, cashflowYMax]}
+                  width={40}
+                  tickFormatter={formatCashflowYTick}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: 'var(--border)', radius: 6 }}
+                  content={renderCashflowTooltip}
+                />
+                <Bar dataKey="income" name={t('legendIncome')} fill="var(--income)" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="fuel" name={t('legendFuel')} stackId="spend" fill="var(--fuel)" shape={renderSpendBarShape('fuel')} />
+                <Bar dataKey="expense" name={t('legendExpense')} stackId="spend" fill="var(--expense)" shape={renderSpendBarShape('expense')} />
+                <Bar dataKey="service" name={t('legendService')} stackId="spend" fill="var(--service)" shape={renderSpendBarShape('service')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
