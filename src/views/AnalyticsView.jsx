@@ -763,7 +763,7 @@ export default function AnalyticsView({
         ) : (
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashflowData} margin={{ top: 8, right: 6, left: -8, bottom: 0 }}>
+              <BarChart data={cashflowData} accessibilityLayer={false} margin={{ top: 8, right: 6, left: -8, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis
                   dataKey="axisLabel"
@@ -784,7 +784,7 @@ export default function AnalyticsView({
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: 'var(--border)', radius: 6 }}
+                  cursor={{ fill: 'var(--border)', stroke: 'none', radius: 6 }}
                   content={renderCashflowTooltip}
                 />
                 <Bar dataKey="income" name={t('legendIncome')} fill="var(--income)" radius={[5, 5, 0, 0]} />
@@ -800,14 +800,24 @@ export default function AnalyticsView({
       {/* 4. Fuel Trend & 5. Gas Station Stats */}
       <div className="chart-grid two-col">
         <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">{t('fuelTrendChart')} ({unitLabel})</h2>
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <h2 className="card-title">{t('fuelTrendChart')}</h2>
             <span
               className="tag accent num"
               id="stats-fuel-avg-badge"
-              style={{ fontSize: 13.5, fontWeight: 700, padding: '4px 10px' }}
+              style={{
+                fontSize: 12.5,
+                fontWeight: 700,
+                padding: '4px 10px',
+                justifyContent: 'center',
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                lineHeight: 1.25,
+              }}
             >
               {t('avgLabel')} {formatEconomy(filteredAvgKmPerL, fuelUnit)}
+              {filteredAvgKmPerL && isFinite(filteredAvgKmPerL) && filteredAvgKmPerL > 0 ? ` ${unitLabel}` : ''}
             </span>
           </div>
           {economyData.length < 2 ? (
@@ -817,7 +827,7 @@ export default function AnalyticsView({
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={economyData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <LineChart data={economyData} accessibilityLayer={false} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
                   <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
