@@ -1171,7 +1171,13 @@ export default function AnalyticsView({
                   axisLine={false}
                   tickLine={false}
                 />
-                <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                <YAxis
+                  domain={['auto', 'auto']}
+                  tickFormatter={(v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : v)}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <Tooltip
                   contentStyle={{
                     background: 'var(--surface-elevated)',
@@ -1206,8 +1212,31 @@ export default function AnalyticsView({
                   }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
-                  <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                  <XAxis
+                    dataKey="date"
+                    interval={economyData.length <= 12 ? 0 : 'preserveStartEnd'}
+                    padding={{ left: 8, right: 6 }}
+                    tick={{
+                      fill: 'var(--text-muted)',
+                      fontSize:
+                        economyEffectiveGran === 'year'
+                          ? 12
+                          : economyData.length > 8
+                            ? lang === 'zh'
+                              ? 11
+                              : 9.5
+                            : 11.5,
+                    }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={['auto', 'auto']}
+                    tickFormatter={(v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(1) : v)}
+                    tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <Tooltip
                     contentStyle={{
                       background: 'var(--surface-elevated)',
