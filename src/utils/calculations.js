@@ -249,15 +249,21 @@ export function formatMonthLabel(mk, lang = 'zh') {
   return `${y}年${mNum}月`;
 }
 
-export function formatShortMonth(mk, lang = 'zh') {
+export function formatShortMonth(mk, lang = 'zh', compact = false) {
   if (!mk || mk.length < 7) return mk;
   const [y, m] = mk.split('-');
   const mNum = Number(m);
   if (lang === 'en') {
     const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${names[mNum - 1] || m}'${y.slice(2)}`;
+    const name = names[mNum - 1] || m;
+    return compact ? name : `${name}'${y.slice(2)}`;
   }
-  return `${mNum}月`;
+  if (lang === 'ms') {
+    const names = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+    const name = names[mNum - 1] || m;
+    return compact ? name : `${name}'${y.slice(2)}`;
+  }
+  return compact ? String(mNum) : `${mNum}月`;
 }
 
 export function addMonthsIso(dateStr, months) {
