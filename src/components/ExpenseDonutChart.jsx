@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useId } from 'react';
-import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 const CX = 90;
 const CY = 90;
@@ -79,10 +79,13 @@ export default function ExpenseDonutChart({
   ariaLabel = 'Expense breakdown donut chart',
   showAllLabel = 'Show all',
   collapseLabel = 'Show less',
-  resetLabel = 'Reset',
+  hiddenIds: controlledHiddenIds,
+  onChangeHiddenIds,
 }) {
   const maskId = `donut-sweep-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [hiddenIds, setHiddenIds] = useState(() => new Set());
+  const [internalHiddenIds, setInternalHiddenIds] = useState(() => new Set());
+  const hiddenIds = controlledHiddenIds || internalHiddenIds;
+  const setHiddenIds = onChangeHiddenIds || setInternalHiddenIds;
   const [hoveredId, setHoveredId] = useState(null);
   const [lockedId, setLockedId] = useState(null);
   const [expanded, setExpanded] = useState(false);
@@ -196,12 +199,6 @@ export default function ExpenseDonutChart({
       if (hoveredId === id) setHoveredId(null);
       if (lockedId === id) setLockedId(null);
     }
-  };
-
-  const resetAll = () => {
-    setHiddenIds(new Set());
-    setHoveredId(null);
-    setLockedId(null);
   };
 
   const hiddenCount = effectiveHidden.size;
@@ -349,41 +346,28 @@ export default function ExpenseDonutChart({
             })}
           </div>
 
-          {(canCollapse || hiddenCount > 0) && (
+          {canCollapse && (
             <div className="expense-donut-actions">
-              {canCollapse && (
-                <button
-                  type="button"
-                  id="expense-donut-toggle-btn"
-                  className="expense-donut-action-btn"
-                  onClick={() => setExpanded((v) => !v)}
-                >
-                  {expanded ? (
-                    <>
-                      <span>{collapseLabel}</span>
-                      <ChevronUp size={14} />
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {showAllLabel} ({series.length})
-                      </span>
-                      <ChevronDown size={14} />
-                    </>
-                  )}
-                </button>
-              )}
-              {hiddenCount > 0 && (
-                <button
-                  type="button"
-                  id="expense-donut-reset-btn"
-                  className="expense-donut-action-btn ghost"
-                  onClick={resetAll}
-                >
-                  <RotateCcw size={13} />
-                  <span>{resetLabel}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                id="expense-donut-toggle-btn"
+                className="expense-donut-action-btn"
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? (
+                  <>
+                    <span>{collapseLabel}</span>
+                    <ChevronUp size={14} />
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {showAllLabel} ({series.length})
+                    </span>
+                    <ChevronDown size={14} />
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>
