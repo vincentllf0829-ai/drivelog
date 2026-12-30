@@ -1155,7 +1155,7 @@ export default function AnalyticsView({
                   dataKey="value"
                   stroke="var(--accent)"
                   strokeWidth={2.6}
-                  dot={false}
+                  dot={{ r: 3.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2 }}
                   activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
                 />
               </LineChart>
@@ -1217,7 +1217,7 @@ export default function AnalyticsView({
                     dot={
                       economyEffectiveGran === 'year'
                         ? { r: 4.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2.3 }
-                        : false
+                        : { r: 3.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2 }
                     }
                     activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
                   >
