@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -9,6 +9,8 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
+  LabelList,
+  ReferenceLine,
 } from 'recharts';
 import { SlidersHorizontal, X, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import {
@@ -75,6 +77,10 @@ export default function AnalyticsView({
   const [showAllStations, setShowAllStations] = useState(false);
   const [expandedStationKeys, setExpandedStationKeys] = useState(() => new Set());
   const [donutHiddenIds, setDonutHiddenIds] = useState(() => new Set());
+  const [cashflowGran, setCashflowGran] = useState('year');
+  const [fuelGran, setFuelGran] = useState('year');
+  const cashflowScrollRef = useRef(null);
+  const fuelScrollRef = useRef(null);
 
   const toggleStationKey = (key) => {
     setExpandedStationKeys((prev) => {
@@ -170,8 +176,8 @@ export default function AnalyticsView({
     };
   }, [fRefuels, fExpenses, fIncomes]);
 
-  // Monthly cashflow chart data
-  const cashflowData = useMemo(() => {
+  // Monthly cashflow chart data (+ yearly rollup when spanning > 12 months)
+  const cashflowMonthlyData = useMemo(() => {
     const map = new Map();
     const ensure = (mk) => {
       if (!map.has(mk)) {
@@ -179,6 +185,8 @@ export default function AnalyticsView({
         const fullLabel = formatShortMonth(mk, lang);
         map.set(mk, {
           mk,
+          year: mk.slice(0, 4),
+          monthNum: mNum,
           label: fullLabel,
           axisLabel: lang === 'zh' && mNum ? String(mNum) : fullLabel,
           fuel: 0,
@@ -211,6 +219,54 @@ export default function AnalyticsView({
       }));
   }, [fRefuels, fExpenses, fIncomes, lang]);
 
+  const cashflowYearlyData = useMemo(() => {
+    const yMap = new Map();
+    cashflowMonthlyData.forEach((d) => {
+      const yr = d.year;
+      if (!yr) return;
+      if (!yMap.has(yr)) {
+        yMap.set(yr, {
+          mk: yr,
+          year: yr,
+          label: lang === 'zh' ? `${yr} 年` : yr,
+          axisLabel: yr,
+          fuel: 0,
+          expense: 0,
+          service: 0,
+          income: 0,
+        });
+      }
+      const b = yMap.get(yr);
+      b.fuel += d.fuel;
+      b.expense += d.expense;
+      b.service += d.service;
+      b.income += d.income;
+    });
+    return Array.from(yMap.values()).sort((a, b) => a.year.localeCompare(b.year));
+  }, [cashflowMonthlyData, lang]);
+
+  const cashflowShowToggle = cashflowMonthlyData.length > 12 && cashflowYearlyData.length >= 2;
+  const cashflowEffectiveGran = cashflowShowToggle ? cashflowGran : 'month';
+  const cashflowIsScroll = cashflowShowToggle && cashflowEffectiveGran === 'month';
+  const cashflowData =
+    cashflowEffectiveGran === 'year' ? cashflowYearlyData : cashflowMonthlyData;
+  const cashflowJanKeys = useMemo(
+    () =>
+      cashflowMonthlyData
+        .filter((d, idx) => idx > 0 && d.monthNum === 1)
+        .map((d) => d.mk),
+    [cashflowMonthlyData]
+  );
+
+  useEffect(() => {
+    if (!cashflowIsScroll || !cashflowScrollRef.current) return;
+    const el = cashflowScrollRef.current;
+    const raf = requestAnimationFrame(() => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [cashflowIsScroll, cashflowMonthlyData.length]);
+
   const cashflowYMax = useMemo(() => {
     const maxRaw = cashflowData.reduce(
       (m, d) => Math.max(m, d.income, d.fuel + d.expense + d.service),
@@ -219,11 +275,12 @@ export default function AnalyticsView({
     if (maxRaw <= 0) return 1000;
     if (maxRaw < 1000) return Math.ceil((maxRaw * 1.15) / 200) * 200;
     if (maxRaw <= 3000) return Math.ceil((maxRaw * 1.12) / 500) * 500;
-    return Math.ceil((maxRaw * 1.12) / 1000) * 1000;
+    if (maxRaw <= 15000) return Math.ceil((maxRaw * 1.12) / 1000) * 1000;
+    return Math.ceil((maxRaw * 1.12) / 5000) * 5000;
   }, [cashflowData]);
 
   const formatCashflowYTick = (v) => {
-    if (v === 0) return '0';
+    if (v <= 0) return '0';
     if (v >= 1000) return `${Number((v / 1000).toFixed(1))}k`;
     return String(v);
   };
@@ -259,37 +316,96 @@ export default function AnalyticsView({
     return wLiters > 0 ? wDist / wLiters : null;
   }, [fRefuels]);
 
-  // Fuel economy trend data (weighted monthly average for year / all / >=365d ranges)
-  const economyData = useMemo(() => {
+  // Fuel economy trend data (weighted monthly/yearly average for year / all / >=365d ranges)
+  const economyMonthlyData = useMemo(() => {
+    if (!useMonthlyEconomy) return [];
     const valid = fRefuels.filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
-    if (useMonthlyEconomy) {
-      const mMap = new Map();
-      for (const r of valid) {
-        const mk = monthKey(r.date);
-        if (!mk) continue;
-        const dist = Number(r.distance) || 0;
-        const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
-        if (dist <= 0 || liters <= 0) continue;
-        if (!mMap.has(mk)) mMap.set(mk, { mk, dist: 0, liters: 0 });
-        const b = mMap.get(mk);
-        b.dist += dist;
-        b.liters += liters;
-      }
-      const monthly = Array.from(mMap.values())
-        .sort((a, b) => a.mk.localeCompare(b.mk))
-        .map((b) => ({
-          date: formatShortMonth(b.mk, lang),
-          value: convertEconomyNumber(b.dist / b.liters, fuelUnit),
-        }));
-      if (monthly.length >= 2) return monthly;
+    const mMap = new Map();
+    for (const r of valid) {
+      const mk = monthKey(r.date);
+      if (!mk) continue;
+      const dist = Number(r.distance) || 0;
+      const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
+      if (dist <= 0 || liters <= 0) continue;
+      if (!mMap.has(mk)) mMap.set(mk, { mk, dist: 0, liters: 0 });
+      const b = mMap.get(mk);
+      b.dist += dist;
+      b.liters += liters;
     }
+    return Array.from(mMap.values())
+      .sort((a, b) => a.mk.localeCompare(b.mk))
+      .map((b) => ({
+        mk: b.mk,
+        year: b.mk.slice(0, 4),
+        monthNum: Number(b.mk.slice(5)) || 0,
+        date: formatShortMonth(b.mk, lang),
+        value: convertEconomyNumber(b.dist / b.liters, fuelUnit),
+        dist: b.dist,
+        liters: b.liters,
+      }));
+  }, [fRefuels, fuelUnit, useMonthlyEconomy, lang]);
+
+  const economyYearlyData = useMemo(() => {
+    if (!useMonthlyEconomy) return [];
+    const yMap = new Map();
+    for (const b of economyMonthlyData) {
+      if (!yMap.has(b.year)) yMap.set(b.year, { year: b.year, dist: 0, liters: 0 });
+      const y = yMap.get(b.year);
+      y.dist += b.dist;
+      y.liters += b.liters;
+    }
+    return Array.from(yMap.values())
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .map((y) => ({
+        mk: y.year,
+        date: y.year,
+        value: convertEconomyNumber(y.dist / y.liters, fuelUnit),
+      }));
+  }, [economyMonthlyData, fuelUnit, useMonthlyEconomy]);
+
+  const economyShowToggle =
+    useMonthlyEconomy && economyMonthlyData.length > 12 && economyYearlyData.length >= 2;
+  const economyEffectiveGran = economyShowToggle ? fuelGran : 'month';
+  const economyIsScroll = economyShowToggle && economyEffectiveGran === 'month';
+  const economyJanKeys = useMemo(
+    () =>
+      economyMonthlyData
+        .filter((d, idx) => idx > 0 && d.monthNum === 1)
+        .map((d) => d.mk),
+    [economyMonthlyData]
+  );
+
+  useEffect(() => {
+    if (!economyIsScroll || !fuelScrollRef.current) return;
+    const el = fuelScrollRef.current;
+    const raf = requestAnimationFrame(() => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [economyIsScroll, economyMonthlyData.length]);
+
+  const economyData = useMemo(() => {
+    if (economyEffectiveGran === 'year' && economyYearlyData.length >= 2) {
+      return economyYearlyData;
+    }
+    if (useMonthlyEconomy && economyMonthlyData.length >= 2) {
+      return economyMonthlyData;
+    }
+    const valid = fRefuels.filter((r) => r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80);
     return valid.map((r) => ({
       date: r.date.slice(5),
       value: convertEconomyNumber(r.kmPerL, fuelUnit),
       station: r.station || '',
       odo: r.odometer,
     }));
-  }, [fRefuels, fuelUnit, useMonthlyEconomy, lang]);
+  }, [
+    fRefuels,
+    fuelUnit,
+    useMonthlyEconomy,
+    economyEffectiveGran,
+    economyYearlyData,
+    economyMonthlyData,
+  ]);
 
   // Expense breakdown donut chart
   const breakdownData = useMemo(() => {
@@ -468,6 +584,25 @@ export default function AnalyticsView({
     });
     return count;
   }, [donutHiddenIds, breakdownData]);
+
+  const renderScrollMonthTick = ({ x, y, payload }) => {
+    const mk = String(payload?.value || '');
+    const mNum = Number(mk.slice(5)) || 0;
+    const isJan = mNum === 1;
+    const text = isJan ? `${mk.slice(2, 4)}/1` : String(mNum || mk);
+    return (
+      <text
+        x={x}
+        y={y + 12}
+        textAnchor="middle"
+        fontSize={11}
+        fontWeight={isJan ? 700 : 500}
+        fill={isJan ? 'var(--text)' : 'var(--text-muted)'}
+      >
+        {text}
+      </text>
+    );
+  };
 
   const renderCashflowTooltip = ({ active, payload }) => {
     if (!active || !payload || payload.length === 0) return null;
@@ -736,7 +871,35 @@ export default function AnalyticsView({
       {/* 3. Monthly Cashflow Chart */}
       <div className="card" id="stats-cashflow-card">
         <div className="card-header" style={{ flexWrap: 'wrap', gap: '8px 12px' }}>
-          <h2 className="card-title">{t('cashflowChart')}</h2>
+          <div className="chart-title-row">
+            <h2 className="card-title">
+              {cashflowEffectiveGran === 'year' ? t('cashflowYearlyChart') : t('cashflowChart')}
+            </h2>
+            {cashflowShowToggle && (
+              <div className="chart-gran-toggle" role="tablist" aria-label={t('cashflowChart')}>
+                <button
+                  type="button"
+                  id="cashflow-gran-year"
+                  role="tab"
+                  aria-selected={cashflowGran === 'year'}
+                  className={`chart-gran-btn ${cashflowGran === 'year' ? 'active' : ''}`}
+                  onClick={() => setCashflowGran('year')}
+                >
+                  {t('granYear')}
+                </button>
+                <button
+                  type="button"
+                  id="cashflow-gran-month"
+                  role="tab"
+                  aria-selected={cashflowGran === 'month'}
+                  className={`chart-gran-btn ${cashflowGran === 'month' ? 'active' : ''}`}
+                  onClick={() => setCashflowGran('month')}
+                >
+                  {t('granMonth')}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="cashflow-legend">
             <span className="cashflow-legend-item">
               <span className="cashflow-legend-dot" style={{ background: 'var(--income)' }} />
@@ -756,28 +919,121 @@ export default function AnalyticsView({
             </span>
           </div>
         </div>
+        {cashflowIsScroll && (
+          <div className="chart-scroll-hint">{t('chartScrollHint')}</div>
+        )}
         {cashflowData.length === 0 ? (
           <div className="empty-state" style={{ padding: 24 }}>
             <div className="empty-sub">{t('noChartData')}</div>
           </div>
+        ) : cashflowIsScroll ? (
+          <div className="chart-scroll-wrap" ref={cashflowScrollRef}>
+            <BarChart
+              key={`cf-scroll-${cashflowData.length}-${filterState.period || 'all'}`}
+              data={cashflowData}
+              width={Math.max(320, cashflowData.length * 40)}
+              height={240}
+              accessibilityLayer={false}
+              margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              {cashflowJanKeys.map((jk) => (
+                <ReferenceLine key={jk} x={jk} stroke="var(--border-strong)" strokeDasharray="3 3" strokeOpacity={0.7} />
+              ))}
+              <XAxis
+                dataKey="mk"
+                interval={0}
+                tick={renderScrollMonthTick}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                domain={[0, cashflowYMax]}
+                width={42}
+                tickFormatter={formatCashflowYTick}
+                tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                cursor={{ fill: 'var(--border)', stroke: 'none', radius: 6 }}
+                content={renderCashflowTooltip}
+              />
+              <Bar
+                dataKey="income"
+                name={t('legendIncome')}
+                fill="var(--income)"
+                radius={[5, 5, 0, 0]}
+                isAnimationActive
+                animationDuration={650}
+                animationEasing="ease-out"
+                animationBegin={0}
+              />
+              <Bar
+                dataKey="fuel"
+                name={t('legendFuel')}
+                stackId="spend"
+                fill="var(--fuel)"
+                shape={renderSpendBarShape('fuel')}
+                isAnimationActive
+                animationDuration={650}
+                animationEasing="ease-out"
+                animationBegin={40}
+              />
+              <Bar
+                dataKey="expense"
+                name={t('legendExpense')}
+                stackId="spend"
+                fill="var(--expense)"
+                shape={renderSpendBarShape('expense')}
+                isAnimationActive
+                animationDuration={650}
+                animationEasing="ease-out"
+                animationBegin={80}
+              />
+              <Bar
+                dataKey="service"
+                name={t('legendService')}
+                stackId="spend"
+                fill="var(--service)"
+                shape={renderSpendBarShape('service')}
+                isAnimationActive
+                animationDuration={650}
+                animationEasing="ease-out"
+                animationBegin={120}
+              />
+            </BarChart>
+          </div>
         ) : (
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashflowData} accessibilityLayer={false} margin={{ top: 8, right: 6, left: -8, bottom: 0 }}>
+              <BarChart
+                key={`cf-${cashflowEffectiveGran}-${cashflowData.length}-${filterState.period || 'all'}`}
+                data={cashflowData}
+                accessibilityLayer={false}
+                margin={{ top: 8, right: 6, left: -8, bottom: 0 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis
                   dataKey="axisLabel"
                   interval={0}
                   tick={{
                     fill: 'var(--text-muted)',
-                    fontSize: cashflowData.length > 8 ? (lang === 'zh' ? 11 : 9.5) : 12,
+                    fontSize:
+                      cashflowEffectiveGran === 'year'
+                        ? 12
+                        : cashflowData.length > 8
+                          ? lang === 'zh'
+                            ? 11
+                            : 9.5
+                          : 12,
                   }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[0, cashflowYMax]}
-                  width={40}
+                  width={42}
                   tickFormatter={formatCashflowYTick}
                   tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
                   axisLine={false}
@@ -787,10 +1043,49 @@ export default function AnalyticsView({
                   cursor={{ fill: 'var(--border)', stroke: 'none', radius: 6 }}
                   content={renderCashflowTooltip}
                 />
-                <Bar dataKey="income" name={t('legendIncome')} fill="var(--income)" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="fuel" name={t('legendFuel')} stackId="spend" fill="var(--fuel)" shape={renderSpendBarShape('fuel')} />
-                <Bar dataKey="expense" name={t('legendExpense')} stackId="spend" fill="var(--expense)" shape={renderSpendBarShape('expense')} />
-                <Bar dataKey="service" name={t('legendService')} stackId="spend" fill="var(--service)" shape={renderSpendBarShape('service')} />
+                <Bar
+                  dataKey="income"
+                  name={t('legendIncome')}
+                  fill="var(--income)"
+                  radius={[5, 5, 0, 0]}
+                  isAnimationActive
+                  animationDuration={650}
+                  animationEasing="ease-out"
+                  animationBegin={0}
+                />
+                <Bar
+                  dataKey="fuel"
+                  name={t('legendFuel')}
+                  stackId="spend"
+                  fill="var(--fuel)"
+                  shape={renderSpendBarShape('fuel')}
+                  isAnimationActive
+                  animationDuration={650}
+                  animationEasing="ease-out"
+                  animationBegin={40}
+                />
+                <Bar
+                  dataKey="expense"
+                  name={t('legendExpense')}
+                  stackId="spend"
+                  fill="var(--expense)"
+                  shape={renderSpendBarShape('expense')}
+                  isAnimationActive
+                  animationDuration={650}
+                  animationEasing="ease-out"
+                  animationBegin={80}
+                />
+                <Bar
+                  dataKey="service"
+                  name={t('legendService')}
+                  stackId="spend"
+                  fill="var(--service)"
+                  shape={renderSpendBarShape('service')}
+                  isAnimationActive
+                  animationDuration={650}
+                  animationEasing="ease-out"
+                  animationBegin={120}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -801,7 +1096,35 @@ export default function AnalyticsView({
       <div className="chart-grid two-col">
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <h2 className="card-title">{t('fuelTrendChart')}</h2>
+            <div className="chart-title-row">
+              <h2 className="card-title">
+                {economyEffectiveGran === 'year' ? t('fuelTrendYearlyChart') : t('fuelTrendChart')}
+              </h2>
+              {economyShowToggle && (
+                <div className="chart-gran-toggle" role="tablist" aria-label={t('fuelTrendChart')}>
+                  <button
+                    type="button"
+                    id="fuel-gran-year"
+                    role="tab"
+                    aria-selected={fuelGran === 'year'}
+                    className={`chart-gran-btn ${fuelGran === 'year' ? 'active' : ''}`}
+                    onClick={() => setFuelGran('year')}
+                  >
+                    {t('granYear')}
+                  </button>
+                  <button
+                    type="button"
+                    id="fuel-gran-month"
+                    role="tab"
+                    aria-selected={fuelGran === 'month'}
+                    className={`chart-gran-btn ${fuelGran === 'month' ? 'active' : ''}`}
+                    onClick={() => setFuelGran('month')}
+                  >
+                    {t('granMonth')}
+                  </button>
+                </div>
+              )}
+            </div>
             <span
               className="tag accent num"
               id="stats-fuel-avg-badge"
@@ -820,14 +1143,68 @@ export default function AnalyticsView({
               {filteredAvgKmPerL && isFinite(filteredAvgKmPerL) && filteredAvgKmPerL > 0 ? ` ${unitLabel}` : ''}
             </span>
           </div>
+          {economyIsScroll && (
+            <div className="chart-scroll-hint">{t('chartScrollHint')}</div>
+          )}
           {economyData.length < 2 ? (
             <div className="empty-state" style={{ padding: 24 }}>
               <div className="empty-sub">{t('noChartData')}</div>
             </div>
+          ) : economyIsScroll ? (
+            <div className="chart-scroll-wrap" ref={fuelScrollRef}>
+              <LineChart
+                key={`ft-scroll-${economyData.length}-${filterState.period || 'all'}`}
+                data={economyData}
+                width={Math.max(320, economyData.length * 40)}
+                height={240}
+                accessibilityLayer={false}
+                margin={{ top: 12, right: 16, left: -14, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                {economyJanKeys.map((jk) => (
+                  <ReferenceLine key={jk} x={jk} stroke="var(--border-strong)" strokeDasharray="3 3" strokeOpacity={0.7} />
+                ))}
+                <XAxis
+                  dataKey="mk"
+                  interval={0}
+                  tick={renderScrollMonthTick}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--surface-elevated)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 12,
+                    fontSize: 12.5,
+                  }}
+                  formatter={(val) => [`${val} ${unitLabel}`, t('avgEconomy')]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="value"
+                  stroke="var(--accent)"
+                  strokeWidth={2.6}
+                  dot={false}
+                  activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
+                />
+              </LineChart>
+            </div>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={economyData} accessibilityLayer={false} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <LineChart
+                  key={`ft-${economyEffectiveGran}-${economyData.length}-${filterState.period || 'all'}`}
+                  data={economyData}
+                  accessibilityLayer={false}
+                  margin={{
+                    top: economyEffectiveGran === 'year' ? 26 : 8,
+                    right: economyEffectiveGran === 'year' ? 20 : 12,
+                    left: -14,
+                    bottom: 0,
+                  }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
                   <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 11.5 }} axisLine={false} tickLine={false} />
@@ -845,9 +1222,25 @@ export default function AnalyticsView({
                     dataKey="value"
                     stroke="var(--accent)"
                     strokeWidth={2.6}
-                    dot={false}
+                    dot={
+                      economyEffectiveGran === 'year'
+                        ? { r: 4.5, fill: 'var(--surface)', stroke: 'var(--accent)', strokeWidth: 2.3 }
+                        : false
+                    }
                     activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0 }}
-                  />
+                  >
+                    {economyEffectiveGran === 'year' && (
+                      <LabelList
+                        dataKey="value"
+                        position="top"
+                        offset={10}
+                        fill="var(--text)"
+                        fontSize={11.5}
+                        fontWeight={700}
+                        formatter={(v) => (typeof v === 'number' ? v.toFixed(1) : v)}
+                      />
+                    )}
+                  </Line>
                 </LineChart>
               </ResponsiveContainer>
             </div>
