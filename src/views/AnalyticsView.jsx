@@ -17,7 +17,6 @@ import {
   DEFAULT_FILTER_STATE,
   formatMoney,
   formatNumber,
-  formatEconomy,
   formatDuration,
   formatShortDayLabel,
   convertEconomyNumber,
@@ -298,23 +297,6 @@ export default function AnalyticsView({
     const p = filterState.period || DEFAULT_FILTER_STATE.period;
     return p === 'this_year' || p === 'all';
   }, [filterState]);
-
-  // Weighted filtered period average (total distance / total liters across valid tanks)
-  const filteredAvgKmPerL = useMemo(() => {
-    let wDist = 0;
-    let wLiters = 0;
-    for (const r of fRefuels) {
-      if (r.kmPerL && r.kmPerL > 1 && r.kmPerL < 80) {
-        const dist = Number(r.distance) || 0;
-        const liters = dist > 0 ? dist / r.kmPerL : Number(r.liters) || 0;
-        if (dist > 0 && liters > 0) {
-          wDist += dist;
-          wLiters += liters;
-        }
-      }
-    }
-    return wLiters > 0 ? wDist / wLiters : null;
-  }, [fRefuels]);
 
   // Fuel economy trend data (weighted monthly/yearly average for year / all / >=365d ranges)
   const economyMonthlyData = useMemo(() => {
@@ -1096,52 +1078,33 @@ export default function AnalyticsView({
       <div className="chart-grid two-col">
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <div className="chart-title-row">
-              <h2 className="card-title">
-                {economyEffectiveGran === 'year' ? t('fuelTrendYearlyChart') : t('fuelTrendChart')}
-              </h2>
-              {economyShowToggle && (
-                <div className="chart-gran-toggle" role="tablist" aria-label={t('fuelTrendChart')}>
-                  <button
-                    type="button"
-                    id="fuel-gran-year"
-                    role="tab"
-                    aria-selected={fuelGran === 'year'}
-                    className={`chart-gran-btn ${fuelGran === 'year' ? 'active' : ''}`}
-                    onClick={() => setFuelGran('year')}
-                  >
-                    {t('granYear')}
-                  </button>
-                  <button
-                    type="button"
-                    id="fuel-gran-month"
-                    role="tab"
-                    aria-selected={fuelGran === 'month'}
-                    className={`chart-gran-btn ${fuelGran === 'month' ? 'active' : ''}`}
-                    onClick={() => setFuelGran('month')}
-                  >
-                    {t('granMonth')}
-                  </button>
-                </div>
-              )}
-            </div>
-            <span
-              className="tag accent num"
-              id="stats-fuel-avg-badge"
-              style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                padding: '4px 10px',
-                justifyContent: 'center',
-                textAlign: 'center',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                lineHeight: 1.25,
-              }}
-            >
-              {t('avgLabel')} {formatEconomy(filteredAvgKmPerL, fuelUnit)}
-              {filteredAvgKmPerL && isFinite(filteredAvgKmPerL) && filteredAvgKmPerL > 0 ? ` ${unitLabel}` : ''}
-            </span>
+            <h2 className="card-title">
+              {economyEffectiveGran === 'year' ? t('fuelTrendYearlyChart') : t('fuelTrendChart')}
+            </h2>
+            {economyShowToggle && (
+              <div className="chart-gran-toggle" role="tablist" aria-label={t('fuelTrendChart')}>
+                <button
+                  type="button"
+                  id="fuel-gran-year"
+                  role="tab"
+                  aria-selected={fuelGran === 'year'}
+                  className={`chart-gran-btn ${fuelGran === 'year' ? 'active' : ''}`}
+                  onClick={() => setFuelGran('year')}
+                >
+                  {t('granYear')}
+                </button>
+                <button
+                  type="button"
+                  id="fuel-gran-month"
+                  role="tab"
+                  aria-selected={fuelGran === 'month'}
+                  className={`chart-gran-btn ${fuelGran === 'month' ? 'active' : ''}`}
+                  onClick={() => setFuelGran('month')}
+                >
+                  {t('granMonth')}
+                </button>
+              </div>
+            )}
           </div>
           {economyIsScroll && (
             <div className="chart-scroll-hint">{t('chartScrollHint')}</div>
