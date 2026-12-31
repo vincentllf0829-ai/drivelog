@@ -68,7 +68,12 @@ export default function RemindersView({
               <span>
                 {getReminderTypeLabel(r.category || r.type, lang, customCategories, remKind)}
                 {r.vendor ? ` · ${r.vendor}` : ''}
-                {r.notes ? ` · ${r.notes}` : ''}
+                {r.notes ? (
+                  <>
+                    {' · '}
+                    <span className="selectable-text">{r.notes}</span>
+                  </>
+                ) : null}
               </span>
               {(r.vendor || r.mapsUrl || (r.lat !== '' && r.lat !== undefined)) && (
                 <MapsLink

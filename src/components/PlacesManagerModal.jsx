@@ -348,7 +348,7 @@ export default function PlacesManagerModal({
                         </div>
                         {(p.address || p.notes) && (
                           <div
-                            className="record-meta"
+                            className="record-meta selectable-text"
                             style={{
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',

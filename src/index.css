@@ -123,6 +123,39 @@ body {
   overflow-x: hidden;
 }
 
+/* Disable accidental long-press text selection/copy on touch devices (iOS & Android).
+   Desktop mouse browsers remain selectable for convenient testing and copying. */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  .selectable-text,
+  .plate-badge,
+  .vehicle-plate-mini,
+  .tl-expand-note,
+  .record-note-text,
+  .nearby-addr {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
 button,
 input,
 select,
