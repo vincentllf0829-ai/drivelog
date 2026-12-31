@@ -570,9 +570,33 @@ export default function AnalyticsView({
 
   const economyShowDotsNormal = economyData.length <= 15;
 
-  // Expense breakdown donut chart
+  // Expense breakdown donut chart (group by normalized display name so edited/legacy entries merge cleanly)
   const breakdownData = useMemo(() => {
     const map = new Map();
+    const NEUTRAL_COLORS = new Set(['#64748b', '#475569']);
+    const addSlice = (kind, displayLabel, amount, color, fallbackName) => {
+      const amt = Number(amount) || 0;
+      if (amt <= 0) return;
+      const cleanName = String(displayLabel || '').trim() || fallbackName;
+      const key = `${kind}_${cleanName.toLowerCase()}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          id: key,
+          name: cleanName,
+          value: amt,
+          color: color || '#475569',
+        });
+      } else {
+        const existing = map.get(key);
+        existing.value += amt;
+        const curColor = String(existing.color || '').toLowerCase();
+        const nextColor = String(color || '').toLowerCase();
+        if (NEUTRAL_COLORS.has(curColor) && nextColor && !NEUTRAL_COLORS.has(nextColor)) {
+          existing.color = color;
+        }
+      }
+    };
+
     if (summary.fuelSpend > 0) {
       map.set('fuel', { id: 'fuel', name: t('typeRefuel'), value: Number(summary.fuelSpend.toFixed(2)), color: '#D97706' });
     }
@@ -581,28 +605,11 @@ export default function AnalyticsView({
       if (kind === 'service') {
         const entries = getServiceBreakdownEntries(e, lang, settings.categories);
         entries.forEach((entry) => {
-          if (entry.amount <= 0) return;
-          const cleanLabel = String(entry.label || '').trim();
-          const key = cleanLabel
-            ? `service_${entry.category}_${cleanLabel}`
-            : `service_${entry.category}`;
-          if (!map.has(key)) {
-            map.set(key, {
-              id: key,
-              name: entry.displayLabel,
-              value: 0,
-              color: entry.color || '#475569',
-            });
-          }
-          map.get(key).value += entry.amount;
+          addSlice('service', entry.displayLabel, entry.amount, entry.color, t('typeService'));
         });
       } else {
         const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
-        const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
-        if (!map.has(key)) {
-          map.set(key, { id: key, name: cat.label, value: 0, color: cat.color });
-        }
-        map.get(key).value += Number(e.amount) || 0;
+        addSlice('expense', cat.label, e.amount, cat.color, t('typeExpense'));
       }
     });
     return Array.from(map.values())
