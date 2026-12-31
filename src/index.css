@@ -4717,7 +4717,6 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--surface-2);
   border: 1px solid var(--border);
   overflow: hidden;
-  contain: layout style;
 }
 
 .tp-wheel-wrap.dp-wheel-wrap {
@@ -4755,10 +4754,8 @@ input[type='time']::-webkit-datetime-edit {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  will-change: scroll-position;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
 
 .tp-wheel-col::-webkit-scrollbar {

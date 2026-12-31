@@ -25,13 +25,13 @@ function FilterSheetContent({
   const mondayLabel = formatShortDayLabel(getLatestMondayIso(), lang);
 
   const periodOptions = [
-    { id: 'this_year', label: t('filterThisYear') },
-    { id: 'this_month', label: t('filterThisMonth') },
-    { id: 'last_month', label: t('filterLastMonth') },
+    { id: 'all', label: t('filterAllTime') },
     { id: 'this_week', label: `${t('filterThisWeek')} (${mondayLabel}~)` },
     { id: 'last_week', label: t('filterLastWeek') },
+    { id: 'this_month', label: t('filterThisMonth') },
+    { id: 'last_month', label: t('filterLastMonth') },
     { id: '3m', label: t('filter3M') },
-    { id: 'all', label: t('filterAllTime') },
+    { id: 'this_year', label: t('filterThisYear') },
   ];
 
   const categoryOptions = [
