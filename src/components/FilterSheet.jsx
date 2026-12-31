@@ -79,7 +79,7 @@ function FilterSheetContent({
       ...draft,
       customStart: start,
       customEnd: end,
-      period: start || end ? 'all' : draft.period || 'this_year',
+      period: start || end ? 'all' : draft.period || DEFAULT_FILTER_STATE.period,
     });
   };
 

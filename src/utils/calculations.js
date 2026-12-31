@@ -312,7 +312,7 @@ export function formatShortDayLabel(iso, lang = 'zh') {
 
 export const DEFAULT_FILTER_STATE = {
   type: 'all',
-  period: 'this_year',
+  period: 'all',
   customStart: '',
   customEnd: '',
   hasReceipt: false,
@@ -322,7 +322,7 @@ export const DEFAULT_FILTER_STATE = {
  * Computes inclusive [startIso, endIso] bounds for a filter state object.
  */
 export function getFilterDateBounds(filterState = DEFAULT_FILTER_STATE) {
-  const period = filterState?.period || 'this_year';
+  const period = filterState?.period || DEFAULT_FILTER_STATE.period;
   const customStart = filterState?.customStart || '';
   const customEnd = filterState?.customEnd || '';
   if (customStart || customEnd) {
