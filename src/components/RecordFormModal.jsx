@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, MapPin, Loader2, Plus, Calculator } from 'lucide-react';
+import { X, Trash2, Gauge, ChevronRight, ChevronDown, ChevronUp, LocateFixed, MapPin, Store, Map as MapIcon, Loader2, Plus, Calculator } from 'lucide-react';
 import {
   CATEGORY_COLOR_PALETTE,
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
@@ -24,7 +24,6 @@ import {
   reverseGeocode,
   scanNearbyFuelStationsWithMeta,
 } from '../utils/maps';
-import LocationField from './LocationField';
 import StationLogo from './StationLogo';
 import CustomSelect from './CustomSelect';
 import PlacesManagerModal from './PlacesManagerModal';
@@ -317,6 +316,85 @@ export default function RecordFormModal({
   const [vendor, setVendor] = useState(initialRecord?.vendor || '');
   const [customLabel, setCustomLabel] = useState(initialRecord?.customLabel || '');
   const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
+  const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+
+  const renderVendorPickerField = (btnId) => {
+    const mapsHref = buildGoogleMapsUrl(vendor, {
+      lat,
+      lng,
+      mapsUrl: initialRecord?.mapsUrl || '',
+    });
+    return (
+      <div className="field">
+        <label className="field-label">{t('vendor')}</label>
+        <div className="input-with-action">
+          <button
+            type="button"
+            id={btnId}
+            className="brand-select-btn"
+            style={{ flex: 1, minWidth: 0, overflow: 'hidden', minHeight: 44, height: 44, padding: '0 10px' }}
+            onClick={() => setVendorPickerOpen(true)}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1, overflow: 'hidden' }}>
+              <span
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 8,
+                  background: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Store size={16} />
+              </span>
+              <span
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: vendor ? 700 : 500,
+                  color: vendor ? 'var(--text)' : 'var(--text-muted)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  minWidth: 0,
+                }}
+              >
+                {vendor || t('pickStorePh')}
+              </span>
+            </span>
+            <ChevronRight size={17} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+          </button>
+
+          <button
+            type="button"
+            className="locate-btn"
+            onClick={() => setVendorMapPickerOpen(true)}
+            title={t('pickOnMapBtn')}
+            aria-label={t('pickOnMapBtn')}
+          >
+            <MapIcon size={17} />
+          </button>
+
+          <a
+            href={mapsHref || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`maps-action-btn icon-only ${!mapsHref ? 'disabled' : ''}`}
+            title={t('openInMaps')}
+            aria-label={t('openInMaps')}
+            onClick={(e) => {
+              if (!mapsHref) e.preventDefault();
+            }}
+          >
+            <MapPin size={16} />
+          </a>
+        </div>
+      </div>
+    );
+  };
 
   // Service fields (multi-category + multiple custom items combined into ONE record)
   const expenseCategories = useMemo(
@@ -1854,24 +1932,7 @@ export default function RecordFormModal({
                 {errors.amount && <div className="field-error-text">{errors.amount}</div>}
               </div>
 
-              <LocationField
-                label={t('vendor')}
-                kind="location"
-                value={vendor}
-                coords={lat !== '' && lng !== '' ? { lat, lng } : null}
-                mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('vendorPlaceholderExpense')}
-                savedPlaces={places}
-                showPills={false}
-                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
-                t={t}
-                lang={lang}
-                onChange={({ name, lat: nextLat, lng: nextLng }) => {
-                  setVendor(name);
-                  setLat(nextLat ?? '');
-                  setLng(nextLng ?? '');
-                }}
-              />
+              {renderVendorPickerField('expense-vendor-picker-btn')}
             </>
           )}
 
@@ -2060,24 +2121,7 @@ export default function RecordFormModal({
                 )}
               </div>
 
-              <LocationField
-                label={t('vendor')}
-                kind="location"
-                value={vendor}
-                coords={lat !== '' && lng !== '' ? { lat, lng } : null}
-                mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('vendorPlaceholderService')}
-                savedPlaces={places}
-                showPills={false}
-                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
-                t={t}
-                lang={lang}
-                onChange={({ name, lat: nextLat, lng: nextLng }) => {
-                  setVendor(name);
-                  setLat(nextLat ?? '');
-                  setLng(nextLng ?? '');
-                }}
-              />
+              {renderVendorPickerField('service-vendor-picker-btn')}
             </>
           )}
 
@@ -2679,24 +2723,7 @@ export default function RecordFormModal({
                 </div>
               </div>
 
-              <LocationField
-                label={t('vendor')}
-                kind="location"
-                value={vendor}
-                coords={lat !== '' && lng !== '' ? { lat, lng } : null}
-                mapsUrl={initialRecord?.mapsUrl || ''}
-                placeholder={t('vendorPlaceholder')}
-                savedPlaces={places}
-                showPills={false}
-                onOpenMapPicker={() => setVendorMapPickerOpen(true)}
-                t={t}
-                lang={lang}
-                onChange={({ name, lat: nextLat, lng: nextLng }) => {
-                  setVendor(name);
-                  setLat(nextLat ?? '');
-                  setLng(nextLng ?? '');
-                }}
-              />
+              {renderVendorPickerField('reminder-vendor-picker-btn')}
             </>
           )}
 
@@ -2765,6 +2792,27 @@ export default function RecordFormModal({
             setStationPickerOpen(false);
           }}
           onClose={() => setStationPickerOpen(false)}
+        />
+      )}
+
+      {vendorPickerOpen && (
+        <PlacesManagerModal
+          kind="location"
+          places={places}
+          pickerMode
+          selectedName={vendor}
+          lang={lang}
+          t={t}
+          onSavePlace={onSavePlace}
+          onDeletePlace={onDeletePlace}
+          onSyncHistory={onSyncHistoryPlaces}
+          onPickPlace={(p) => {
+            setVendor(p.name);
+            setLat(p.lat ?? '');
+            setLng(p.lng ?? '');
+            setVendorPickerOpen(false);
+          }}
+          onClose={() => setVendorPickerOpen(false)}
         />
       )}
 

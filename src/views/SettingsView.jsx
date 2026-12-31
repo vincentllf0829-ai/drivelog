@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Car,
   Fuel,
-  MapPin,
+  Store,
   Globe,
   Coins,
   Gauge,
@@ -144,7 +144,7 @@ export default function SettingsView({
             onClick={() => onOpenPlaces('location')}
           >
             <span className="profile-row-left">
-              <MapPin size={20} strokeWidth={1.85} className="profile-row-icon" />
+              <Store size={20} strokeWidth={1.85} className="profile-row-icon" />
               <span className="profile-row-title">{t('savedLocations')}</span>
             </span>
             <span className="profile-row-right">
