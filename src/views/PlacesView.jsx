@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, Plus, Search, X, RefreshCw, MapPin, Navigation, Pin } from 'lucide-react';
+import { ChevronLeft, Plus, Search, X, RefreshCw, Store, Navigation, Pin } from 'lucide-react';
 import { hasCoords } from '../utils/maps';
 import { comparePinnedPlaces } from '../constants';
 import MapsLink from '../components/MapsLink';
@@ -133,7 +133,7 @@ export default function PlacesView({
         <div className="card">
           <div className="empty-state">
             <div className="empty-icon">
-              {isStation ? <StationLogo name="" size={42} /> : <MapPin size={24} />}
+              {isStation ? <StationLogo name="" size={42} /> : <Store size={24} />}
             </div>
             <div className="empty-title">
               {isStation ? t('placeEmptyStations') : t('placeEmptyLocations')}
@@ -200,7 +200,7 @@ export default function PlacesView({
                         flexShrink: 0,
                       }}
                     >
-                      <MapPin size={19} />
+                      <Store size={19} />
                     </span>
                   )}
                   <div style={{ minWidth: 0, flex: 1 }}>

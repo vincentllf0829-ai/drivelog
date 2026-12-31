@@ -28,8 +28,6 @@ export default function LocationField({
   mapsUrl = '',
   placeholder,
   savedPlaces = [],
-  presetOptions = [],
-  showPills = true,
   hideMapsBtn = false,
   onOpenMapPicker = null,
   hasError = false,
@@ -44,7 +42,6 @@ export default function LocationField({
   const brandDropdownRef = useRef(null);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const [brandMenuPos, setBrandMenuPos] = useState({ top: 0, left: 16 });
-  const [inputFocused, setInputFocused] = useState(false);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
@@ -97,58 +94,6 @@ export default function LocationField({
     () => savedPlaces.filter((p) => p.kind === kind).sort(comparePinnedPlaces),
     [savedPlaces, kind]
   );
-
-  // Deduplicated quick-select pills: user's saved places first, then presets
-  const quickPills = useMemo(() => {
-    const seen = new Set();
-    const list = [];
-    matchingSaved.forEach((p) => {
-      const k = p.name.trim().toLowerCase();
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      list.push({
-        key: p.id,
-        name: p.name,
-        lat: p.lat,
-        lng: p.lng,
-        address: p.address || '',
-        isSaved: true,
-      });
-    });
-    presetOptions.forEach((name) => {
-      const k = name.trim().toLowerCase();
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      list.push({
-        key: `preset_${name}`,
-        name,
-        lat: '',
-        lng: '',
-        address: '',
-        isSaved: false,
-      });
-    });
-    return list;
-  }, [matchingSaved, presetOptions]);
-
-  const filteredSuggestions = useMemo(() => {
-    const selectedBrand = isStation ? parsedStation.brand.trim().toLowerCase() : '';
-    const basePool = selectedBrand
-      ? quickPills.filter(
-          (p) => splitStationBrandAndArea(p.name).brand.trim().toLowerCase() === selectedBrand
-        )
-      : quickPills;
-    const q = (isStation ? parsedStation.area : value || '').trim().toLowerCase();
-    if (!q) return basePool.slice(0, 6);
-    const starts = basePool.filter((p) => {
-      const area = isStation ? splitStationBrandAndArea(p.name).area : p.name;
-      return area.toLowerCase().startsWith(q) || p.name.toLowerCase().startsWith(q);
-    });
-    const includes = basePool.filter(
-      (p) => !starts.includes(p) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)
-    );
-    return [...starts, ...includes].slice(0, 8);
-  }, [quickPills, isStation, parsedStation.brand, parsedStation.area, value]);
 
   const mapsHref = buildGoogleMapsUrl(value, {
     lat: coords?.lat,
@@ -269,16 +214,6 @@ export default function LocationField({
       address: cand.address || '',
     });
     setCandidates(null);
-    setGeoError('');
-  };
-
-  const handlePickPill = (pill) => {
-    onChange({
-      name: pill.name,
-      lat: hasCoords(pill) ? Number(pill.lat) : '',
-      lng: hasCoords(pill) ? Number(pill.lng) : '',
-      address: pill.address || '',
-    });
     setGeoError('');
   };
 
@@ -460,8 +395,6 @@ export default function LocationField({
           className={`input ${hasError ? 'input-error' : ''}`}
           value={isStation ? parsedStation.area : value}
           onChange={handleInputChange}
-          onFocus={() => setInputFocused(true)}
-          onBlur={() => setTimeout(() => setInputFocused(false), 160)}
           placeholder={placeholder}
           autoComplete="off"
         />
@@ -501,38 +434,6 @@ export default function LocationField({
       </div>
 
       {hasError && errorMessage && <div className="field-error-text">{errorMessage}</div>}
-
-      {inputFocused && !candidates && filteredSuggestions.length > 0 && (
-        <div className="location-suggest-box" role="listbox">
-          <div className="location-suggest-header">
-            <Bookmark size={12} />
-            <span>{isStation ? t('commonStationsHint') : t('commonLocationsHint')}</span>
-          </div>
-          {filteredSuggestions.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              role="option"
-              className="nearby-item"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handlePickPill(p);
-                setInputFocused(false);
-              }}
-            >
-              {isStation ? (
-                <StationLogo name={p.name} size={28} />
-              ) : (
-                <MapPin size={15} color="var(--accent)" style={{ flexShrink: 0 }} />
-              )}
-              <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                <div className="nearby-name">{p.name}</div>
-                {p.address && <div className="nearby-addr">{p.address}</div>}
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
 
       {geoError && <div className="geo-error">{geoError}</div>}
 
@@ -604,32 +505,6 @@ export default function LocationField({
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {showPills && quickPills.length > 0 && (
-        <div className="pill-grid">
-          {quickPills.slice(0, 12).map((pill) => (
-            <button
-              key={pill.key}
-              type="button"
-              className={`choice-pill ${value === pill.name ? 'active' : ''}`}
-              onClick={() => handlePickPill(pill)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                paddingLeft: isStation ? 6 : 12,
-              }}
-            >
-              {isStation ? (
-                <StationLogo name={pill.name} size={20} />
-              ) : pill.isSaved ? (
-                <MapPin size={11} />
-              ) : null}
-              <span>{pill.name}</span>
-            </button>
-          ))}
         </div>
       )}
     </div>

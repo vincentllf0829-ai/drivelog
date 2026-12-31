@@ -1,5 +1,5 @@
 import { useState, useMemo, lazy, Suspense } from 'react';
-import { X, Plus, Search, Pencil, Trash2, RefreshCw, MapPin, Navigation, Map as MapIcon, Check } from 'lucide-react';
+import { X, Plus, Search, Pencil, Trash2, RefreshCw, Store, Navigation, Map as MapIcon, Check } from 'lucide-react';
 import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
 import { comparePinnedPlaces } from '../constants';
@@ -37,7 +37,7 @@ export default function PlacesManagerModal({
   const title = pickerMode
     ? isStation
       ? t('pickStationTitle')
-      : t('savedLocations')
+      : t('pickStoreTitle')
     : isStation
     ? t('gasStations')
     : t('savedLocations');
@@ -181,7 +181,6 @@ export default function PlacesManagerModal({
                 coords={hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
                 placeholder={isStation ? t('placeNameStationPh') : t('placeNameLocationPh')}
                 savedPlaces={places}
-                showPills={false}
                 hideMapsBtn={isStation}
                 hasError={Boolean(nameError)}
                 errorMessage={nameError}
@@ -278,7 +277,7 @@ export default function PlacesManagerModal({
             {filtered.length === 0 ? (
               <div className="empty-state" style={{ padding: '28px 16px' }}>
                 <div className="empty-icon">
-                  {isStation ? <StationLogo name="" size={42} /> : <MapPin size={24} />}
+                  {isStation ? <StationLogo name="" size={42} /> : <Store size={24} />}
                 </div>
                 <div className="empty-title">
                   {isStation ? t('placeEmptyStations') : t('placeEmptyLocations')}
@@ -333,7 +332,7 @@ export default function PlacesManagerModal({
                             height: 38,
                           }}
                         >
-                          <MapPin size={18} />
+                          <Store size={18} />
                         </span>
                       )}
                       <div className="record-main">

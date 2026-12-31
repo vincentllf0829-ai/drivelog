@@ -3716,32 +3716,6 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--text-muted);
 }
 
-/* Themed location autocomplete list (replaces native OS datalist) */
-.location-suggest-box {
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-  max-height: 220px;
-  overflow-y: auto;
-  margin-top: 4px;
-}
-
-.location-suggest-header {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 11px 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent);
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
 .log-filter-btn {
   position: relative;
   width: 34px;
