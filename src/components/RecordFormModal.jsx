@@ -86,6 +86,7 @@ export default function RecordFormModal({
   const currency = getCurrencySymbol(settings.currency || 'RM');
   const fuelUnit = settings.fuelUnit || 'km_l';
   const customCategories = settings.categories || null;
+  const tr = (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh);
 
   // Remember last fuel grade & price per liter from previous refuels
   const lastRefuel = useMemo(
@@ -1081,7 +1082,6 @@ export default function RecordFormModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     const nextErrors = {};
-    const tr = (zh, en, ms) => (lang === 'en' ? en : lang === 'ms' ? ms : zh);
     const isEv = fuelType === 'EV';
 
     if (recordType !== 'reminder' && !date) {
