@@ -11,8 +11,10 @@ import {
   Paperclip,
   Plus,
   Sparkles,
+  Pencil,
 } from 'lucide-react';
 import {
+  DEFAULT_FILTER_STATE,
   formatEconomy,
   formatMoney,
   formatNumber,
@@ -26,9 +28,15 @@ import {
   monthKey,
   evaluateReminder,
 } from '../utils/calculations';
-import { getCategoryMeta, getFuelTagClass, getIncomeRecordTitle, getIncomeBreakdownEntries, getServiceRecordTitle, getServiceBreakdownEntries } from '../constants';
+import {
+  getCategoryMeta,
+  getIncomeRecordTitle,
+  getIncomeBreakdownEntries,
+  getServiceRecordTitle,
+  getServiceBreakdownEntries,
+  isNonTripIncomePlatform,
+} from '../constants';
 import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
-import MapsLink from '../components/MapsLink';
 import BrandLogo from '../components/BrandLogo';
 import StationLogo from '../components/StationLogo';
 
@@ -155,6 +163,16 @@ export default function OverviewView({
   const cashflowRafRef = useRef(null);
   const cashflowProgrammaticUntilRef = useRef(0);
   const [cashflowPeriod, setCashflowPeriod] = useState('month'); // 'month' | 'week'
+  const [expandedRecentIds, setExpandedRecentIds] = useState(() => new Set());
+
+  const toggleRecentExpand = (id) => {
+    setExpandedRecentIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const scrollCashflowTo = useCallback((period) => {
     setCashflowPeriod(period);
@@ -824,7 +842,11 @@ export default function OverviewView({
         <div className="card-header">
           <h2 className="card-title">{t('recentActivity')}</h2>
           {recentFeed.length > 0 && (
-            <button className="card-link" onClick={() => onNavigate('log')}>
+            <button
+              type="button"
+              className="card-link"
+              onClick={() => onOpenFilteredLog?.({ ...DEFAULT_FILTER_STATE })}
+            >
               {t('viewAll')}
               <ChevronRight size={15} />
             </button>
@@ -844,42 +866,87 @@ export default function OverviewView({
             {recentFeed.map((item) => {
               const r = item.raw;
               const hasReceipt = (r.receiptIds || []).some((id) => receiptSet.has(id));
+              const shortDate = r.date && r.date.length >= 10 ? r.date.slice(5, 10) : (r.date || '');
+              const isExpanded = expandedRecentIds.has(item.id);
+              const editLabel = lang === 'en' ? 'Edit' : lang === 'ms' ? 'Sunting' : '编辑';
+              const noteLabel = lang === 'en' ? 'Note' : lang === 'ms' ? 'Nota' : '备注';
+              const formatCountLabel = (n) => (
+                lang === 'en' ? `${n} items` : lang === 'ms' ? `${n} item` : `${n}项`
+              );
+
+              const handleKeyActivate = (e, canExpand) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  if (canExpand) toggleRecentExpand(item.id);
+                  else onEditRecord(item.kind, r);
+                }
+              };
 
               if (item.kind === 'refuel') {
+                const canExpand = Boolean(r.notes);
                 return (
                   <div
                     key={item.id}
                     role="button"
                     tabIndex={0}
-                    className="record-row"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => onEditRecord('refuel', r)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
+                    aria-expanded={canExpand ? isExpanded : undefined}
+                    className="record-row record-row-nice"
+                    onClick={() => (canExpand ? toggleRecentExpand(item.id) : onEditRecord('refuel', r))}
+                    onKeyDown={(e) => handleKeyActivate(e, canExpand)}
                   >
-                    <StationLogo name={r.station} size={40} />
-                    <div className="record-main">
-                      <div className="record-title">
-                        <span>{r.station || t('typeRefuel')}</span>
-                        {r.station && (
-                          <MapsLink query={r.station} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
-                        )}
-                        {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                    <StationLogo name={r.station} size={36} />
+                    <div className="tl-main">
+                      <div className="tl-title-line">
+                        <span className="tl-title-wrap">
+                          <span className="tl-title">{r.station || t('typeRefuel')}</span>
+                          {canExpand && (
+                            <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                              {noteLabel}
+                              <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                            </span>
+                          )}
+                          {hasReceipt && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                        </span>
+                        <span className="tl-amt num">-{formatMoney(r.totalCost, currency)}</span>
                       </div>
-                      <div className="record-meta num" style={{ gap: 5, marginTop: 2 }}>
-                        <span className={`tag fuel compact-tag ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
-                        {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
+                      <div className="tl-meta-line num">
+                        <span className="tl-meta-left">
+                          {shortDate ? `${shortDate} · ` : ''}
+                          <span className="tl-fuel-inline">{r.fuelType}</span>
+                          {` · ${Number(r.liters).toFixed(1)}L`}
+                          {r.fullTank === false && <span className="tl-flag-inline">{` · ${t('partialFill')}`}</span>}
+                        </span>
+                        <span className={`tl-meta-right num ${r.kmPerL ? 'good' : ''}`}>
+                          {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
+                        </span>
                       </div>
-                      <div className="record-meta num">
-                        <span>{r.date}</span>
-                        <span>·</span>
-                        <span>{`${Math.round(Number(r.odometer) || 0)}km · ${Number(r.liters).toFixed(1)}L`}</span>
-                      </div>
-                    </div>
-                    <div className="record-right">
-                      <div className="record-amount num">-{formatMoney(r.totalCost, currency)}</div>
-                      <div className={`record-sub num ${r.kmPerL ? 'good' : ''}`}>
-                        {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
-                      </div>
+                      {isExpanded && canExpand && (
+                        <div className="tl-expand-panel num">
+                          {r.odometer ? (
+                            <div className="tl-expand-item">
+                              <span>{lang === 'en' ? 'Odometer' : lang === 'ms' ? 'Odometer' : '里程表'}</span>
+                              <span>{formatNumber(r.odometer)} km</span>
+                            </div>
+                          ) : null}
+                          {r.notes && (
+                            <div className={`tl-expand-note ${r.odometer ? 'has-items' : ''}`}>{r.notes}</div>
+                          )}
+                          <div className="tl-expand-footer">
+                            <button
+                              type="button"
+                              className="tl-edit-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditRecord('refuel', r);
+                              }}
+                            >
+                              <Pencil size={12} />
+                              <span>{editLabel}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -888,108 +955,169 @@ export default function OverviewView({
               if (item.kind === 'expense' || item.kind === 'service') {
                 const isSrv = item.kind === 'service';
                 const cat = getCategoryMeta(r.category, item.kind, lang, settings.categories, r.customLabel);
-                const srvBreakdownCount = isSrv
-                  ? getServiceBreakdownEntries(r, lang, settings.categories).length
-                  : 0;
+                const srvEntries = isSrv ? getServiceBreakdownEntries(r, lang, settings.categories) : [];
+                const isSrvCombined = isSrv && srvEntries.length > 1;
                 const rowTitle = isSrv
-                  ? getServiceRecordTitle(r, lang, settings.categories)
+                  ? (isSrvCombined ? t('typeService') : getServiceRecordTitle(r, lang, settings.categories))
                   : cat.label;
+                const canExpand = isSrvCombined || Boolean(r.notes);
                 return (
                   <div
                     key={item.id}
                     role="button"
                     tabIndex={0}
-                    className="record-row"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => onEditRecord(item.kind, r)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord(item.kind, r); }}
+                    aria-expanded={canExpand ? isExpanded : undefined}
+                    className="record-row record-row-nice"
+                    onClick={() => (canExpand ? toggleRecentExpand(item.id) : onEditRecord(item.kind, r))}
+                    onKeyDown={(e) => handleKeyActivate(e, canExpand)}
                   >
                     <span
                       className="record-icon"
                       style={{
+                        width: 36,
+                        height: 36,
                         background: 'var(--accent-soft)',
                         color: 'var(--accent)',
                       }}
                     >
-                      {isSrv ? <Wrench size={18} /> : <Receipt size={18} />}
+                      {isSrv ? <Wrench size={16} /> : <Receipt size={16} />}
                     </span>
-                    <div className="record-main">
-                      <div className="record-title">
-                        <span>{rowTitle}</span>
-                        {isSrv && srvBreakdownCount > 1 && (
-                          <span className="tag accent compact-tag">{srvBreakdownCount}</span>
-                        )}
-                        {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                    <div className="tl-main">
+                      <div className="tl-title-line">
+                        <span className="tl-title-wrap">
+                          <span className="tl-title">{rowTitle}</span>
+                          {canExpand && (
+                            <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                              {isSrvCombined ? formatCountLabel(srvEntries.length) : noteLabel}
+                              <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                            </span>
+                          )}
+                          {hasReceipt && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                        </span>
+                        <span className="tl-amt num">-{formatMoney(r.amount, currency)}</span>
                       </div>
-                      <div className="record-meta">
-                        <span className="num">{r.date}</span>
-                        {r.vendor && (
-                          <>
-                            <span>·</span>
-                            <span>{r.vendor}</span>
-                            <MapsLink query={r.vendor} lat={r.lat} lng={r.lng} mapsUrl={r.mapsUrl} compact title={t('openInMaps')} />
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div className="record-right">
-                      <div className="record-amount num">-{formatMoney(r.amount, currency)}</div>
-                      {r.odometer ? (
-                        <div className="record-sub num">{formatNumber(r.odometer)} km</div>
-                      ) : null}
+                      {(shortDate || r.vendor || r.odometer) && (
+                        <div className="tl-meta-line num">
+                          <span className="tl-meta-left">
+                            {[shortDate, r.vendor].filter(Boolean).join(' · ')}
+                          </span>
+                          {r.odometer ? (
+                            <span className="tl-meta-right num">{formatNumber(r.odometer)} km</span>
+                          ) : null}
+                        </div>
+                      )}
+                      {isExpanded && canExpand && (
+                        <div className="tl-expand-panel num">
+                          {isSrvCombined && srvEntries.map((b, idx) => (
+                            <div key={`${b.category}-${idx}`} className="tl-expand-item">
+                              <span>{b.displayLabel}</span>
+                              <span>{formatMoney(b.amount, currency)}</span>
+                            </div>
+                          ))}
+                          {r.notes && (
+                            <div className={`tl-expand-note ${isSrvCombined ? 'has-items' : ''}`}>{r.notes}</div>
+                          )}
+                          <div className="tl-expand-footer">
+                            <button
+                              type="button"
+                              className="tl-edit-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditRecord(item.kind, r);
+                              }}
+                            >
+                              <Pencil size={12} />
+                              <span>{editLabel}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
               }
 
               const incomeTitle = getIncomeRecordTitle(r, lang, settings.categories);
-              const breakdownCount = getIncomeBreakdownEntries(r, lang, settings.categories).length;
+              const breakdownEntries = getIncomeBreakdownEntries(r, lang, settings.categories);
+              const isCombined = breakdownEntries.length > 1;
+              const isNonTrip = !isCombined && isNonTripIncomePlatform(r.platform);
+              const hasTrips = !isNonTrip && Number(r.trips) > 0;
+              const durLabel = !isNonTrip ? formatDuration(r.hours) : '';
+              const hasDist = Number(r.distance) > 0;
+              const metaParts = [];
+              if (shortDate) metaParts.push(shortDate);
+              if (hasTrips) metaParts.push(`${r.trips} ${t('jobsShort')}`);
+              if (durLabel) metaParts.push(durLabel);
+              if (hasDist) metaParts.push(`${formatNumber(r.distance)}km`);
+              const canExpand = isCombined || Boolean(r.notes);
               return (
-                <button
+                <div
                   key={item.id}
-                  className="record-row"
-                  onClick={() => onEditRecord('income', r)}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={canExpand ? isExpanded : undefined}
+                  className="record-row record-row-nice"
+                  onClick={() => (canExpand ? toggleRecentExpand(item.id) : onEditRecord('income', r))}
+                  onKeyDown={(e) => handleKeyActivate(e, canExpand)}
                 >
                   <span
                     className="record-icon"
-                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
                   >
-                    <TrendingUp size={18} />
+                    <TrendingUp size={16} />
                   </span>
-                  <div className="record-main">
-                    <div className="record-title">
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{incomeTitle}</span>
-                      {breakdownCount > 1 && (
-                        <span className="tag income compact-tag">{breakdownCount}</span>
-                      )}
-                      {hasReceipt && <Paperclip size={13} color="var(--text-muted)" />}
+                  <div className="tl-main">
+                    <div className="tl-title-line">
+                      <span className="tl-title-wrap">
+                        <span className="tl-title">{incomeTitle}</span>
+                        {canExpand && (
+                          <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                            {isCombined ? formatCountLabel(breakdownEntries.length) : noteLabel}
+                            <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                          </span>
+                        )}
+                        {hasReceipt && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                      </span>
+                      <span className="tl-amt income num">+{formatMoney(r.netAmount, currency)}</span>
                     </div>
-                    <div className="record-meta num">
-                      <span>{r.date}</span>
-                      {Number(r.trips) > 0 ? (
-                        <>
-                          <span>·</span>
-                          <span>{r.trips} {t('jobsShort')}</span>
-                        </>
-                      ) : null}
-                      {Number(r.hours) > 0 ? (
-                        <>
-                          <span>·</span>
-                          <span>{formatDuration(r.hours)}</span>
-                        </>
-                      ) : null}
-                      {Number(r.distance) > 0 ? (
-                        <>
-                          <span>·</span>
-                          <span>{formatNumber(r.distance)} km</span>
-                        </>
-                      ) : null}
-                    </div>
+                    {metaParts.length > 0 && (
+                      <div className="tl-meta-line num">
+                        <span className="tl-meta-left">{metaParts.join(' · ')}</span>
+                      </div>
+                    )}
+                    {isExpanded && canExpand && (
+                      <div className="tl-expand-panel num">
+                        {isCombined && breakdownEntries.map((b, idx) => (
+                          <div key={`${b.platform}-${idx}`} className="tl-expand-item">
+                            <span>{b.displayLabel}</span>
+                            <span>{formatMoney(b.amount, currency)}</span>
+                          </div>
+                        ))}
+                        {r.notes && (
+                          <div className={`tl-expand-note ${isCombined ? 'has-items' : ''}`}>{r.notes}</div>
+                        )}
+                        <div className="tl-expand-footer">
+                          <button
+                            type="button"
+                            className="tl-edit-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditRecord('income', r);
+                            }}
+                          >
+                            <Pencil size={12} />
+                            <span>{editLabel}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="record-right">
-                    <div className="record-amount income num">+{formatMoney(r.netAmount, currency)}</div>
-                  </div>
-                </button>
+                </div>
               );
             })}
           </div>

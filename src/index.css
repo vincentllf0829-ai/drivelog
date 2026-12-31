@@ -4981,9 +4981,10 @@ input[type='time']::-webkit-datetime-edit {
 }
 
 .cashflow-range-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 .cashflow-toggle {
@@ -4996,7 +4997,12 @@ input[type='time']::-webkit-datetime-edit {
   background: var(--surface-2);
   border: 1px solid var(--border);
   min-width: 112px;
+  flex-shrink: 0;
   isolation: isolate;
+}
+
+.cashflow-toggle.compact {
+  min-width: 100px;
 }
 
 .cashflow-toggle-thumb {
@@ -5026,6 +5032,11 @@ input[type='time']::-webkit-datetime-edit {
   white-space: nowrap;
   text-align: center;
   transition: color 0.2s ease;
+}
+
+.cashflow-toggle.compact .cashflow-toggle-btn {
+  padding: 3px 10px;
+  font-size: 11.5px;
 }
 
 .cashflow-toggle-btn.active {
