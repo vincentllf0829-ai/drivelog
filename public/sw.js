@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drivelog-shell-v95';
+const CACHE_NAME = 'drivelog-shell-v96';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,12 @@ const APP_SHELL = [
   './icons/logo-light.png',
   './icons/logo-dark.png',
 ];
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

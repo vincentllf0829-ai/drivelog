@@ -23,10 +23,16 @@ import {
   getCurrencySymbol,
   getEconomyUnitLabel,
   getFilterDateBounds,
+  getLocalIso,
   monthKey,
   formatShortMonth,
 } from '../utils/calculations';
-import { getCategoryMeta, getFuelTagClass, getIncomeBreakdownEntries } from '../constants';
+import {
+  getCategoryMeta,
+  getFuelTagClass,
+  getIncomeBreakdownEntries,
+  getServiceBreakdownEntries,
+} from '../constants';
 import { detectStationBrand, splitStationBrandAndArea } from '../data/fuelStations';
 import StationLogo from '../components/StationLogo';
 import ExpenseDonutChart from '../components/ExpenseDonutChart';
@@ -244,17 +250,149 @@ export default function AnalyticsView({
     return Array.from(yMap.values()).sort((a, b) => a.year.localeCompare(b.year));
   }, [cashflowMonthlyData, lang]);
 
-  const cashflowShowToggle = cashflowMonthlyData.length > 12 && cashflowYearlyData.length >= 2;
-  const cashflowEffectiveGran = cashflowShowToggle ? cashflowGran : 'month';
-  const cashflowIsScroll = cashflowShowToggle && cashflowEffectiveGran === 'month';
+  const hasCustomDates = Boolean(filterState.customStart || filterState.customEnd);
+  const cashflowRangeKind = useMemo(() => {
+    if (hasCustomDates) return 'month_year';
+    const p = filterState.period || DEFAULT_FILTER_STATE.period;
+    if (p === 'this_week' || p === 'last_week') return 'week';
+    if (p === 'this_month' || p === 'last_month') return 'day';
+    return 'month_year';
+  }, [hasCustomDates, filterState.period]);
+
+  const cashflowWeeklyData = useMemo(() => {
+    if (cashflowRangeKind !== 'week' || !start) return [];
+    const weekdayShort =
+      lang === 'en'
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : lang === 'ms'
+          ? ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd']
+          : ['一', '二', '三', '四', '五', '六', '日'];
+    const weekdayFull =
+      lang === 'en'
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : lang === 'ms'
+          ? ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad']
+          : ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const [sy, sm, sd] = start.split('-').map(Number);
+    const map = new Map();
+    const list = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sy, sm - 1, sd + i);
+      const iso = getLocalIso(d);
+      const item = {
+        mk: iso,
+        label: `${weekdayFull[i]} ${iso.slice(5)}`,
+        axisLabel: weekdayShort[i],
+        fuel: 0,
+        expense: 0,
+        service: 0,
+        income: 0,
+      };
+      map.set(iso, item);
+      list.push(item);
+    }
+    fRefuels.forEach((r) => {
+      const b = map.get(r.date);
+      if (b) b.fuel += Number(r.totalCost) || 0;
+    });
+    fExpenses.forEach((e) => {
+      const b = map.get(e.date);
+      if (!b) return;
+      if (e.type === 'service') b.service += Number(e.amount) || 0;
+      else b.expense += Number(e.amount) || 0;
+    });
+    fIncomes.forEach((i) => {
+      const b = map.get(i.date);
+      if (b) b.income += Number(i.netAmount) || 0;
+    });
+    return list.map((d) => ({
+      ...d,
+      fuel: Number(d.fuel.toFixed(0)),
+      expense: Number(d.expense.toFixed(0)),
+      service: Number(d.service.toFixed(0)),
+      income: Number(d.income.toFixed(0)),
+    }));
+  }, [cashflowRangeKind, start, fRefuels, fExpenses, fIncomes, lang]);
+
+  const cashflowDailyData = useMemo(() => {
+    if (cashflowRangeKind !== 'day' || !start || !end) return [];
+    const [sy, sm, sd] = start.split('-').map(Number);
+    const [ey, em, ed] = end.split('-').map(Number);
+    const endDate = new Date(ey, em - 1, ed);
+    const map = new Map();
+    const list = [];
+    for (let i = 0; i < 32; i++) {
+      const d = new Date(sy, sm - 1, sd + i);
+      if (d > endDate) break;
+      const iso = getLocalIso(d);
+      const dayNum = d.getDate();
+      const mNum = d.getMonth() + 1;
+      const item = {
+        mk: iso,
+        label: lang === 'zh' ? `${mNum}月${dayNum}日` : `${dayNum}/${mNum}`,
+        axisLabel: String(dayNum),
+        fuel: 0,
+        expense: 0,
+        service: 0,
+        income: 0,
+      };
+      map.set(iso, item);
+      list.push(item);
+    }
+    fRefuels.forEach((r) => {
+      const b = map.get(r.date);
+      if (b) b.fuel += Number(r.totalCost) || 0;
+    });
+    fExpenses.forEach((e) => {
+      const b = map.get(e.date);
+      if (!b) return;
+      if (e.type === 'service') b.service += Number(e.amount) || 0;
+      else b.expense += Number(e.amount) || 0;
+    });
+    fIncomes.forEach((i) => {
+      const b = map.get(i.date);
+      if (b) b.income += Number(i.netAmount) || 0;
+    });
+    return list.map((d) => ({
+      ...d,
+      fuel: Number(d.fuel.toFixed(0)),
+      expense: Number(d.expense.toFixed(0)),
+      service: Number(d.service.toFixed(0)),
+      income: Number(d.income.toFixed(0)),
+    }));
+  }, [cashflowRangeKind, start, end, fRefuels, fExpenses, fIncomes, lang]);
+
+  const cashflowShowToggle =
+    cashflowRangeKind === 'month_year' &&
+    cashflowMonthlyData.length > 12 &&
+    cashflowYearlyData.length >= 2;
+  const cashflowEffectiveGran =
+    cashflowRangeKind === 'week'
+      ? 'week'
+      : cashflowRangeKind === 'day'
+        ? 'day'
+        : cashflowShowToggle
+          ? cashflowGran
+          : 'month';
+  const cashflowIsScroll =
+    cashflowEffectiveGran === 'day' ||
+    (cashflowShowToggle && cashflowEffectiveGran === 'month');
   const cashflowData =
-    cashflowEffectiveGran === 'year' ? cashflowYearlyData : cashflowMonthlyData;
+    cashflowEffectiveGran === 'week'
+      ? cashflowWeeklyData
+      : cashflowEffectiveGran === 'day'
+        ? cashflowDailyData
+        : cashflowEffectiveGran === 'year'
+          ? cashflowYearlyData
+          : cashflowMonthlyData;
   const cashflowJanKeys = useMemo(
     () =>
-      cashflowMonthlyData
-        .filter((d, idx) => idx > 0 && d.monthNum === 1)
-        .map((d) => d.mk),
-    [cashflowMonthlyData]
+      cashflowEffectiveGran === 'month'
+        ? cashflowMonthlyData
+            .filter((d, idx) => idx > 0 && d.monthNum === 1)
+            .map((d) => d.mk)
+        : [],
+    [cashflowEffectiveGran, cashflowMonthlyData]
   );
 
   useEffect(() => {
@@ -264,14 +402,15 @@ export default function AnalyticsView({
       el.scrollLeft = el.scrollWidth;
     });
     return () => cancelAnimationFrame(raf);
-  }, [cashflowIsScroll, cashflowMonthlyData.length]);
+  }, [cashflowIsScroll, cashflowEffectiveGran, cashflowData.length]);
 
   const cashflowYMax = useMemo(() => {
     const maxRaw = cashflowData.reduce(
       (m, d) => Math.max(m, d.income, d.fuel + d.expense + d.service),
       0
     );
-    if (maxRaw <= 0) return 1000;
+    if (maxRaw <= 0) return 500;
+    if (maxRaw < 600) return Math.ceil((maxRaw * 1.15) / 100) * 100;
     if (maxRaw < 1000) return Math.ceil((maxRaw * 1.15) / 200) * 200;
     if (maxRaw <= 3000) return Math.ceil((maxRaw * 1.12) / 500) * 500;
     if (maxRaw <= 15000) return Math.ceil((maxRaw * 1.12) / 1000) * 1000;
@@ -440,18 +579,23 @@ export default function AnalyticsView({
     fExpenses.forEach((e) => {
       const kind = e.type === 'service' ? 'service' : 'expense';
       if (kind === 'service') {
-        const amt = Number(e.amount) || 0;
-        if (amt > 0) {
-          if (!map.has('service')) {
-            map.set('service', {
-              id: 'service',
-              name: t('typeService'),
+        const entries = getServiceBreakdownEntries(e, lang, settings.categories);
+        entries.forEach((entry) => {
+          if (entry.amount <= 0) return;
+          const cleanLabel = String(entry.label || '').trim();
+          const key = cleanLabel
+            ? `service_${entry.category}_${cleanLabel}`
+            : `service_${entry.category}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              id: key,
+              name: entry.displayLabel,
               value: 0,
-              color: '#475569',
+              color: entry.color || '#475569',
             });
           }
-          map.get('service').value += amt;
-        }
+          map.get(key).value += entry.amount;
+        });
       } else {
         const cat = getCategoryMeta(e.category, kind, lang, settings.categories, e.customLabel);
         const key = e.customLabel ? `${kind}_${e.category}_${e.customLabel}` : `${kind}_${e.category}`;
@@ -569,7 +713,6 @@ export default function AnalyticsView({
     income: t('typeIncome'),
   };
 
-  const hasCustomDates = Boolean(filterState.customStart || filterState.customEnd);
   const periodLabel = hasCustomDates
     ? `${filterState.customStart ? formatShortDayLabel(filterState.customStart, lang) : '…'} ~ ${filterState.customEnd ? formatShortDayLabel(filterState.customEnd, lang) : '…'}`
     : filterState.period && filterState.period !== 'all'
@@ -892,59 +1035,65 @@ export default function AnalyticsView({
         </div>
       </div>
 
-      {/* 3. Monthly Cashflow Chart */}
+      {/* 3. Cashflow Chart (Daily / Weekly / Monthly / Yearly) */}
       <div className="card" id="stats-cashflow-card">
-        <div className="card-header" style={{ flexWrap: 'wrap', gap: '8px 12px' }}>
-          <div className="chart-title-row">
-            <h2 className="card-title">
-              {cashflowEffectiveGran === 'year' ? t('cashflowYearlyChart') : t('cashflowChart')}
-            </h2>
-            {cashflowShowToggle && (
-              <div className="chart-gran-toggle" role="tablist" aria-label={t('cashflowChart')}>
-                <button
-                  type="button"
-                  id="cashflow-gran-year"
-                  role="tab"
-                  aria-selected={cashflowGran === 'year'}
-                  className={`chart-gran-btn ${cashflowGran === 'year' ? 'active' : ''}`}
-                  onClick={() => setCashflowGran('year')}
-                >
-                  {t('granYear')}
-                </button>
-                <button
-                  type="button"
-                  id="cashflow-gran-month"
-                  role="tab"
-                  aria-selected={cashflowGran === 'month'}
-                  className={`chart-gran-btn ${cashflowGran === 'month' ? 'active' : ''}`}
-                  onClick={() => setCashflowGran('month')}
-                >
-                  {t('granMonth')}
-                </button>
-              </div>
-            )}
-          </div>
-          <div className="cashflow-legend">
-            <span className="cashflow-legend-item">
-              <span className="cashflow-legend-dot" style={{ background: 'var(--income)' }} />
-              {t('legendIncome')}
-            </span>
-            <span className="cashflow-legend-item">
-              <span className="cashflow-legend-dot" style={{ background: 'var(--fuel)' }} />
-              {t('legendFuel')}
-            </span>
-            <span className="cashflow-legend-item">
-              <span className="cashflow-legend-dot" style={{ background: 'var(--expense)' }} />
-              {t('legendExpense')}
-            </span>
-            <span className="cashflow-legend-item">
-              <span className="cashflow-legend-dot" style={{ background: 'var(--service)' }} />
-              {t('legendService')}
-            </span>
-          </div>
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <h2 className="card-title">
+            {cashflowEffectiveGran === 'year'
+              ? t('cashflowYearlyChart')
+              : cashflowEffectiveGran === 'day'
+                ? t('cashflowDailyChart')
+                : cashflowEffectiveGran === 'week'
+                  ? t('cashflowWeeklyChart')
+                  : t('cashflowChart')}
+          </h2>
+          {cashflowShowToggle && (
+            <div className="chart-gran-toggle" role="tablist" aria-label={t('cashflowChart')}>
+              <button
+                type="button"
+                id="cashflow-gran-year"
+                role="tab"
+                aria-selected={cashflowGran === 'year'}
+                className={`chart-gran-btn ${cashflowGran === 'year' ? 'active' : ''}`}
+                onClick={() => setCashflowGran('year')}
+              >
+                {t('granYear')}
+              </button>
+              <button
+                type="button"
+                id="cashflow-gran-month"
+                role="tab"
+                aria-selected={cashflowGran === 'month'}
+                className={`chart-gran-btn ${cashflowGran === 'month' ? 'active' : ''}`}
+                onClick={() => setCashflowGran('month')}
+              >
+                {t('granMonth')}
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="cashflow-legend" style={{ marginBottom: 8 }}>
+          <span className="cashflow-legend-item">
+            <span className="cashflow-legend-dot" style={{ background: 'var(--income)' }} />
+            {t('legendIncome')}
+          </span>
+          <span className="cashflow-legend-item">
+            <span className="cashflow-legend-dot" style={{ background: 'var(--fuel)' }} />
+            {t('legendFuel')}
+          </span>
+          <span className="cashflow-legend-item">
+            <span className="cashflow-legend-dot" style={{ background: 'var(--expense)' }} />
+            {t('legendExpense')}
+          </span>
+          <span className="cashflow-legend-item">
+            <span className="cashflow-legend-dot" style={{ background: 'var(--service)' }} />
+            {t('legendService')}
+          </span>
         </div>
         {cashflowIsScroll && (
-          <div className="chart-scroll-hint">{t('chartScrollHint')}</div>
+          <div className="chart-scroll-hint">
+            {cashflowEffectiveGran === 'day' ? t('chartScrollDayHint') : t('chartScrollHint')}
+          </div>
         )}
         {cashflowData.length === 0 ? (
           <div className="empty-state" style={{ padding: 24 }}>
@@ -953,7 +1102,7 @@ export default function AnalyticsView({
         ) : cashflowIsScroll ? (
           <div className="chart-scroll-wrap" ref={cashflowScrollRef}>
             <BarChart
-              key={`cf-scroll-${cashflowData.length}-${filterState.period || 'all'}`}
+              key={`cf-scroll-${cashflowEffectiveGran}-${cashflowData.length}-${filterState.period || 'all'}`}
               data={cashflowData}
               width={Math.max(320, cashflowData.length * 40)}
               height={240}
@@ -964,13 +1113,24 @@ export default function AnalyticsView({
               {cashflowJanKeys.map((jk) => (
                 <ReferenceLine key={jk} x={jk} stroke="var(--border-strong)" strokeDasharray="3 3" strokeOpacity={0.7} />
               ))}
-              <XAxis
-                dataKey="mk"
-                interval={0}
-                tick={renderScrollMonthTick}
-                axisLine={false}
-                tickLine={false}
-              />
+              {cashflowEffectiveGran === 'day' ? (
+                <XAxis
+                  dataKey="mk"
+                  interval={0}
+                  tickFormatter={(d) => String(Number(String(d).slice(8)) || d)}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+              ) : (
+                <XAxis
+                  dataKey="mk"
+                  interval={0}
+                  tick={renderScrollMonthTick}
+                  axisLine={false}
+                  tickLine={false}
+                />
+              )}
               <YAxis
                 domain={[0, cashflowYMax]}
                 width={42}
