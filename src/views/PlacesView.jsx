@@ -222,6 +222,7 @@ export default function PlacesView({
                     </div>
                     {(p.address || p.notes) && (
                       <div
+                        className="selectable-text"
                         style={{
                           fontSize: 12,
                           color: 'var(--text-muted)',
@@ -234,7 +235,10 @@ export default function PlacesView({
                       </div>
                     )}
                     {p.address && p.notes && (
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, opacity: 0.85 }}>
+                      <div
+                        className="selectable-text"
+                        style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, opacity: 0.85 }}
+                      >
                         {p.notes}
                       </div>
                     )}
