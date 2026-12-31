@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, CalendarCheck, X } from 'lucide-react';
 
 const ITEM_HEIGHT = 40;
@@ -254,7 +255,7 @@ export default function DatePickerField({
         )}
       </div>
 
-      {open && (
+      {open && createPortal(
         <div
           className="dp-backdrop"
           role="dialog"
@@ -387,7 +388,8 @@ export default function DatePickerField({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

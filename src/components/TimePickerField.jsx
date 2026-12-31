@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock } from 'lucide-react';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -161,7 +162,7 @@ export default function TimePickerField({
         </button>
       </div>
 
-      {open && (
+      {open && createPortal(
         <div
           className="dp-backdrop"
           role="dialog"
@@ -255,7 +256,8 @@ export default function TimePickerField({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

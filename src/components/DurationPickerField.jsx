@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock } from 'lucide-react';
 import { formatDuration } from '../utils/calculations';
 
@@ -169,7 +170,7 @@ export default function DurationPickerField({
         </button>
       </div>
 
-      {open && (
+      {open && createPortal(
         <div
           className="dp-backdrop"
           role="dialog"
@@ -261,7 +262,8 @@ export default function DurationPickerField({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
