@@ -106,6 +106,7 @@ export default function CategoriesView({
           ...c,
           zh: clean,
           en: clean,
+          ms: clean,
           ...(activeType === 'income' ? { name: clean, bg: hexToSoftBg(color) } : {}),
           color,
         };
@@ -116,6 +117,7 @@ export default function CategoriesView({
         id: uid('cat'),
         zh: clean,
         en: clean,
+        ms: clean,
         ...(activeType === 'income' ? { name: clean, bg: hexToSoftBg(color) } : {}),
         color,
       };

@@ -129,22 +129,47 @@ export function getCategoryList(type = 'expense', customCategories = null) {
 
 export function getCategoryMeta(id, type = 'expense', lang = 'zh', customCategories = null, customLabel = '') {
   const list = getCategoryList(type, customCategories);
+  const defaults = getDefaultCategoryList(type);
+  const otherId = getOtherCategoryId(type);
   let found = list.find((c) => c.id === id);
   if (!found && (type === 'service' || type === 'expense')) {
     const fallbackList = getDefaultCategoryList(type === 'service' ? 'expense' : 'service');
     found = fallbackList.find((c) => c.id === id);
   }
+  const pickBaseLabel = (item) =>
+    lang === 'en'
+      ? item.en || item.zh
+      : lang === 'ms'
+        ? item.ms || item.en || item.zh
+        : item.zh || item.en;
+  const matchesItemName = (item, lower) =>
+    [item?.zh, item?.en, item?.ms, item?.name].some(
+      (v) => String(v || '').trim().toLowerCase() === lower
+    );
+
   const cleanCustom = String(customLabel || '').trim();
+  const cleanLower = cleanCustom.toLowerCase();
+
+  // If a legacy/imported record stored a default category's name verbatim as customLabel
+  // (e.g. '手工费 / 人工' on 'workmanship' or 'other_service'), translate it cleanly in EN/BM.
+  if (cleanCustom && (!found || found.id === otherId)) {
+    const matchedDef = defaults.find((d) => d.id !== otherId && matchesItemName(d, cleanLower));
+    if (matchedDef) {
+      return { ...matchedDef, label: pickBaseLabel(matchedDef) };
+    }
+  }
+
   if (found) {
-    const baseLabel =
-      lang === 'en'
-        ? found.en || found.zh
-        : lang === 'ms'
-          ? found.ms || found.en || found.zh
-          : found.zh || found.en;
+    const baseLabel = pickBaseLabel(found);
+    if (cleanCustom) {
+      const defForId = defaults.find((d) => d.id === found.id);
+      if (matchesItemName(found, cleanLower) || (defForId && matchesItemName(defForId, cleanLower))) {
+        return { ...found, label: baseLabel };
+      }
+    }
     return { ...found, label: cleanCustom || baseLabel };
   }
-  const other = getDefaultCategoryList(type).find((c) => c.id === getOtherCategoryId(type));
+  const other = defaults.find((c) => c.id === otherId);
   return {
     id,
     color: other?.color || '#64748B',
