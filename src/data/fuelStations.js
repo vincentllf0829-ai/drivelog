@@ -59,6 +59,60 @@ export const FUEL_STATION_BRANDS = [
       'https://images.seeklogo.com/logo-png/1/1/bhpetrol-logo-png_seeklogo-19046.png',
     ],
   },
+  {
+    id: 'buraqoil',
+    name: 'BuraqOil',
+    match: /buraq\s?oil/i,
+    color: '#DC2626',
+    bg: '#FEF2F2',
+    logoUrls: [
+      'https://buraqoil.com.my/v/wp-content/uploads/2016/03/logo.png',
+      'https://buraqoil.com.my/v/wp-content/uploads/elementor/thumbs/LOGO-BURAQ-BULAT-02-oz4e7jajeaaoiv351tv9mrz33n69eyemghxc2rf30g.png',
+    ],
+  },
+  {
+    id: 'five',
+    name: 'FIVE',
+    match: /\bfive\b|5petrol/i,
+    color: '#2563EB',
+    bg: '#EEF2FF',
+    logoUrls: [
+      'https://play-lh.googleusercontent.com/wZN76Ig3_bamTodrTfmKepy7tp_CKO2l8276u5q1TyRGYyvCs-L101rlcwbv2c7qY88T6IZG_9Q6elmjFdK1tQ',
+    ],
+  },
+  {
+    id: 'petros',
+    name: 'PETROS',
+    match: /\bpetros\b|petroleum\s+sarawak/i,
+    color: '#D92B2B',
+    bg: '#FEF2F2',
+    logoUrls: [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Petros_Logo.svg/1280px-Petros_Logo.svg.png',
+      'https://upload.wikimedia.org/wikipedia/commons/6/67/Petros_Logo.svg',
+    ],
+  },
+  {
+    id: 'xcel',
+    name: 'Xcel',
+    match: /\bxcel\b/i,
+    color: '#1C6E45',
+    bg: '#ECFDF5',
+    logoUrls: [
+      'https://www.hockleegroup.com.my/images/xcellogo.jpg',
+      'http://www.xcel.hlgoc.com/images/xcellogo.jpg',
+    ],
+  },
+  {
+    id: 'smart',
+    name: 'smart',
+    match: /smart\s?stream|\bsmart\b/i,
+    color: '#1D4ED8',
+    bg: '#EFF6FF',
+    logoUrls: [
+      'https://www.smartstream.my/images/logo-smartstream.png',
+      'https://images.seeklogo.com/logo-png/30/1/smart-stream-logo-png_seeklogo-304098.png',
+    ],
+  },
 ];
 
 export function detectStationBrand(name = '') {
@@ -70,7 +124,20 @@ export function detectStationBrand(name = '') {
 export function isGenericStationName(name = '') {
   const s = String(name || '').trim().toLowerCase();
   if (!s) return true;
-  return ['petronas', 'shell', 'petron', 'caltex', 'bhpetrol', 'bhp', 'other'].includes(s);
+  return [
+    'petronas',
+    'shell',
+    'petron',
+    'caltex',
+    'bhpetrol',
+    'bhp',
+    'buraqoil',
+    'five',
+    'petros',
+    'xcel',
+    'smart',
+    'other',
+  ].includes(s);
 }
 
 export const QUICK_STATION_PREFIXES = [
@@ -79,6 +146,11 @@ export const QUICK_STATION_PREFIXES = [
   'Petron',
   'Caltex',
   'BHPetrol',
+  'BuraqOil',
+  'FIVE',
+  'PETROS',
+  'Xcel',
+  'smart',
 ];
 
 /**

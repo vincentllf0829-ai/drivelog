@@ -2227,7 +2227,6 @@ export default function RecordFormModal({
                           id="income-custom-platform-input"
                           className={`input input-compact ${customPlatError ? 'input-error' : ''}`}
                           value={customPlatName}
-                          autoFocus
                           onChange={(e) => {
                             setCustomPlatName(e.target.value);
                             if (customPlatError) setCustomPlatError('');

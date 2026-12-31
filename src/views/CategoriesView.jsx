@@ -313,7 +313,6 @@ export default function CategoriesView({
                   <label className="field-label">{t('categoryName')} *</label>
                   <input
                     id="category-name-input"
-                    autoFocus
                     className={`input ${nameError ? 'input-error' : ''}`}
                     value={editing.name}
                     onChange={(e) => {
