@@ -889,23 +889,6 @@ export default function AnalyticsView({
       {/* Summary KPIs */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <div className="kpi-label">{t('totalExpense')}</div>
-          <div className="kpi-value num">{formatMoney(summary.totalSpend, currency, 0)}</div>
-          <div
-            className="kpi-sub num"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, fontSize: 10.5, flexWrap: 'wrap' }}
-          >
-            <span style={{ whiteSpace: 'nowrap' }}>
-              {lang === 'en' ? 'Exp' : lang === 'ms' ? 'Bel.' : '费用'}{' '}
-              {formatCompactKpiMoney(summary.expenseOnlySpend, currency, lang)}
-            </span>
-            <span style={{ whiteSpace: 'nowrap' }}>
-              {lang === 'en' ? 'Svc' : lang === 'ms' ? 'Srv' : '保养'}{' '}
-              {formatCompactKpiMoney(summary.serviceOnlySpend, currency, lang)}
-            </span>
-          </div>
-        </div>
-        <div className="kpi-card">
           <div className="kpi-label">{t('totalIncome')}</div>
           <div className="kpi-value num" style={{ color: 'var(--income)' }}>
             {formatMoney(summary.totalIncome, currency, 0)}
@@ -935,6 +918,23 @@ export default function AnalyticsView({
             {summary.profitPerKm !== null
               ? `${t('profitPerKm')}: ${formatMoney(summary.profitPerKm, currency, 2)}`
               : `${t('totalDistance')}: ${formatNumber(summary.distance)} km`}
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">{t('totalExpense')}</div>
+          <div className="kpi-value num">{formatMoney(summary.totalSpend, currency, 0)}</div>
+          <div
+            className="kpi-sub num"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, fontSize: 10.5, flexWrap: 'wrap' }}
+          >
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {lang === 'en' ? 'Exp' : lang === 'ms' ? 'Bel.' : '费用'}{' '}
+              {formatCompactKpiMoney(summary.expenseOnlySpend, currency, lang)}
+            </span>
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {lang === 'en' ? 'Svc' : lang === 'ms' ? 'Srv' : '保养'}{' '}
+              {formatCompactKpiMoney(summary.serviceOnlySpend, currency, lang)}
+            </span>
           </div>
         </div>
         <div className="kpi-card">
