@@ -7,6 +7,8 @@ import {
   Paperclip,
   SlidersHorizontal,
   X,
+  Pencil,
+  ChevronRight,
 } from 'lucide-react';
 import {
   DEFAULT_FILTER_STATE,
@@ -21,7 +23,6 @@ import {
 } from '../utils/calculations';
 import {
   getCategoryMeta,
-  getFuelTagClass,
   getIncomeRecordTitle,
   getIncomeBreakdownEntries,
   getServiceRecordTitle,
@@ -69,7 +70,17 @@ export default function TimelineView({
   const [localFilter, setLocalFilter] = useState(DEFAULT_FILTER_STATE);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [pagination, setPagination] = useState({ key: '', count: INITIAL_PAGE_SIZE });
+  const [expandedIds, setExpandedIds] = useState(() => new Set());
   const sentinelRef = useRef(null);
+
+  const toggleExpand = (id) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const activeFilter = filterState || localFilter;
   const setFilterState = onChangeFilterState || setLocalFilter;
@@ -514,201 +525,281 @@ export default function TimelineView({
             groups.map((group) => (
               <div key={group.mk}>
                 <div className="month-group-header month-group-header-nice">
-              <span className="month-group-title">{formatMonthLabel(group.mk, lang)}</span>
-              <span className="num month-group-totals">
-                {group.income > 0 && (
-                  <span className="month-total-pill income">+{formatMoney(group.income, currency, 0)}</span>
-                )}
-                {group.spend > 0 && (
-                  <span className="month-total-pill spend">-{formatMoney(group.spend, currency, 0)}</span>
-                )}
-              </span>
-            </div>
-            <div className="card timeline-group-card">
-              <div className="record-list">
-                {group.rows.map((item) => {
-                  const r = item.raw;
-                  const dp = formatRowDateParts(r.date, lang);
-                  const thumbs = (r.receiptIds || [])
-                    .map((id) => receiptMap[id])
-                    .filter(Boolean);
+                  <span className="month-group-title">{formatMonthLabel(group.mk, lang)}</span>
+                </div>
+                <div className="card timeline-group-card">
+                  <div className="record-list">
+                    {group.rows.map((item) => {
+                      const r = item.raw;
+                      const dp = formatRowDateParts(r.date, lang);
+                      const thumbs = (r.receiptIds || [])
+                        .map((id) => receiptMap[id])
+                        .filter(Boolean);
+                      const isExpanded = expandedIds.has(item.id);
+                      const editLabel = lang === 'en' ? 'Edit' : lang === 'ms' ? 'Sunting' : '编辑';
+                      const noteLabel = lang === 'en' ? 'Note' : lang === 'ms' ? 'Nota' : '备注';
+                      const formatCountLabel = (n) => (
+                        lang === 'en' ? `${n} items` : lang === 'ms' ? `${n} item` : `${n}项`
+                      );
 
-                  if (item.kind === 'refuel') {
-                    return (
-                      <div
-                        key={item.id}
-                        role="button"
-                        tabIndex={0}
-                        className="record-row record-row-nice record-row-aligned"
-                        onClick={() => onEditRecord('refuel', r)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord('refuel', r); }}
-                      >
-                        <div className="record-date-col num">
-                          <span className="record-date-day">{dp.day}</span>
-                          <span className="record-date-sub">{dp.sub}</span>
-                        </div>
-                        <StationLogo name={r.station} size={38} />
-                        <div className="record-main">
-                          <div className="record-title">
-                            <span>{r.station || t('typeRefuel')}</span>
-                            {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
-                          </div>
-                          <div className="record-meta num" style={{ gap: 5 }}>
-                            <span className={`tag fuel compact-tag ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
-                            {r.fullTank === false && <span className="tag compact-tag">{t('partialFill')}</span>}
-                            {r.missedPrevious && <span className="tag warn compact-tag">{t('missedPrev')}</span>}
-                          </div>
-                          <div className="record-meta num" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-                            <span>{`${Math.round(Number(r.odometer) || 0)}km · ${Number(r.liters).toFixed(1)}L · @${Number(r.pricePerLiter).toFixed(2)}`}</span>
-                          </div>
-                        </div>
-                        <div className="record-right">
-                          <div className="record-amount num">-{formatMoney(r.totalCost, currency)}</div>
-                          <div className={`record-sub num ${r.kmPerL ? 'good' : ''}`}>
-                            {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
+                      const handleKeyActivate = (e, canExpand) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (canExpand) toggleExpand(item.id);
+                          else onEditRecord(item.kind, r);
+                        }
+                      };
 
-                  if (item.kind === 'expense' || item.kind === 'service') {
-                    const isSrv = item.kind === 'service';
-                    const cat = getCategoryMeta(r.category, item.kind, lang, customCategories, r.customLabel);
-                    const srvEntries = isSrv ? getServiceBreakdownEntries(r, lang, customCategories) : [];
-                    const isSrvCombined = isSrv && srvEntries.length > 1;
-                    const rowTitle = isSrv ? getServiceRecordTitle(r, lang, customCategories) : cat.label;
-                    return (
-                      <div
-                        key={item.id}
-                        role="button"
-                        tabIndex={0}
-                        className="record-row record-row-nice record-row-aligned"
-                        onClick={() => onEditRecord(item.kind, r)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onEditRecord(item.kind, r); }}
-                      >
-                        <div className="record-date-col num">
-                          <span className="record-date-day">{dp.day}</span>
-                          <span className="record-date-sub">{dp.sub}</span>
-                        </div>
-                        <span
-                          className="record-icon"
-                          style={{
-                            width: 38,
-                            height: 38,
-                            background: 'var(--accent-soft)',
-                            color: 'var(--accent)',
-                          }}
-                        >
-                          {isSrv ? <Wrench size={17} /> : <Receipt size={17} />}
-                        </span>
-                        <div className="record-main">
-                          <div className="record-title">
-                            <span>{rowTitle}</span>
-                            {isSrvCombined && (
-                              <span className="tag accent compact-tag">{srvEntries.length}</span>
-                            )}
-                            {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
-                          </div>
-                          {r.vendor && (
-                            <div className="record-meta">
-                              <span>{r.vendor}</span>
+                      if (item.kind === 'refuel') {
+                        const canExpand = Boolean(r.notes);
+                        return (
+                          <div
+                            key={item.id}
+                            role="button"
+                            tabIndex={0}
+                            aria-expanded={canExpand ? isExpanded : undefined}
+                            className="record-row record-row-nice"
+                            onClick={() => (canExpand ? toggleExpand(item.id) : onEditRecord('refuel', r))}
+                            onKeyDown={(e) => handleKeyActivate(e, canExpand)}
+                          >
+                            <div className="record-date-col num">
+                              <span className="record-date-day">{dp.day}</span>
+                              <span className="record-date-sub">{dp.sub}</span>
                             </div>
-                          )}
-                          {r.notes && (
-                            <div className="record-meta record-note-text">{r.notes}</div>
-                          )}
-                          {isSrvCombined && (
-                            <div className="record-income-breakdown num" style={{ marginTop: 4 }}>
-                              {srvEntries.map((b, idx) => (
-                                <span key={`${b.category}-${idx}`} className="income-mini-chip">
-                                  {b.displayLabel} {Number(b.amount).toFixed(0)}
+                            <StationLogo name={r.station} size={36} />
+                            <div className="tl-main">
+                              <div className="tl-title-line">
+                                <span className="tl-title-wrap">
+                                  <span className="tl-title">{r.station || t('typeRefuel')}</span>
+                                  {canExpand && (
+                                    <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                                      {noteLabel}
+                                      <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                                    </span>
+                                  )}
+                                  {thumbs.length > 0 && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
                                 </span>
-                              ))}
+                                <span className="tl-amt num">-{formatMoney(r.totalCost, currency)}</span>
+                              </div>
+                              <div className="tl-meta-line num">
+                                <span className="tl-meta-left">
+                                  <span className="tl-fuel-inline">{r.fuelType}</span>
+                                  {` · ${Number(r.liters).toFixed(1)}L · @${Number(r.pricePerLiter).toFixed(2)}`}
+                                  {r.fullTank === false && <span className="tl-flag-inline">{` · ${t('partialFill')}`}</span>}
+                                  {r.missedPrevious && <span className="tl-flag-inline">{` · ${t('missedPrev')}`}</span>}
+                                </span>
+                                <span className={`tl-meta-right num ${r.kmPerL ? 'good' : ''}`}>
+                                  {r.kmPerL ? `${formatEconomy(r.kmPerL, fuelUnit)} ${unitLabel}` : '—'}
+                                </span>
+                              </div>
+                              {isExpanded && canExpand && (
+                                <div className="tl-expand-panel num">
+                                  {r.odometer ? (
+                                    <div className="tl-expand-item">
+                                      <span>{lang === 'en' ? 'Odometer' : lang === 'ms' ? 'Odometer' : '里程表'}</span>
+                                      <span>{Math.round(Number(r.odometer))} km</span>
+                                    </div>
+                                  ) : null}
+                                  {r.notes && (
+                                    <div className={`tl-expand-note ${r.odometer ? 'has-items' : ''}`}>{r.notes}</div>
+                                  )}
+                                  <div className="tl-expand-footer">
+                                    <button
+                                      type="button"
+                                      className="tl-edit-btn"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onEditRecord('refuel', r);
+                                      }}
+                                    >
+                                      <Pencil size={12} />
+                                      <span>{editLabel}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <div className="record-right">
-                          <div className="record-amount num">-{formatMoney(r.amount, currency)}</div>
-                          {r.odometer ? (
-                            <div className="record-sub num">{Math.round(Number(r.odometer))}km</div>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  }
+                          </div>
+                        );
+                      }
 
-                  const incomeTitle = getIncomeRecordTitle(r, lang, customCategories);
-                  const breakdownEntries = getIncomeBreakdownEntries(r, lang, customCategories);
-                  const isCombined = breakdownEntries.length > 1;
-                  const isNonTrip = !isCombined && isNonTripIncomePlatform(r.platform);
-                  const hasTrips = !isNonTrip && Number(r.trips) > 0;
-                  const durLabel = !isNonTrip ? formatDuration(r.hours) : '';
-                  const hasDist = Number(r.distance) > 0;
-                  return (
-                    <button
-                      key={item.id}
-                      className="record-row record-row-nice record-row-aligned"
-                      onClick={() => onEditRecord('income', r)}
-                    >
-                      <div className="record-date-col num">
-                        <span className="record-date-day">{dp.day}</span>
-                        <span className="record-date-sub">{dp.sub}</span>
-                      </div>
-                      <span
-                        className="record-icon"
-                        style={{
-                          width: 38,
-                          height: 38,
-                          background: 'var(--accent-soft)',
-                          color: 'var(--accent)',
-                        }}
-                      >
-                        <TrendingUp size={17} />
-                      </span>
-                      <div className="record-main">
-                        <div className="record-title">
-                          <span>{incomeTitle}</span>
-                          {isCombined && (
-                            <span className="tag accent compact-tag">{breakdownEntries.length}</span>
-                          )}
-                          {thumbs.length > 0 && <Paperclip size={13} color="var(--text-muted)" />}
+                      if (item.kind === 'expense' || item.kind === 'service') {
+                        const isSrv = item.kind === 'service';
+                        const cat = getCategoryMeta(r.category, item.kind, lang, customCategories, r.customLabel);
+                        const srvEntries = isSrv ? getServiceBreakdownEntries(r, lang, customCategories) : [];
+                        const isSrvCombined = isSrv && srvEntries.length > 1;
+                        const rowTitle = isSrv
+                          ? (isSrvCombined ? t('typeService') : getServiceRecordTitle(r, lang, customCategories))
+                          : cat.label;
+                        const canExpand = isSrvCombined || Boolean(r.notes);
+                        return (
+                          <div
+                            key={item.id}
+                            role="button"
+                            tabIndex={0}
+                            aria-expanded={canExpand ? isExpanded : undefined}
+                            className="record-row record-row-nice"
+                            onClick={() => (canExpand ? toggleExpand(item.id) : onEditRecord(item.kind, r))}
+                            onKeyDown={(e) => handleKeyActivate(e, canExpand)}
+                          >
+                            <div className="record-date-col num">
+                              <span className="record-date-day">{dp.day}</span>
+                              <span className="record-date-sub">{dp.sub}</span>
+                            </div>
+                            <span
+                              className="record-icon"
+                              style={{
+                                width: 36,
+                                height: 36,
+                                background: 'var(--accent-soft)',
+                                color: 'var(--accent)',
+                              }}
+                            >
+                              {isSrv ? <Wrench size={16} /> : <Receipt size={16} />}
+                            </span>
+                            <div className="tl-main">
+                              <div className="tl-title-line">
+                                <span className="tl-title-wrap">
+                                  <span className="tl-title">{rowTitle}</span>
+                                  {canExpand && (
+                                    <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                                      {isSrvCombined ? formatCountLabel(srvEntries.length) : noteLabel}
+                                      <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                                    </span>
+                                  )}
+                                  {thumbs.length > 0 && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                                </span>
+                                <span className="tl-amt num">-{formatMoney(r.amount, currency)}</span>
+                              </div>
+                              {(r.vendor || r.odometer) && (
+                                <div className="tl-meta-line num">
+                                  <span className="tl-meta-left">{r.vendor || ''}</span>
+                                  {r.odometer ? (
+                                    <span className="tl-meta-right num">{Math.round(Number(r.odometer))} km</span>
+                                  ) : null}
+                                </div>
+                              )}
+                              {isExpanded && canExpand && (
+                                <div className="tl-expand-panel num">
+                                  {isSrvCombined && srvEntries.map((b, idx) => (
+                                    <div key={`${b.category}-${idx}`} className="tl-expand-item">
+                                      <span>{b.displayLabel}</span>
+                                      <span>{formatMoney(b.amount, currency)}</span>
+                                    </div>
+                                  ))}
+                                  {r.notes && (
+                                    <div className={`tl-expand-note ${isSrvCombined ? 'has-items' : ''}`}>{r.notes}</div>
+                                  )}
+                                  <div className="tl-expand-footer">
+                                    <button
+                                      type="button"
+                                      className="tl-edit-btn"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onEditRecord(item.kind, r);
+                                      }}
+                                    >
+                                      <Pencil size={12} />
+                                      <span>{editLabel}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      const incomeTitle = getIncomeRecordTitle(r, lang, customCategories);
+                      const breakdownEntries = getIncomeBreakdownEntries(r, lang, customCategories);
+                      const isCombined = breakdownEntries.length > 1;
+                      const isNonTrip = !isCombined && isNonTripIncomePlatform(r.platform);
+                      const hasTrips = !isNonTrip && Number(r.trips) > 0;
+                      const durLabel = !isNonTrip ? formatDuration(r.hours) : '';
+                      const hasDist = Number(r.distance) > 0;
+                      const metaParts = [];
+                      if (hasTrips) metaParts.push(`${r.trips} ${t('jobsShort')}`);
+                      if (durLabel) metaParts.push(durLabel);
+                      if (hasDist) metaParts.push(`${Math.round(Number(r.distance))} km`);
+                      const canExpand = isCombined || Boolean(r.notes);
+                      return (
+                        <div
+                          key={item.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={canExpand ? isExpanded : undefined}
+                          className="record-row record-row-nice"
+                          onClick={() => (canExpand ? toggleExpand(item.id) : onEditRecord('income', r))}
+                          onKeyDown={(e) => handleKeyActivate(e, canExpand)}
+                        >
+                          <div className="record-date-col num">
+                            <span className="record-date-day">{dp.day}</span>
+                            <span className="record-date-sub">{dp.sub}</span>
+                          </div>
+                          <span
+                            className="record-icon"
+                            style={{
+                              width: 36,
+                              height: 36,
+                              background: 'var(--accent-soft)',
+                              color: 'var(--accent)',
+                            }}
+                          >
+                            <TrendingUp size={16} />
+                          </span>
+                          <div className="tl-main">
+                            <div className="tl-title-line">
+                              <span className="tl-title-wrap">
+                                <span className="tl-title">{incomeTitle}</span>
+                                {canExpand && (
+                                  <span className={`tl-expand-pill ${isExpanded ? 'open' : ''}`}>
+                                    {isCombined ? formatCountLabel(breakdownEntries.length) : noteLabel}
+                                    <ChevronRight size={11} className={`tl-chev ${isExpanded ? 'open' : ''}`} />
+                                  </span>
+                                )}
+                                {thumbs.length > 0 && <Paperclip size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                              </span>
+                              <span className="tl-amt income num">+{formatMoney(r.netAmount, currency)}</span>
+                            </div>
+                            {metaParts.length > 0 && (
+                              <div className="tl-meta-line num">
+                                <span className="tl-meta-left">{metaParts.join(' · ')}</span>
+                              </div>
+                            )}
+                            {isExpanded && canExpand && (
+                              <div className="tl-expand-panel num">
+                                {isCombined && breakdownEntries.map((b, idx) => (
+                                  <div key={`${b.platform}-${idx}`} className="tl-expand-item">
+                                    <span>{b.displayLabel}</span>
+                                    <span>{formatMoney(b.amount, currency)}</span>
+                                  </div>
+                                ))}
+                                {r.notes && (
+                                  <div className={`tl-expand-note ${isCombined ? 'has-items' : ''}`}>{r.notes}</div>
+                                )}
+                                <div className="tl-expand-footer">
+                                  <button
+                                    type="button"
+                                    className="tl-edit-btn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onEditRecord('income', r);
+                                    }}
+                                  >
+                                    <Pencil size={12} />
+                                    <span>{editLabel}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        {(hasTrips || durLabel || hasDist) && (
-                          <div className="record-meta num" style={{ gap: 5 }}>
-                            {hasTrips && (
-                              <span className="tag accent compact-tag">
-                                {r.trips} {t('jobsShort')}
-                              </span>
-                            )}
-                            {durLabel && <span className="tag danger compact-tag">{durLabel}</span>}
-                            {hasDist && (
-                              <span className="record-hours-pill num">{Math.round(Number(r.distance))}km</span>
-                            )}
-                          </div>
-                        )}
-                        {r.notes && (
-                          <div className="record-meta record-note-text">{r.notes}</div>
-                        )}
-                        {isCombined && (
-                          <div className="record-income-breakdown num" style={{ marginTop: 4 }}>
-                            {breakdownEntries.map((b, idx) => (
-                              <span key={`${b.platform}-${idx}`} className="income-mini-chip">
-                                {b.displayLabel} {Number(b.amount).toFixed(0)}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div className="record-right">
-                        <div className="record-amount income num">+{formatMoney(r.netAmount, currency)}</div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
         ))
       )}
         </div>
