@@ -36,7 +36,7 @@ import {
   addMonthsIso,
 } from './utils/calculations';
 import { buildSampleDataset } from './utils/sampleData';
-import { DEFAULT_HIDDEN_INCOME_PLATFORMS, getOtherCategoryId, mergeCustomCategoriesFromExpenses } from './constants';
+import { DEFAULT_HIDDEN_INCOME_PLATFORMS, getOtherCategoryId, getReminderKind, mergeCustomCategoriesFromExpenses } from './constants';
 
 import OverviewView from './views/OverviewView';
 import TimelineView from './views/TimelineView';
@@ -651,17 +651,33 @@ export default function App() {
     const targetOdo = allVehicleOdoMap[cleanRem.vehicleId] ?? currentOdo;
     if (alsoLog) {
       // Do NOT mark the reminder completed until the user actually saves the record!
-      const isExpenseType =
-        cleanRem.type === 'insurance' ||
-        cleanRem.type === 'road_tax' ||
-        cleanRem.type === 'inspection';
+      const remKind = getReminderKind(cleanRem);
+      const isExpenseType = remKind === 'expense';
+      const estAmt = Number(cleanRem.estimatedAmount) > 0 ? Number(cleanRem.estimatedAmount) : '';
+      const srvIds =
+        !isExpenseType && Array.isArray(cleanRem.serviceCategories) && cleanRem.serviceCategories.length > 0
+          ? cleanRem.serviceCategories
+          : [];
+      const fallbackCat =
+        cleanRem.category ||
+        (isExpenseType ? cleanRem.type : cleanRem.type === 'custom' ? 'general_service' : cleanRem.type);
+      const prefillBreakdown =
+        !isExpenseType && srvIds.length > 0
+          ? srvIds.map((catId, i) => ({
+              category: catId,
+              amount: i === 0 && srvIds.length === 1 && estAmt ? estAmt : '',
+            }))
+          : undefined;
       setFormState({
         type: isExpenseType ? 'expense' : 'service',
         record: {
           vehicleId: cleanRem.vehicleId,
           date: todayIso(),
           odometer: targetOdo || '',
-          category: isExpenseType ? cleanRem.type : cleanRem.type === 'custom' ? 'general_service' : cleanRem.type,
+          category: fallbackCat,
+          amount: isExpenseType ? estAmt : srvIds.length <= 1 ? estAmt : '',
+          breakdown: prefillBreakdown,
+          __fromReminder: true,
           vendor: cleanRem.vendor || '',
           lat: cleanRem.lat ?? '',
           lng: cleanRem.lng ?? '',
@@ -1153,6 +1169,8 @@ export default function App() {
               <RemindersView
                 reminders={vReminders}
                 currentOdo={currentOdo}
+                currency={settings.currency || 'RM'}
+                customCategories={settings.categories}
                 lang={lang}
                 t={t}
                 onBack={() => navigateTab('settings')}
@@ -1169,6 +1187,8 @@ export default function App() {
                 activeVehicleId={activeVehicle?.id}
                 vehicleStatsMap={vehicleCardStatsMap}
                 currency={settings.currency || 'RM'}
+                fuelUnit={settings.fuelUnit || 'km_l'}
+                lang={lang}
                 t={t}
                 onBack={() => navigateTab('settings')}
                 onSelectVehicle={handleSelectVehicle}

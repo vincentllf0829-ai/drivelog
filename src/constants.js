@@ -303,12 +303,35 @@ export function comparePinnedPlaces(a, b) {
   return String(a?.name || '').localeCompare(String(b?.name || ''));
 }
 
-export function getReminderTypeLabel(id, lang = 'zh') {
+export function getReminderKind(reminder) {
+  if (!reminder) return 'service';
+  if (reminder.kind === 'expense' || reminder.kind === 'service') return reminder.kind;
+  if (
+    reminder.type === 'insurance' ||
+    reminder.type === 'road_tax' ||
+    reminder.type === 'inspection'
+  ) {
+    return 'expense';
+  }
+  return 'service';
+}
+
+export function getReminderTypeLabel(id, lang = 'zh', customCategories = null, kind = '') {
   const found = REMINDER_TYPES.find((r) => r.id === id);
-  if (!found) return id;
-  if (lang === 'en') return found.en;
-  if (lang === 'ms') return found.ms || found.en;
-  return found.zh;
+  if (found) {
+    if (lang === 'en') return found.en;
+    if (lang === 'ms') return found.ms || found.en;
+    return found.zh;
+  }
+  if (!id) return '';
+  if (kind === 'service' || kind === 'expense') {
+    return getCategoryMeta(id, kind, lang, customCategories).label;
+  }
+  const srv = getCategoryMeta(id, 'service', lang, customCategories);
+  if (srv && srv.id === id) return srv.label;
+  const exp = getCategoryMeta(id, 'expense', lang, customCategories);
+  if (exp && exp.id === id) return exp.label;
+  return id;
 }
 
 /**
