@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Calendar, X } from 'lucide-react';
+import { Calendar, CalendarCheck, X } from 'lucide-react';
 
 const ITEM_HEIGHT = 40;
 const MIN_YEAR = 2000;
@@ -225,7 +225,8 @@ export default function DatePickerField({
 
   const displayStr = formatDisplayDate(value, lang);
   const ph = placeholder || tr('选择日期', 'Select date', 'Pilih tarikh');
-  const previewStr = `${formatDisplayDate(toIsoDate(draftY, draftM, safeDay), lang)} · ${getWeekdayLabel(draftY, draftM, safeDay, lang)}`;
+  const previewDateStr = formatDisplayDate(toIsoDate(draftY, draftM, safeDay), lang);
+  const previewWeekday = getWeekdayLabel(draftY, draftM, safeDay, lang);
 
   return (
     <>
@@ -244,7 +245,7 @@ export default function DatePickerField({
         {allowClear && value && (
           <button
             type="button"
-            className="dp-clear-btn"
+            className="dp-clear-inline"
             aria-label={tr('清除日期', 'Clear date', 'Kosongkan tarikh')}
             onClick={handleClear}
           >
@@ -267,8 +268,10 @@ export default function DatePickerField({
           <div className="dp-dialog tp-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="tp-header">
               <div className="tp-title">{tr('选择日期', 'Select Date', 'Pilih Tarikh')}</div>
-              <div className="tp-preview num" id="date-picker-preview" style={{ fontSize: 16 }}>
-                {previewStr}
+              <div className="tp-preview num dp-preview" id="date-picker-preview">
+                <span className="dp-preview-date">{previewDateStr}</span>
+                <span className="dp-preview-dot" aria-hidden="true">·</span>
+                <span className="dp-preview-dow">{previewWeekday}</span>
               </div>
             </div>
 
@@ -342,41 +345,46 @@ export default function DatePickerField({
               </div>
             </div>
 
-            <div className="dp-footer tp-footer">
-              <div style={{ display: 'inline-flex', gap: 6 }}>
-                <button type="button" className="dp-foot-btn ghost" onClick={handleToday}>
-                  {tr('今天', 'Today', 'Hari Ini')}
-                </button>
-                {allowClear && (
-                  <button
-                    type="button"
-                    className="dp-foot-btn ghost"
-                    onClick={() => {
-                      onChange?.('');
-                      setOpen(false);
-                    }}
-                  >
-                    {tr('清除', 'Clear', 'Kosongkan')}
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'inline-flex', gap: 8 }}>
+            <div className="dp-quick-row">
+              {allowClear && (
                 <button
                   type="button"
-                  className="dp-foot-btn ghost"
-                  onClick={() => setOpen(false)}
+                  className="dp-chip dp-chip-clear"
+                  onClick={() => {
+                    onChange?.('');
+                    setOpen(false);
+                  }}
                 >
-                  {tr('取消', 'Cancel', 'Batal')}
+                  <X size={13} strokeWidth={2.4} />
+                  <span>{tr('清除', 'Clear', 'Kosongkan')}</span>
                 </button>
-                <button
-                  type="button"
-                  id="date-picker-confirm-btn"
-                  className="dp-foot-btn tp-confirm-btn"
-                  onClick={handleConfirm}
-                >
-                  {tr('确定', 'Confirm', 'Sahkan')}
-                </button>
-              </div>
+              )}
+              <button
+                type="button"
+                className="dp-chip dp-chip-today"
+                onClick={handleToday}
+              >
+                <CalendarCheck size={13} strokeWidth={2.2} />
+                <span>{tr('今天', 'Today', 'Hari Ini')}</span>
+              </button>
+            </div>
+
+            <div className="dp-action-row">
+              <button
+                type="button"
+                className="dp-btn-cancel"
+                onClick={() => setOpen(false)}
+              >
+                {tr('取消', 'Cancel', 'Batal')}
+              </button>
+              <button
+                type="button"
+                id="date-picker-confirm-btn"
+                className="dp-btn-confirm"
+                onClick={handleConfirm}
+              >
+                {tr('确定', 'Confirm', 'Sahkan')}
+              </button>
             </div>
           </div>
         </div>

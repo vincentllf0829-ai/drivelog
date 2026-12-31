@@ -3,50 +3,50 @@ import { ArrowUp } from 'lucide-react';
 
 export default function BackToTopButton({ id = 'back-to-top-btn', lang = 'zh' }) {
   const [visible, setVisible] = useState(false);
-  const stopTimerRef = useRef(null);
+  const rafRef = useRef(null);
 
   useEffect(() => {
-    const checkPosition = () => {
+    const SHOW_AT = 600;
+    const HIDE_AT = 480;
+
+    const updateVisibility = () => {
+      rafRef.current = null;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
-      setVisible(y > 320);
+      setVisible((prev) => {
+        if (y >= SHOW_AT) return true;
+        if (y <= HIDE_AT) return false;
+        return prev;
+      });
     };
 
     const onScroll = () => {
-      setVisible(false);
-      if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
-      stopTimerRef.current = setTimeout(checkPosition, 220);
-    };
-
-    const onScrollEnd = () => {
-      if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
-      checkPosition();
+      if (rafRef.current !== null) return;
+      rafRef.current = window.requestAnimationFrame(updateVisibility);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-    if ('onscrollend' in window) {
-      window.addEventListener('scrollend', onScrollEnd, { passive: true });
-    }
-    checkPosition();
+    updateVisibility();
 
     return () => {
-      if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
       window.removeEventListener('scroll', onScroll);
-      if ('onscrollend' in window) {
-        window.removeEventListener('scrollend', onScrollEnd);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
       }
     };
   }, []);
 
-  if (!visible) return null;
+  const label = lang === 'en' ? 'Back to top' : lang === 'ms' ? 'Kembali ke atas' : '返回顶部';
 
   return (
     <button
       type="button"
       id={id}
-      className="timeline-top-btn"
+      className={`timeline-top-btn ${visible ? 'is-visible' : ''}`}
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      aria-label={lang === 'en' ? 'Back to top' : lang === 'ms' ? 'Kembali ke atas' : '返回顶部'}
-      title={lang === 'en' ? 'Back to top' : lang === 'ms' ? 'Kembali ke atas' : '返回顶部'}
+      aria-label={label}
+      title={label}
+      aria-hidden={!visible}
+      tabIndex={visible ? 0 : -1}
     >
       <ArrowUp size={20} strokeWidth={2.6} />
     </button>
