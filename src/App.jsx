@@ -9,6 +9,8 @@ import {
   Bell,
   Search,
   X,
+  RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import {
   loadAllData,
@@ -51,6 +53,7 @@ import VehicleModal from './components/VehicleModal';
 import RemindersPopover from './components/RemindersPopover';
 import { InstallFloatingBanner, InstallGuideModal } from './components/InstallPrompt';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { useAppUpdate } from './hooks/useAppUpdate';
 
 const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
 const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
@@ -93,6 +96,7 @@ export default function App() {
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [toast, setToast] = useState('');
   const pwaInstall = usePwaInstall();
+  const appUpdate = useAppUpdate();
 
   const lang = settings.lang || 'zh';
   const t = useMemo(() => createT(lang), [lang]);
@@ -991,6 +995,54 @@ export default function App() {
             )}
           </div>
         </header>
+
+        {appUpdate.hasUpdate && (
+          <div className="app-update-banner-wrap" id="app-update-banner" role="status">
+            <div className="app-update-banner">
+              <div className="app-update-left">
+                <span className="app-update-icon" aria-hidden="true">
+                  {appUpdate.updating ? (
+                    <RefreshCw size={17} className="spin" />
+                  ) : (
+                    <Sparkles size={17} />
+                  )}
+                </span>
+                <div className="app-update-text">
+                  <div className="app-update-title">
+                    {appUpdate.updating
+                      ? t('updateUpdatingTitle')
+                      : `${t('updateFoundTitle')}${appUpdate.newVersion ? ` ${appUpdate.newVersion}` : ''}`}
+                  </div>
+                  <div className="app-update-sub">
+                    {appUpdate.updating
+                      ? t('updateUpdatingSub')
+                      : t('updateFoundSub').replace('{curr}', appUpdate.currentVersion || '')}
+                  </div>
+                </div>
+              </div>
+              {!appUpdate.updating && (
+                <div className="app-update-actions">
+                  <button
+                    type="button"
+                    id="app-update-later-btn"
+                    className="app-update-later-btn"
+                    onClick={appUpdate.dismissUpdate}
+                  >
+                    {t('updateLaterBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    id="app-update-now-btn"
+                    className="app-update-now-btn"
+                    onClick={appUpdate.applyUpdate}
+                  >
+                    {t('updateNowBtn')}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Empty State if user cleared all vehicles (keep backup, cloud sync & common pages accessible) */}
         {!activeVehicle &&
