@@ -16,6 +16,21 @@ function renderFallbackSvgMarkup(brandId, inner) {
   if (brandId === 'bhpetrol') {
     return `<svg viewBox="0 0 36 36" width="${inner}" height="${inner}"><rect x="2" y="6" width="32" height="24" rx="6" fill="#003366"/><path d="M2 20C11 16 25 16 34 20V24C34 27.3 31.3 30 28 30H8C4.7 30 2 27.3 2 24V20Z" fill="#F36F21"/><text x="18" y="22.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="900" font-family="system-ui,sans-serif">BHP</text></svg>`;
   }
+  if (brandId === 'buraqoil') {
+    return `<svg viewBox="0 0 40 40" width="${inner}" height="${inner}"><circle cx="22" cy="17" r="7.5" fill="#fde047"/><path d="M8 10c4 1 7 3.5 9.5 7-4-1.2-7-1-9.5 0 2-1.8 2-4.2 0-7z" fill="#dc2626"/><path d="M7 14c4 .2 8 1.8 11 4.5-4.3-.4-7.6.2-10 1.6 1.5-2.1 1.2-4.1-1-6.1z" fill="#ea580c"/><path d="M16 18c2-3.5 6-5.2 9.5-3.2 1.2.7 2.5 1.1 3.3 2.3-1.4.4-2.5.4-3.7 1.3-.6 2.3-2 4.3-4.6 5.2l-1.5-2.8-3 2.2-1.4-2.3c-1.8.8-3.8 1.1-5.8 1.1 2.2-2.2 4.6-3.4 7.2-3.8z" fill="#dc2626"/><text x="20" y="34" text-anchor="middle" fill="#c81e1e" font-size="7.1" font-weight="900" font-style="italic" font-family="system-ui,sans-serif">BURAQOIL</text></svg>`;
+  }
+  if (brandId === 'five') {
+    return `<svg viewBox="0 0 40 40" width="${inner}" height="${inner}"><circle cx="20" cy="16" r="11" fill="none" stroke="#7c3aed" stroke-width="2.7"/><text x="20" y="21.5" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="900" font-family="system-ui,sans-serif">5</text><text x="20" y="35.5" text-anchor="middle" fill="#9333ea" font-size="9.5" font-weight="900" letter-spacing="1.2" font-family="system-ui,sans-serif">FIVE</text></svg>`;
+  }
+  if (brandId === 'petros') {
+    return `<svg viewBox="0 0 44 40" width="${inner}" height="${inner}"><text x="3" y="24" fill="#d92b2b" font-size="9.6" font-weight="900" letter-spacing="-0.2" font-family="system-ui,sans-serif">PETR</text><path d="M31.2 13.8c-1.8 2.9-3.1 4.8-3.1 6.7 0 2 1.4 3.5 3.1 3.5s3.1-1.5 3.1-3.5c0-1.9-1.3-3.8-3.1-6.7z" fill="#111827"/><path d="M31.2 16.5c-.9 1.6-1.5 2.7-1.5 3.8 0 1 .7 1.8 1.5 1.8s1.5-.8 1.5-1.8c0-1.1-.6-2.2-1.5-3.8z" fill="#facc15"/><text x="35.4" y="24" fill="#d92b2b" font-size="9.6" font-weight="900" font-family="system-ui,sans-serif">S</text></svg>`;
+  }
+  if (brandId === 'xcel') {
+    return `<svg viewBox="0 0 44 40" width="${inner}" height="${inner}"><text x="22" y="25" text-anchor="middle" fill="#1c6e45" font-size="17" font-weight="900" letter-spacing="-0.6" font-family="system-ui,sans-serif">Xcel</text></svg>`;
+  }
+  if (brandId === 'smart') {
+    return `<svg viewBox="0 0 40 40" width="${inner}" height="${inner}"><circle cx="20" cy="14.5" r="9.5" fill="#1e40af" stroke="#dc2626" stroke-width="2.4"/><path d="M12.5 18.5c4.5-3.5 10.5-1 15-5" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/><text x="20" y="18.8" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="900" font-style="italic" font-family="system-ui,sans-serif">S</text><text x="20" y="34" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="800" letter-spacing="0.9" font-family="system-ui,sans-serif">smart</text></svg>`;
+  }
   return '';
 }
 

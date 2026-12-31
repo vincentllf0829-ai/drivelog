@@ -208,7 +208,6 @@ export default function VehicleModal({
               <input
                 id="vehicle-custom-brand-input"
                 className="input"
-                autoFocus
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder={t('customBrandPlaceholder')}

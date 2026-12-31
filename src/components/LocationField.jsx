@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation, ChevronDown, Check, Map as MapIcon } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
@@ -40,7 +41,9 @@ export default function LocationField({
   const isStation = kind === 'station';
   const inputRef = useRef(null);
   const brandPickerRef = useRef(null);
+  const brandDropdownRef = useRef(null);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const [brandMenuPos, setBrandMenuPos] = useState({ top: 0, left: 16 });
   const [inputFocused, setInputFocused] = useState(false);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
@@ -51,20 +54,44 @@ export default function LocationField({
     [isStation, value]
   );
 
+  const computeBrandMenuPos = useCallback(() => {
+    const el = brandPickerRef.current;
+    if (!el || typeof window === 'undefined') return { top: 0, left: 16 };
+    const rect = el.getBoundingClientRect();
+    const menuW = Math.min(296, window.innerWidth - 32);
+    const estH = 290;
+    const left = Math.max(16, Math.min(rect.left, window.innerWidth - menuW - 16));
+    const spaceBelow = window.innerHeight - rect.bottom - 16;
+    const top =
+      spaceBelow >= estH || rect.top < estH
+        ? Math.min(rect.bottom + 6, Math.max(16, window.innerHeight - estH - 16))
+        : Math.max(16, rect.top - estH - 6);
+    return { top, left };
+  }, []);
+
   useEffect(() => {
     if (!brandMenuOpen) return;
     const onDocClick = (ev) => {
-      if (brandPickerRef.current && !brandPickerRef.current.contains(ev.target)) {
+      const inTrigger = brandPickerRef.current && brandPickerRef.current.contains(ev.target);
+      const inMenu = brandDropdownRef.current && brandDropdownRef.current.contains(ev.target);
+      if (!inTrigger && !inMenu) {
         setBrandMenuOpen(false);
       }
     };
+    const onViewportChange = () => {
+      setBrandMenuPos(computeBrandMenuPos());
+    };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('touchstart', onDocClick);
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('touchstart', onDocClick);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
     };
-  }, [brandMenuOpen]);
+  }, [brandMenuOpen, computeBrandMenuPos]);
 
   const matchingSaved = useMemo(
     () => savedPlaces.filter((p) => p.kind === kind).sort(comparePinnedPlaces),
@@ -348,7 +375,14 @@ export default function LocationField({
               type="button"
               id="station-brand-dropdown-btn"
               className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''} ${!parsedStation.brand ? 'placeholder' : ''}`}
-              onClick={() => setBrandMenuOpen((open) => !open)}
+              onClick={() => {
+                if (!brandMenuOpen) {
+                  setBrandMenuPos(computeBrandMenuPos());
+                  setBrandMenuOpen(true);
+                } else {
+                  setBrandMenuOpen(false);
+                }
+              }}
               aria-label={
                 lang === 'en'
                   ? 'Choose gas station brand'
@@ -366,50 +400,58 @@ export default function LocationField({
               <ChevronDown size={14} style={{ flexShrink: 0 }} />
             </button>
 
-            {brandMenuOpen && (
-              <div className="station-brand-dropdown" role="listbox">
-                {QUICK_STATION_PREFIXES.map((brand) => {
-                  const active = parsedStation.brand.toLowerCase() === brand.toLowerCase();
-                  return (
-                    <button
-                      key={brand}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      className={`station-brand-option ${active ? 'active' : ''}`}
-                      onClick={() => {
-                        setBrandMenuOpen(false);
-                        handleSelectBrand(brand);
-                      }}
-                    >
-                      <StationLogo name={brand} size={26} />
-                      <span style={{ flex: 1 }}>{brand}</span>
-                      {active && <Check size={15} />}
-                    </button>
-                  );
-                })}
-                <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={!parsedStation.brand}
-                  className={`station-brand-option ${!parsedStation.brand ? 'active' : ''}`}
-                  onClick={() => {
-                    setBrandMenuOpen(false);
-                    handleSelectBrand('');
-                  }}
-                >
-                  <StationLogo name="" size={26} />
-                  <span style={{ flex: 1 }}>
-                    {lang === 'en'
-                      ? 'Other / Custom'
-                      : lang === 'ms'
-                        ? 'Lain-lain / Tersuai'
-                        : '其他 / 自定义'}
-                  </span>
-                  {!parsedStation.brand && <Check size={15} />}
-                </button>
-              </div>
+            {brandMenuOpen && typeof document !== 'undefined' && createPortal(
+              <div
+                ref={brandDropdownRef}
+                className="station-brand-dropdown"
+                role="listbox"
+                style={{ top: brandMenuPos.top, left: brandMenuPos.left }}
+              >
+                <div className="station-brand-grid">
+                  {QUICK_STATION_PREFIXES.map((brand) => {
+                    const active = parsedStation.brand.toLowerCase() === brand.toLowerCase();
+                    return (
+                      <button
+                        key={brand}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`station-brand-option ${active ? 'active' : ''}`}
+                        onClick={() => {
+                          setBrandMenuOpen(false);
+                          handleSelectBrand(brand);
+                        }}
+                      >
+                        <StationLogo name={brand} size={24} />
+                        <span className="station-brand-option-name">{brand}</span>
+                        {active && <Check size={14} style={{ flexShrink: 0 }} />}
+                      </button>
+                    );
+                  })}
+                  <div className="station-brand-divider" />
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={!parsedStation.brand}
+                    className={`station-brand-option full-row ${!parsedStation.brand ? 'active' : ''}`}
+                    onClick={() => {
+                      setBrandMenuOpen(false);
+                      handleSelectBrand('');
+                    }}
+                  >
+                    <StationLogo name="" size={24} />
+                    <span className="station-brand-option-name">
+                      {lang === 'en'
+                        ? 'Other / Custom'
+                        : lang === 'ms'
+                          ? 'Lain-lain / Tersuai'
+                          : '其他 / 自定义'}
+                    </span>
+                    {!parsedStation.brand && <Check size={14} style={{ flexShrink: 0 }} />}
+                  </button>
+                </div>
+              </div>,
+              document.body
             )}
           </div>
         )}

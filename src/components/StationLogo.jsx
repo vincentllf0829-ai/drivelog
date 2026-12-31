@@ -92,6 +92,77 @@ function FallbackStationSvg({ brandId, size }) {
       </svg>
     );
   }
+  if (brandId === 'buraqoil') {
+    return (
+      <svg viewBox="0 0 40 40" width={size} height={size} aria-label="BuraqOil">
+        <circle cx="22" cy="17" r="7.5" fill="#fde047" />
+        <path d="M8 10c4 1 7 3.5 9.5 7-4-1.2-7-1-9.5 0 2-1.8 2-4.2 0-7z" fill="#dc2626" />
+        <path d="M7 14c4 .2 8 1.8 11 4.5-4.3-.4-7.6.2-10 1.6 1.5-2.1 1.2-4.1-1-6.1z" fill="#ea580c" />
+        <path d="M16 18c2-3.5 6-5.2 9.5-3.2 1.2.7 2.5 1.1 3.3 2.3-1.4.4-2.5.4-3.7 1.3-.6 2.3-2 4.3-4.6 5.2l-1.5-2.8-3 2.2-1.4-2.3c-1.8.8-3.8 1.1-5.8 1.1 2.2-2.2 4.6-3.4 7.2-3.8z" fill="#dc2626" />
+        <text x="20" y="34" textAnchor="middle" fill="#c81e1e" fontSize="7.1" fontWeight="900" fontStyle="italic" fontFamily="system-ui, -apple-system, sans-serif">
+          BURAQOIL
+        </text>
+      </svg>
+    );
+  }
+  if (brandId === 'five') {
+    const gradId = `five-station-grad-${size}`;
+    return (
+      <svg viewBox="0 0 40 40" width={size} height={size} aria-label="FIVE">
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0284c7" />
+            <stop offset="50%" stopColor="#9333ea" />
+            <stop offset="100%" stopColor="#e11d48" />
+          </linearGradient>
+        </defs>
+        <circle cx="20" cy="16" r="11" fill="none" stroke={`url(#${gradId})`} strokeWidth="2.7" />
+        <text x="20" y="21.5" textAnchor="middle" fill="#1d4ed8" fontSize="14" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif">
+          5
+        </text>
+        <text x="20" y="35.5" textAnchor="middle" fill={`url(#${gradId})`} fontSize="9.5" fontWeight="900" letterSpacing="1.2" fontFamily="system-ui, -apple-system, sans-serif">
+          FIVE
+        </text>
+      </svg>
+    );
+  }
+  if (brandId === 'petros') {
+    return (
+      <svg viewBox="0 0 44 40" width={size} height={size} aria-label="PETROS">
+        <text x="3" y="24" fill="#d92b2b" fontSize="9.6" fontWeight="900" letterSpacing="-0.2" fontFamily="system-ui, -apple-system, sans-serif">
+          PETR
+        </text>
+        <path d="M31.2 13.8c-1.8 2.9-3.1 4.8-3.1 6.7 0 2 1.4 3.5 3.1 3.5s3.1-1.5 3.1-3.5c0-1.9-1.3-3.8-3.1-6.7z" fill="#111827" />
+        <path d="M31.2 16.5c-.9 1.6-1.5 2.7-1.5 3.8 0 1 .7 1.8 1.5 1.8s1.5-.8 1.5-1.8c0-1.1-.6-2.2-1.5-3.8z" fill="#facc15" />
+        <text x="35.4" y="24" fill="#d92b2b" fontSize="9.6" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif">
+          S
+        </text>
+      </svg>
+    );
+  }
+  if (brandId === 'xcel') {
+    return (
+      <svg viewBox="0 0 44 40" width={size} height={size} aria-label="Xcel">
+        <text x="22" y="25" textAnchor="middle" fill="#1c6e45" fontSize="17" fontWeight="900" letterSpacing="-0.6" fontFamily="system-ui, -apple-system, sans-serif">
+          Xcel
+        </text>
+      </svg>
+    );
+  }
+  if (brandId === 'smart') {
+    return (
+      <svg viewBox="0 0 40 40" width={size} height={size} aria-label="smart">
+        <circle cx="20" cy="14.5" r="9.5" fill="#1e40af" stroke="#dc2626" strokeWidth="2.4" />
+        <path d="M12.5 18.5c4.5-3.5 10.5-1 15-5" fill="none" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" />
+        <text x="20" y="18.8" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="900" fontStyle="italic" fontFamily="system-ui, -apple-system, sans-serif">
+          S
+        </text>
+        <text x="20" y="34" textAnchor="middle" fill="#1d4ed8" fontSize="9" fontWeight="800" letterSpacing="0.9" fontFamily="system-ui, -apple-system, sans-serif">
+          smart
+        </text>
+      </svg>
+    );
+  }
   return null;
 }
 

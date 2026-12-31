@@ -121,9 +121,9 @@ export default function PlacesManagerModal({
   };
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: pickerMode ? 96 : 85 }} onClick={onClose}>
+    <div className="modal-backdrop modal-center" style={{ zIndex: pickerMode ? 96 : 85 }} onClick={onClose}>
       <div
-        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
+        className={`modal-sheet modal-center-sheet ${shaking ? 'modal-shake' : ''}`}
         onAnimationEnd={() => setShaking(false)}
         onClick={(e) => e.stopPropagation()}
       >

@@ -46,7 +46,6 @@ export default function BrandPickerModal({ value, t, onSelect, onSelectOther, on
           <div className="search-box" style={{ height: 42 }}>
             <Search size={17} color="var(--text-muted)" />
             <input
-              autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('searchBrandPh')}
