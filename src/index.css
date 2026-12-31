@@ -2,6 +2,7 @@
   --bg: #f4f6f8;
   --bg-subtle: #ebeff3;
   --surface: #ffffff;
+  --surface-2: #edf1f6;
   --surface-elevated: #ffffff;
   --surface-hover: #f8fafb;
   --text: #0f172a;
@@ -51,6 +52,7 @@
   --bg: #0d1117;
   --bg-subtle: #222b38;
   --surface: #151b23;
+  --surface-2: #222b38;
   --surface-elevated: #1e2734;
   --surface-hover: #212b3a;
   --text: #f1f5f9;
@@ -4168,6 +4170,7 @@ input[type='time']::-webkit-datetime-edit {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .dp-foot-btn.ghost {
@@ -4178,6 +4181,85 @@ input[type='time']::-webkit-datetime-edit {
 .dp-foot-btn.accent {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* DatePicker Scheme A: utility chips row + 50/50 confirm/cancel bar */
+.dp-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dp-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.dp-chip:active {
+  transform: scale(0.97);
+}
+
+.dp-chip-today {
+  margin-left: auto;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.dp-chip-clear {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+.dp-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.dp-btn-cancel {
+  height: 40px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.dp-btn-confirm {
+  height: 40px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 800;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.dp-btn-cancel:active,
+.dp-btn-confirm:active {
+  transform: scale(0.98);
 }
 
 /* Combined Multi-Platform Income Form */
@@ -4361,7 +4443,7 @@ input[type='time']::-webkit-datetime-edit {
 }
 
 .tp-dialog {
-  max-width: 300px;
+  max-width: 344px;
   gap: 10px;
 }
 
@@ -4369,13 +4451,18 @@ input[type='time']::-webkit-datetime-edit {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px;
+  gap: 8px;
+  padding: 2px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .tp-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tp-preview {
@@ -4383,9 +4470,37 @@ input[type='time']::-webkit-datetime-edit {
   font-weight: 800;
   color: var(--accent);
   background: var(--accent-soft);
-  padding: 3px 12px;
+  padding: 4px 10px;
   border-radius: 10px;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+
+.tp-preview.dp-preview {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.dp-preview-date {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.dp-preview-dot {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.45;
+}
+
+.dp-preview-dow {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.82;
 }
 
 .tp-colon {
@@ -4601,14 +4716,23 @@ input[type='time']::-webkit-datetime-edit {
   color: var(--accent-ink);
   box-shadow: 0 6px 18px var(--accent-glow);
   cursor: pointer;
-  transition: transform 0.16s ease, opacity 0.18s ease, background 0.15s ease;
+  opacity: 0;
+  transform: scale(0.86) translateY(8px);
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease, background 0.15s ease;
+}
+
+.timeline-top-btn.is-visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
 }
 
 .timeline-top-btn:hover {
   background: var(--accent-hover);
 }
 
-.timeline-top-btn:active {
+.timeline-top-btn.is-visible:active {
   transform: scale(0.94);
 }
 
