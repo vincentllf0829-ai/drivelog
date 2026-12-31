@@ -1091,12 +1091,9 @@ export default function App() {
                 t={t}
                 onNavigate={navigateTab}
                 onOpenFilteredLog={(nextFilter) => {
+                  setSearchQuery('');
                   setLogFilter({
-                    type: 'all',
-                    period: 'all',
-                    customStart: '',
-                    customEnd: '',
-                    hasReceipt: false,
+                    ...DEFAULT_FILTER_STATE,
                     ...nextFilter,
                   });
                   navigateTab('log');

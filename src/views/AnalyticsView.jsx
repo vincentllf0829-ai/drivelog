@@ -1055,13 +1055,20 @@ export default function AnalyticsView({
                   : t('cashflowChart')}
           </h2>
           {cashflowShowToggle && (
-            <div className="chart-gran-toggle" role="tablist" aria-label={t('cashflowChart')}>
+            <div className="cashflow-toggle compact" role="tablist" aria-label={t('cashflowChart')}>
+              <span
+                className="cashflow-toggle-thumb"
+                style={{
+                  transform: cashflowGran === 'month' ? 'translateX(100%)' : 'translateX(0%)',
+                }}
+                aria-hidden="true"
+              />
               <button
                 type="button"
                 id="cashflow-gran-year"
                 role="tab"
                 aria-selected={cashflowGran === 'year'}
-                className={`chart-gran-btn ${cashflowGran === 'year' ? 'active' : ''}`}
+                className={`cashflow-toggle-btn ${cashflowGran === 'year' ? 'active' : ''}`}
                 onClick={() => setCashflowGran('year')}
               >
                 {t('granYear')}
@@ -1071,7 +1078,7 @@ export default function AnalyticsView({
                 id="cashflow-gran-month"
                 role="tab"
                 aria-selected={cashflowGran === 'month'}
-                className={`chart-gran-btn ${cashflowGran === 'month' ? 'active' : ''}`}
+                className={`cashflow-toggle-btn ${cashflowGran === 'month' ? 'active' : ''}`}
                 onClick={() => setCashflowGran('month')}
               >
                 {t('granMonth')}
@@ -1291,13 +1298,20 @@ export default function AnalyticsView({
               {economyEffectiveGran === 'year' ? t('fuelTrendYearlyChart') : t('fuelTrendChart')}
             </h2>
             {economyShowToggle && (
-              <div className="chart-gran-toggle" role="tablist" aria-label={t('fuelTrendChart')}>
+              <div className="cashflow-toggle compact" role="tablist" aria-label={t('fuelTrendChart')}>
+                <span
+                  className="cashflow-toggle-thumb"
+                  style={{
+                    transform: fuelGran === 'month' ? 'translateX(100%)' : 'translateX(0%)',
+                  }}
+                  aria-hidden="true"
+                />
                 <button
                   type="button"
                   id="fuel-gran-year"
                   role="tab"
                   aria-selected={fuelGran === 'year'}
-                  className={`chart-gran-btn ${fuelGran === 'year' ? 'active' : ''}`}
+                  className={`cashflow-toggle-btn ${fuelGran === 'year' ? 'active' : ''}`}
                   onClick={() => setFuelGran('year')}
                 >
                   {t('granYear')}
@@ -1307,7 +1321,7 @@ export default function AnalyticsView({
                   id="fuel-gran-month"
                   role="tab"
                   aria-selected={fuelGran === 'month'}
-                  className={`chart-gran-btn ${fuelGran === 'month' ? 'active' : ''}`}
+                  className={`cashflow-toggle-btn ${fuelGran === 'month' ? 'active' : ''}`}
                   onClick={() => setFuelGran('month')}
                 >
                   {t('granMonth')}
