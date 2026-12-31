@@ -23,6 +23,7 @@ import {
 } from '../utils/calculations';
 import {
   getCategoryMeta,
+  getFuelTagClass,
   getIncomeRecordTitle,
   getIncomeBreakdownEntries,
   getServiceRecordTitle,
@@ -584,7 +585,7 @@ export default function TimelineView({
                               </div>
                               <div className="tl-meta-line num">
                                 <span className="tl-meta-left">
-                                  <span className="tl-fuel-inline">{r.fuelType}</span>
+                                  <span className={`tl-fuel-inline ${getFuelTagClass(r.fuelType)}`.trim()}>{r.fuelType}</span>
                                   {` · ${Number(r.liters).toFixed(1)}L · @${Number(r.pricePerLiter).toFixed(2)}`}
                                   {r.fullTank === false && <span className="tl-flag-inline">{` · ${t('partialFill')}`}</span>}
                                   {r.missedPrevious && <span className="tl-flag-inline">{` · ${t('missedPrev')}`}</span>}

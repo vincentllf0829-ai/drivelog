@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Bell, Plus, Calendar, Gauge, Repeat, Wrench, ChevronLeft } from 'lucide-react';
 import { evaluateReminder, formatNumber } from '../utils/calculations';
-import { getReminderTypeLabel } from '../constants';
+import { getReminderKind, getReminderTypeLabel } from '../constants';
 import MapsLink from '../components/MapsLink';
 import SwipeActionRow from '../components/SwipeActionRow';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -9,6 +9,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 export default function RemindersView({
   reminders,
   currentOdo,
+  currency = 'RM',
+  customCategories = null,
   lang,
   t,
   onBack,
@@ -49,17 +51,22 @@ export default function RemindersView({
 
   const renderCardBody = (r) => {
     const ev = r.eval;
+    const remKind = getReminderKind(r);
+    const kindLabel = remKind === 'expense' ? t('typeExpense') : t('typeService');
+    const estNum = Number(r.estimatedAmount) || 0;
+    const estPrefix = lang === 'en' ? 'Est.' : lang === 'ms' ? 'Angg.' : '预计';
     return (
       <>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 15.5, fontWeight: 700 }}>{r.title}</span>
+              <span className={`rem-kind-badge ${remKind}`}>{kindLabel}</span>
               {statusBadge(ev)}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
               <span>
-                {getReminderTypeLabel(r.type, lang)}
+                {getReminderTypeLabel(r.category || r.type, lang, customCategories, remKind)}
                 {r.vendor ? ` · ${r.vendor}` : ''}
                 {r.notes ? ` · ${r.notes}` : ''}
               </span>
@@ -139,6 +146,11 @@ export default function RemindersView({
               )}
             </span>
           ) : null}
+          {estNum > 0 && (
+            <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>
+              {estPrefix} {currency} {formatNumber(estNum, estNum % 1 === 0 ? 0 : 2)}
+            </span>
+          )}
         </div>
 
         {ev.status !== 'done' && (

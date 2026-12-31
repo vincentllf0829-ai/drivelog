@@ -5,11 +5,11 @@ import {
   DEFAULT_HIDDEN_INCOME_PLATFORMS,
   EXPENSE_CATEGORIES,
   FUEL_TYPES,
-  REMINDER_TYPES,
   SERVICE_CATEGORIES,
   getCategoryList,
   getCategoryMeta,
   getOtherCategoryId,
+  getReminderKind,
   isNonTripIncomePlatform,
 } from '../constants';
 import { uid } from '../db';
@@ -358,7 +358,7 @@ export default function RecordFormModal({
     if (Array.isArray(initialRecord.breakdown) && initialRecord.breakdown.length > 0) {
       const seen = new Set();
       initialRecord.breakdown.forEach((it) => {
-        if (it?.category && it.category !== otherServiceId && Number(it.amount) > 0) {
+        if (it?.category && it.category !== otherServiceId && (initialRecord.__fromReminder || Number(it.amount) > 0)) {
           seen.add(it.category);
         }
       });
@@ -889,9 +889,33 @@ export default function RecordFormModal({
     };
   }, [incomePlatforms, incomeEntries, totalIncomeHours, todayDistance, lang]);
 
-  // Reminder fields
+  // Reminder fields (Scheme A: Service | Expense tabs + optional estimated amount)
+  const initialRemKind = getReminderKind(initialRecord);
+  const [remKind, setRemKind] = useState(initialRemKind);
+  const [remServiceIds, setRemServiceIds] = useState(() => {
+    if (Array.isArray(initialRecord?.serviceCategories) && initialRecord.serviceCategories.length > 0) {
+      return initialRecord.serviceCategories;
+    }
+    if (initialRemKind === 'service' && initialRecord?.category && initialRecord.category !== 'custom') {
+      return [initialRecord.category];
+    }
+    if (initialRemKind === 'service' && initialRecord?.type && initialRecord.type !== 'custom') {
+      return [initialRecord.type];
+    }
+    return ['oil_change'];
+  });
+  const [remExpenseId, setRemExpenseId] = useState(() => {
+    if (initialRemKind === 'expense') {
+      return initialRecord?.category || initialRecord?.type || 'road_tax';
+    }
+    return 'road_tax';
+  });
   const [remTitle, setRemTitle] = useState(initialRecord?.title || '');
-  const [remType, setRemType] = useState(initialRecord?.type || 'oil_change');
+  const [remTitleDirty, setRemTitleDirty] = useState(Boolean(initialRecord?.title));
+  const [remEstAmount, setRemEstAmount] = useState(
+    initialRecord?.estimatedAmount ? String(initialRecord.estimatedAmount) : ''
+  );
+  const [remPickerOpen, setRemPickerOpen] = useState(false);
   const [dueDate, setDueDate] = useState(initialRecord?.dueDate || '');
   const [dueOdometer, setDueOdometer] = useState(
     initialRecord?.dueOdometer ? String(initialRecord.dueOdometer) : ''
@@ -902,6 +926,29 @@ export default function RecordFormModal({
   const [repeatMonths, setRepeatMonths] = useState(
     initialRecord?.repeatMonths ? String(initialRecord.repeatMonths) : ''
   );
+
+  const getRemPresetTitle = (kind, srvIds, expId) => {
+    if (kind === 'expense') {
+      return getCategoryMeta(expId, 'expense', lang, customCategories).label;
+    }
+    return srvIds
+      .map((id) => getCategoryMeta(id, 'service', lang, customCategories).label)
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  const toggleRemServiceCat = (catId) => {
+    setRemServiceIds((prev) => {
+      const next = prev.includes(catId)
+        ? (prev.length > 1 ? prev.filter((id) => id !== catId) : prev)
+        : [...prev, catId];
+      if (!remTitleDirty) {
+        setRemTitle(getRemPresetTitle('service', next, remExpenseId));
+      }
+      return next;
+    });
+    clearErrors('remTitle');
+  };
 
   // Receipts staged in modal
   const existingReceiptObjs = useMemo(() => {
@@ -1101,7 +1148,8 @@ export default function RecordFormModal({
         });
       }
     } else if (recordType === 'reminder') {
-      if (!remTitle.trim() && !remType) {
+      const presetTitle = getRemPresetTitle(remKind, remServiceIds, remExpenseId);
+      if (!remTitle.trim() && !presetTitle) {
         nextErrors.remTitle = tr('请填写提醒名称', 'Enter reminder title', 'Masukkan tajuk peringatan');
       }
       if (!dueDate && !dueOdometer) {
@@ -1225,13 +1273,18 @@ export default function RecordFormModal({
         breakdown: cleanBreakdown,
       };
     } else if (recordType === 'reminder') {
-      const typeLabel =
-        REMINDER_TYPES.find((r) => r.id === remType)?.[lang === 'en' ? 'en' : lang === 'ms' ? 'ms' : 'zh'] || '';
+      const presetTitle = getRemPresetTitle(remKind, remServiceIds, remExpenseId);
+      const primaryCat = remKind === 'expense' ? remExpenseId : (remServiceIds[0] || 'general_service');
+      const parsedEst = parseFloat(remEstAmount);
       record = {
         id: initialRecord?.id || uid('rem'),
         vehicleId,
-        title: remTitle.trim() || typeLabel,
-        type: remType,
+        title: remTitle.trim() || presetTitle,
+        kind: remKind,
+        type: primaryCat,
+        category: primaryCat,
+        serviceCategories: remKind === 'service' ? remServiceIds : [],
+        estimatedAmount: parsedEst > 0 ? parsedEst : '',
         dueDate: dueDate || '',
         dueOdometer: dueOdometer ? Number(dueOdometer) : '',
         repeatKm: repeatKm ? Number(repeatKm) : '',
@@ -2430,22 +2483,109 @@ export default function RecordFormModal({
           {recordType === 'reminder' && (
             <>
               <div className="field">
-                <label className="field-label">{t('remType')}</label>
+                <div
+                  className="cashflow-toggle"
+                  role="tablist"
+                  aria-label={t('remType')}
+                  style={{ width: '100%' }}
+                >
+                  <span
+                    className="cashflow-toggle-thumb"
+                    style={{
+                      transform: remKind === 'expense' ? 'translateX(100%)' : 'translateX(0%)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <button
+                    type="button"
+                    id="reminder-kind-service"
+                    role="tab"
+                    aria-selected={remKind === 'service'}
+                    className={`cashflow-toggle-btn ${remKind === 'service' ? 'active' : ''}`}
+                    style={{ padding: '7px 12px' }}
+                    onClick={() => {
+                      setRemKind('service');
+                      if (!remTitleDirty) {
+                        setRemTitle(getRemPresetTitle('service', remServiceIds, remExpenseId));
+                      }
+                      clearErrors('remTitle');
+                    }}
+                  >
+                    {t('typeService')}
+                  </button>
+                  <button
+                    type="button"
+                    id="reminder-kind-expense"
+                    role="tab"
+                    aria-selected={remKind === 'expense'}
+                    className={`cashflow-toggle-btn ${remKind === 'expense' ? 'active' : ''}`}
+                    style={{ padding: '7px 12px' }}
+                    onClick={() => {
+                      setRemKind('expense');
+                      if (!remTitleDirty) {
+                        setRemTitle(getRemPresetTitle('expense', remServiceIds, remExpenseId));
+                      }
+                      clearErrors('remTitle');
+                    }}
+                  >
+                    {t('typeExpense')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label">
+                  {remKind === 'service'
+                    ? tr('保养项目（可多选）', 'Service Items (multi-select)', 'Item Servis (pelbagai)')
+                    : tr('费用类别', 'Expense Category', 'Kategori Perbelanjaan')}
+                </label>
                 <div className="pill-grid">
-                  {REMINDER_TYPES.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={`choice-pill ${remType === r.id ? 'active' : ''}`}
-                      onClick={() => {
-                        setRemType(r.id);
-                        clearErrors('remTitle');
-                        if (!remTitle) setRemTitle(lang === 'en' ? r.en : lang === 'ms' ? (r.ms || r.en) : r.zh);
-                      }}
-                    >
-                      {lang === 'en' ? r.en : lang === 'ms' ? (r.ms || r.en) : r.zh}
-                    </button>
-                  ))}
+                  {(() => {
+                    const allCats = remKind === 'service' ? regularServiceCategories : regularExpenseCategories;
+                    const activeSet = new Set(remKind === 'service' ? remServiceIds : [remExpenseId]);
+                    const pinned = allCats.slice(0, 7);
+                    const extras = allCats.slice(7).filter((c) => activeSet.has(c.id));
+                    const shown = [...pinned, ...extras];
+                    return (
+                      <>
+                        {shown.map((c) => {
+                          const meta = getCategoryMeta(c.id, remKind, lang, customCategories);
+                          const isActive = activeSet.has(c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              className={`choice-pill ${isActive ? 'active' : ''}`}
+                              onClick={() => {
+                                if (remKind === 'service') {
+                                  toggleRemServiceCat(c.id);
+                                } else {
+                                  setRemExpenseId(c.id);
+                                  if (!remTitleDirty) {
+                                    setRemTitle(getRemPresetTitle('expense', remServiceIds, c.id));
+                                  }
+                                  clearErrors('remTitle');
+                                }
+                              }}
+                            >
+                              {meta.label}
+                            </button>
+                          );
+                        })}
+                        {allCats.length > 7 && (
+                          <button
+                            type="button"
+                            id="reminder-cat-more-btn"
+                            className="choice-pill"
+                            style={{ borderStyle: 'dashed', color: 'var(--accent)', borderColor: 'var(--accent)' }}
+                            onClick={() => setRemPickerOpen(true)}
+                          >
+                            {tr(`更多 (${allCats.length})`, `More (${allCats.length})`, `Lagi (${allCats.length})`)} ▸
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -2455,12 +2595,31 @@ export default function RecordFormModal({
                   className={`input ${errors.remTitle ? 'input-error' : ''}`}
                   value={remTitle}
                   onChange={(e) => {
-                    setRemTitle(e.target.value);
+                    const nextVal = e.target.value;
+                    setRemTitle(nextVal);
+                    setRemTitleDirty(Boolean(nextVal.trim()));
                     clearErrors('remTitle');
                   }}
-                  placeholder={t('remTitlePlaceholder')}
+                  placeholder={getRemPresetTitle(remKind, remServiceIds, remExpenseId) || t('remTitlePlaceholder')}
                 />
                 {errors.remTitle && <div className="field-error-text">{errors.remTitle}</div>}
+              </div>
+
+              <div className="field">
+                <label className="field-label">
+                  {tr(`预计金额 (${currency}, 选填)`, `Estimated Amount (${currency}, Optional)`, `Anggaran Amaun (${currency}, Pilihan)`)}
+                </label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  id="reminder-estimated-amount-input"
+                  className="input num"
+                  value={remEstAmount}
+                  onChange={(e) => setRemEstAmount(e.target.value)}
+                  placeholder="0"
+                />
               </div>
 
               <div className="field-grid-2">
@@ -2634,6 +2793,26 @@ export default function RecordFormModal({
         t={t}
         onToggle={toggleServiceCategory}
         onClose={() => setServicePickerOpen(false)}
+      />
+
+      <CategoryPickerSheet
+        open={remPickerOpen}
+        title={remKind === 'service' ? t('catPickerTitleService') : t('catPickerTitleExpense')}
+        categories={remKind === 'service' ? regularServiceCategories : regularExpenseCategories}
+        builtinIds={remKind === 'service' ? BUILTIN_SERVICE_IDS : BUILTIN_EXPENSE_IDS}
+        selectedIds={remKind === 'service' ? remServiceIds : (remExpenseId ? [remExpenseId] : [])}
+        multi={remKind === 'service'}
+        lang={lang}
+        t={t}
+        onToggle={toggleRemServiceCat}
+        onSelectSingle={(catId) => {
+          setRemExpenseId(catId);
+          if (!remTitleDirty) {
+            setRemTitle(getRemPresetTitle('expense', remServiceIds, catId));
+          }
+          clearErrors('remTitle');
+        }}
+        onClose={() => setRemPickerOpen(false)}
       />
 
       {vendorMapPickerOpen && (
