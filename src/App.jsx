@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   Home,
   List,
@@ -139,10 +139,86 @@ export default function App() {
     setTab(nextTab);
   }, []);
 
+  const handleManagePlacesFromForm = useCallback((kind) => {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    setFormState(null);
+    navigateTab(kind === 'station' ? 'stations' : 'locations');
+  }, [navigateTab]);
+
   // Reset scroll position when navigating between tabs
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [tab]);
+
+  // Global modal scroll lock & iOS/Android soft-keyboard viewport restore:
+  // prevents background pages (e.g. PlacesView, CategoriesView) from staying
+  // scrolled midway after saving/closing a centered modal with inputs.
+  const tabRef = useRef(tab);
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
+    let locked = false;
+    let savedScrollY = 0;
+    let lockedTab = '';
+    let restoreTimer = null;
+
+    const lockBody = () => {
+      if (locked) return;
+      locked = true;
+      lockedTab = tabRef.current;
+      savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${savedScrollY}px`;
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+      document.body.style.overflow = 'hidden';
+    };
+
+    const unlockBody = () => {
+      if (!locked) return;
+      locked = false;
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
+        active.blur();
+      }
+      const targetY = tabRef.current === lockedTab ? savedScrollY : 0;
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      document.body.style.overflow = '';
+      window.scrollTo({ top: targetY, behavior: 'instant' });
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+      });
+      if (restoreTimer) clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(() => {
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+      }, 90);
+    };
+
+    const syncLock = () => {
+      const hasModal = Boolean(document.querySelector('.modal-backdrop'));
+      if (hasModal) lockBody();
+      else unlockBody();
+    };
+
+    syncLock();
+    const observer = new MutationObserver(syncLock);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      if (restoreTimer) clearTimeout(restoreTimer);
+      if (locked) unlockBody();
+    };
+  }, []);
 
   const normalizeSettings = (s = {}) => ({
     ...s,
@@ -1380,6 +1456,7 @@ export default function App() {
             onSavePlace={handleSavePlace}
             onDeletePlace={handleDeletePlace}
             onSyncHistoryPlaces={handleSyncHistoryPlaces}
+            onManagePlaces={handleManagePlacesFromForm}
             onSaveCategories={(next) => handleUpdateSetting('categories', next)}
             onSaveHiddenPlatforms={(next) => handleUpdateSetting('hiddenIncomePlatforms', next)}
             onClose={() => setFormState(null)}

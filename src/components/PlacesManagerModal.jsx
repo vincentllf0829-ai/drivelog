@@ -1,5 +1,5 @@
 import { useState, useMemo, lazy, Suspense } from 'react';
-import { X, Plus, Search, Pencil, Trash2, RefreshCw, Store, Navigation, Map as MapIcon, Check } from 'lucide-react';
+import { X, Plus, Search, Pencil, Trash2, RefreshCw, Store, Navigation, Map as MapIcon, Check, ChevronLeft } from 'lucide-react';
 import { uid } from '../db';
 import { hasCoords } from '../utils/maps';
 import { comparePinnedPlaces } from '../constants';
@@ -25,6 +25,7 @@ export default function PlacesManagerModal({
   onDeletePlace,
   onSyncHistory,
   onPickPlace,
+  onManagePlaces,
   onClose,
 }) {
   const [query, setQuery] = useState('');
@@ -128,9 +129,25 @@ export default function PlacesManagerModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 className="modal-title">
-            {editing ? (editing.id ? editTitle : addTitle) : title}
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            {editing && !formOnly && (
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 32, height: 32, flexShrink: 0 }}
+                onClick={() => {
+                  setNameError('');
+                  setEditing(null);
+                }}
+                aria-label={t('cancel')}
+              >
+                <ChevronLeft size={19} />
+              </button>
+            )}
+            <h2 className="modal-title">
+              {editing ? (editing.id ? editTitle : addTitle) : title}
+            </h2>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {!editing && (
               <button
@@ -138,6 +155,10 @@ export default function PlacesManagerModal({
                 id="places-add-btn"
                 className="btn btn-primary btn-sm"
                 onClick={() => {
+                  if (pickerMode && onManagePlaces) {
+                    onManagePlaces(kind);
+                    return;
+                  }
                   setNameError('');
                   setEditing({ name: query.trim(), address: '', lat: '', lng: '', notes: '' });
                 }}
@@ -171,17 +192,19 @@ export default function PlacesManagerModal({
                 onClick={() => setMapPickerOpen(true)}
               >
                 <MapIcon size={17} />
-                <span>{t('openMapPickerBtn')}</span>
+                <span>{isStation ? t('openMapPickerBtn') : t('openMapPickerLocationBtn')}</span>
               </button>
 
               <LocationField
                 label={`${t('placeName')} *`}
+                addressLabel={t('placeAddress')}
                 kind={kind}
                 value={editing.name}
+                address={editing.address}
                 coords={hasCoords(editing) ? { lat: editing.lat, lng: editing.lng } : null}
                 placeholder={isStation ? t('placeNameStationPh') : t('placeNameLocationPh')}
+                addressPlaceholder={t('placeAddressPh')}
                 savedPlaces={places}
-                hideMapsBtn={isStation}
                 hasError={Boolean(nameError)}
                 errorMessage={nameError}
                 t={t}
@@ -193,20 +216,13 @@ export default function PlacesManagerModal({
                     name,
                     lat,
                     lng,
-                    address: address ? address : prev.address,
+                    address: address !== undefined ? address : prev.address,
                   }));
                 }}
+                onAddressChange={(nextAddress) =>
+                  setEditing((prev) => ({ ...prev, address: nextAddress }))
+                }
               />
-
-              <div className="field">
-                <label className="field-label">{t('placeAddress')}</label>
-                <input
-                  className="input"
-                  value={editing.address}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, address: e.target.value }))}
-                  placeholder={t('placeAddressPh')}
-                />
-              </div>
 
               <div className="field">
                 <label className="field-label">{t('notes')}</label>

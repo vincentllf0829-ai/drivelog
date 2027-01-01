@@ -77,6 +77,7 @@ export default function RecordFormModal({
   onSavePlace,
   onDeletePlace,
   onSyncHistoryPlaces,
+  onManagePlaces,
   onSaveCategories,
   onSaveHiddenPlatforms,
   onClose,
@@ -2784,6 +2785,7 @@ export default function RecordFormModal({
           onSavePlace={onSavePlace}
           onDeletePlace={onDeletePlace}
           onSyncHistory={onSyncHistoryPlaces}
+          onManagePlaces={onManagePlaces}
           onPickPlace={(p) => {
             setStation(p.name);
             setStationAddress(p.address || '');
@@ -2806,6 +2808,7 @@ export default function RecordFormModal({
           onSavePlace={onSavePlace}
           onDeletePlace={onDeletePlace}
           onSyncHistory={onSyncHistoryPlaces}
+          onManagePlaces={onManagePlaces}
           onPickPlace={(p) => {
             setVendor(p.name);
             setLat(p.lat ?? '');
