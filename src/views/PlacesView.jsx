@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, Plus, Search, X, RefreshCw, Store, Navigation, Pin } from 'lucide-react';
+import { ChevronLeft, Plus, Search, X, RefreshCw, Store, Navigation, Pin, Check, Pencil } from 'lucide-react';
 import { hasCoords } from '../utils/maps';
 import { comparePinnedPlaces } from '../constants';
 import MapsLink from '../components/MapsLink';
@@ -11,10 +11,13 @@ export default function PlacesView({
   kind = 'station', // 'station' | 'location'
   places = [],
   historySuggestions = [],
+  pickerMode = false,
+  selectedName = '',
   t,
   onBack,
   onAddPlace,
   onEditPlace,
+  onPickPlace,
   onTogglePinPlace,
   onDeletePlace,
   onSyncHistory,
@@ -167,6 +170,10 @@ export default function PlacesView({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {filtered.map((p) => {
             const isPinned = Boolean(p.pinned || p.pinnedAt);
+            const isSelected =
+              pickerMode &&
+              selectedName &&
+              p.name.trim().toLowerCase() === selectedName.trim().toLowerCase();
             return (
               <SwipeActionRow
                 key={p.id}
@@ -183,8 +190,12 @@ export default function PlacesView({
                 deleteLabel={t('delete')}
                 onPin={() => onTogglePinPlace?.(p)}
                 onDelete={() => setConfirmDelete(p)}
-                onClick={() => onEditPlace(p)}
-                foregroundStyle={{ padding: 15, alignItems: 'flex-start' }}
+                onClick={() => (pickerMode && onPickPlace ? onPickPlace(p) : onEditPlace(p))}
+                foregroundStyle={{
+                  padding: 15,
+                  alignItems: 'flex-start',
+                  background: isSelected ? 'var(--accent-soft)' : undefined,
+                }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0, flex: 1 }}>
                   {isStation ? (
@@ -245,7 +256,11 @@ export default function PlacesView({
                   </div>
                 </div>
 
-                <div style={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                <div
+                  style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {isSelected && <Check size={16} color="var(--accent)" />}
                   <MapsLink
                     query={p.name}
                     lat={p.lat}
@@ -254,6 +269,17 @@ export default function PlacesView({
                     label={t('mapsShort')}
                     title={t('openInMaps')}
                   />
+                  {pickerMode && (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ width: 32, height: 32 }}
+                      onClick={() => onEditPlace(p)}
+                      aria-label={t('edit')}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  )}
                 </div>
               </SwipeActionRow>
             );

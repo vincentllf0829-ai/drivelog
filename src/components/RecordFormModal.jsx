@@ -26,7 +26,6 @@ import {
 } from '../utils/maps';
 import StationLogo from './StationLogo';
 import CustomSelect from './CustomSelect';
-import PlacesManagerModal from './PlacesManagerModal';
 import ReceiptPicker from './ReceiptGallery';
 import ConfirmDialog from './ConfirmDialog';
 import DatePickerField from './DatePickerField';
@@ -72,12 +71,10 @@ export default function RecordFormModal({
   settings,
   lang,
   t,
+  hidden = false,
   onSave,
   onDelete,
-  onSavePlace,
-  onDeletePlace,
-  onSyncHistoryPlaces,
-  onManagePlaces,
+  onOpenPlacePicker,
   onSaveCategories,
   onSaveHiddenPlatforms,
   onClose,
@@ -126,7 +123,6 @@ export default function RecordFormModal({
   const [lng, setLng] = useState(initialRecord?.lng ?? '');
   const [fullTank, setFullTank] = useState(initialRecord?.fullTank !== false);
   const [missedPrevious, setMissedPrevious] = useState(Boolean(initialRecord?.missedPrevious));
-  const [stationPickerOpen, setStationPickerOpen] = useState(false);
   const [autoLocateState, setAutoLocateState] = useState({ status: 'idle', detail: '' });
 
   const isMountedRef = useRef(true);
@@ -317,7 +313,6 @@ export default function RecordFormModal({
   const [vendor, setVendor] = useState(initialRecord?.vendor || '');
   const [customLabel, setCustomLabel] = useState(initialRecord?.customLabel || '');
   const [vendorMapPickerOpen, setVendorMapPickerOpen] = useState(false);
-  const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
 
   const renderVendorPickerField = (btnId) => {
     const mapsHref = buildGoogleMapsUrl(vendor, {
@@ -334,7 +329,13 @@ export default function RecordFormModal({
             id={btnId}
             className="brand-select-btn"
             style={{ flex: 1, minWidth: 0, overflow: 'hidden', minHeight: 44, height: 44, padding: '0 10px' }}
-            onClick={() => setVendorPickerOpen(true)}
+            onClick={() =>
+              onOpenPlacePicker?.('location', vendor, (p) => {
+                setVendor(p.name);
+                setLat(p.lat ?? '');
+                setLng(p.lng ?? '');
+              })
+            }
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1, overflow: 'hidden' }}>
               <span
@@ -1395,7 +1396,12 @@ export default function RecordFormModal({
   const errorList = Object.values(errors);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      data-hidden={hidden ? 'true' : undefined}
+      style={hidden ? { display: 'none' } : undefined}
+      onClick={onClose}
+    >
       <form
         className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
         onAnimationEnd={() => setShaking(false)}
@@ -1737,7 +1743,14 @@ export default function RecordFormModal({
                     id="refuel-station-picker-btn"
                     className="brand-select-btn"
                     style={{ flex: 1, minWidth: 0, overflow: 'hidden', minHeight: 44, height: 44, padding: '0 10px' }}
-                    onClick={() => setStationPickerOpen(true)}
+                    onClick={() =>
+                      onOpenPlacePicker?.('station', station, (p) => {
+                        setStation(p.name);
+                        setStationAddress(p.address || '');
+                        setLat(p.lat ?? '');
+                        setLng(p.lng ?? '');
+                      })
+                    }
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1, overflow: 'hidden' }}>
                       <StationLogo name={station} size={28} />
@@ -2770,54 +2783,6 @@ export default function RecordFormModal({
           </button>
         </div>
       </form>
-
-      {stationPickerOpen && (
-        <PlacesManagerModal
-          kind="station"
-          places={places}
-          pickerMode
-          selectedName={station}
-          historySuggestions={recentRefuels
-            .filter((r) => r.station && r.station.trim())
-            .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))}
-          lang={lang}
-          t={t}
-          onSavePlace={onSavePlace}
-          onDeletePlace={onDeletePlace}
-          onSyncHistory={onSyncHistoryPlaces}
-          onManagePlaces={onManagePlaces}
-          onPickPlace={(p) => {
-            setStation(p.name);
-            setStationAddress(p.address || '');
-            setLat(p.lat ?? '');
-            setLng(p.lng ?? '');
-            setStationPickerOpen(false);
-          }}
-          onClose={() => setStationPickerOpen(false)}
-        />
-      )}
-
-      {vendorPickerOpen && (
-        <PlacesManagerModal
-          kind="location"
-          places={places}
-          pickerMode
-          selectedName={vendor}
-          lang={lang}
-          t={t}
-          onSavePlace={onSavePlace}
-          onDeletePlace={onDeletePlace}
-          onSyncHistory={onSyncHistoryPlaces}
-          onManagePlaces={onManagePlaces}
-          onPickPlace={(p) => {
-            setVendor(p.name);
-            setLat(p.lat ?? '');
-            setLng(p.lng ?? '');
-            setVendorPickerOpen(false);
-          }}
-          onClose={() => setVendorPickerOpen(false)}
-        />
-      )}
 
       <CategoryPickerSheet
         open={expensePickerOpen}

@@ -89,6 +89,8 @@ export default function App() {
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
+  const [pendingPlacePick, setPendingPlacePick] = useState(null); // null | { kind, selectedName, returnTab }
+  const pendingPickCallbackRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [logFilter, setLogFilter] = useState({ ...DEFAULT_FILTER_STATE });
   const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_FILTER_STATE });
@@ -136,16 +138,14 @@ export default function App() {
 
   const navigateTab = useCallback((nextTab) => {
     setRemindersOpen(false);
+    // Clear any suspended form picker draft if the user explicitly navigates away via nav bar
+    if (pendingPickCallbackRef.current) {
+      pendingPickCallbackRef.current = null;
+      setPendingPlacePick(null);
+      setFormState(null);
+    }
     setTab(nextTab);
   }, []);
-
-  const handleManagePlacesFromForm = useCallback((kind) => {
-    if (document.activeElement && typeof document.activeElement.blur === 'function') {
-      document.activeElement.blur();
-    }
-    setFormState(null);
-    navigateTab(kind === 'station' ? 'stations' : 'locations');
-  }, [navigateTab]);
 
   // Reset scroll position when navigating between tabs
   useEffect(() => {
@@ -159,6 +159,38 @@ export default function App() {
   useEffect(() => {
     tabRef.current = tab;
   }, [tab]);
+
+  const handleOpenPlacePickerFromForm = useCallback((kind, currentName, onPick) => {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    pendingPickCallbackRef.current = onPick;
+    setPendingPlacePick({
+      kind,
+      selectedName: currentName || '',
+      returnTab: tabRef.current,
+    });
+    setTab(kind === 'station' ? 'stations' : 'locations');
+  }, []);
+
+  const handleCancelPlacePick = useCallback(() => {
+    const returnTab = pendingPlacePick?.returnTab || 'home';
+    pendingPickCallbackRef.current = null;
+    setPendingPlacePick(null);
+    setTab(returnTab);
+  }, [pendingPlacePick]);
+
+  const handleCompletePlacePick = useCallback(
+    (place) => {
+      const cb = pendingPickCallbackRef.current;
+      const returnTab = pendingPlacePick?.returnTab || 'home';
+      pendingPickCallbackRef.current = null;
+      setPendingPlacePick(null);
+      setTab(returnTab);
+      if (cb && place) cb(place);
+    },
+    [pendingPlacePick]
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
@@ -205,14 +237,19 @@ export default function App() {
     };
 
     const syncLock = () => {
-      const hasModal = Boolean(document.querySelector('.modal-backdrop'));
+      const hasModal = Boolean(document.querySelector('.modal-backdrop:not([data-hidden="true"])'));
       if (hasModal) lockBody();
       else unlockBody();
     };
 
     syncLock();
     const observer = new MutationObserver(syncLock);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-hidden'],
+    });
     return () => {
       observer.disconnect();
       if (restoreTimer) clearTimeout(restoreTimer);
@@ -1274,38 +1311,45 @@ export default function App() {
               />
             )}
 
-            {(tab === 'stations' || tab === 'locations') && (
-              <PlacesView
-                kind={tab === 'stations' ? 'station' : 'location'}
-                places={places}
-                historySuggestions={
-                  tab === 'stations'
-                    ? refuels
-                        .filter((r) => r.station && r.station.trim())
-                        .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))
-                    : [...expenses, ...reminders]
-                        .filter((e) => e.vendor && e.vendor.trim())
-                        .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
-                }
-                t={t}
-                onBack={() => navigateTab('settings')}
-                onAddPlace={(prefillName) =>
-                  setPlaceFormModal({
-                    kind: tab === 'stations' ? 'station' : 'location',
-                    editing: { name: prefillName || '', address: '', lat: '', lng: '', notes: '' },
-                  })
-                }
-                onEditPlace={(place) =>
-                  setPlaceFormModal({
-                    kind: tab === 'stations' ? 'station' : 'location',
-                    editing: { ...place },
-                  })
-                }
-                onTogglePinPlace={handleTogglePinPlace}
-                onDeletePlace={handleDeletePlace}
-                onSyncHistory={handleSyncHistoryPlaces}
-              />
-            )}
+            {(tab === 'stations' || tab === 'locations') && (() => {
+              const currentKind = tab === 'stations' ? 'station' : 'location';
+              const isPickingHere = Boolean(pendingPlacePick && pendingPlacePick.kind === currentKind);
+              return (
+                <PlacesView
+                  kind={currentKind}
+                  places={places}
+                  pickerMode={isPickingHere}
+                  selectedName={isPickingHere ? pendingPlacePick.selectedName : ''}
+                  historySuggestions={
+                    tab === 'stations'
+                      ? refuels
+                          .filter((r) => r.station && r.station.trim())
+                          .map((r) => ({ name: r.station.trim(), lat: r.lat ?? '', lng: r.lng ?? '' }))
+                      : [...expenses, ...reminders]
+                          .filter((e) => e.vendor && e.vendor.trim())
+                          .map((e) => ({ name: e.vendor.trim(), lat: e.lat ?? '', lng: e.lng ?? '' }))
+                  }
+                  t={t}
+                  onBack={() => (isPickingHere ? handleCancelPlacePick() : navigateTab('settings'))}
+                  onPickPlace={handleCompletePlacePick}
+                  onAddPlace={(prefillName) =>
+                    setPlaceFormModal({
+                      kind: currentKind,
+                      editing: { name: prefillName || '', address: '', lat: '', lng: '', notes: '' },
+                    })
+                  }
+                  onEditPlace={(place) =>
+                    setPlaceFormModal({
+                      kind: currentKind,
+                      editing: { ...place },
+                    })
+                  }
+                  onTogglePinPlace={handleTogglePinPlace}
+                  onDeletePlace={handleDeletePlace}
+                  onSyncHistory={handleSyncHistoryPlaces}
+                />
+              );
+            })()}
 
             {tab === 'categories' && (
               <CategoriesView
@@ -1451,15 +1495,17 @@ export default function App() {
             settings={settings}
             lang={lang}
             t={t}
+            hidden={Boolean(pendingPlacePick)}
             onSave={handleSaveRecord}
             onDelete={handleDeleteRecord}
-            onSavePlace={handleSavePlace}
-            onDeletePlace={handleDeletePlace}
-            onSyncHistoryPlaces={handleSyncHistoryPlaces}
-            onManagePlaces={handleManagePlacesFromForm}
+            onOpenPlacePicker={handleOpenPlacePickerFromForm}
             onSaveCategories={(next) => handleUpdateSetting('categories', next)}
             onSaveHiddenPlatforms={(next) => handleUpdateSetting('hiddenIncomePlatforms', next)}
-            onClose={() => setFormState(null)}
+            onClose={() => {
+              pendingPickCallbackRef.current = null;
+              setPendingPlacePick(null);
+              setFormState(null);
+            }}
           />
         )}
 
@@ -1468,12 +1514,10 @@ export default function App() {
             kind={placeFormModal.kind}
             places={places}
             initialEditing={placeFormModal.editing}
-            formOnly
             lang={lang}
             t={t}
             onSavePlace={handleSavePlace}
             onDeletePlace={handleDeletePlace}
-            onSyncHistory={handleSyncHistoryPlaces}
             onClose={() => setPlaceFormModal(null)}
           />
         )}
