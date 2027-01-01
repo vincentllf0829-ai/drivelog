@@ -1,19 +1,14 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { LocateFixed, MapPin, Loader2, X, Bookmark, Navigation, ChevronDown, Check, Map as MapIcon } from 'lucide-react';
+import { LocateFixed, MapPin, Loader2, X, Navigation, ChevronDown, Check, Map as MapIcon } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
   detectCurrentPosition,
-  distanceMeters,
-  findNearbyFuelStations,
-  formatDistance,
-  formatStationDisplayName,
   hasCoords,
   reverseGeocode,
 } from '../utils/maps';
 import { comparePinnedPlaces } from '../constants';
 import {
-  isGenericStationName,
   joinStationBrandAndArea,
   QUICK_STATION_PREFIXES,
   splitStationBrandAndArea,
@@ -22,19 +17,22 @@ import StationLogo from './StationLogo';
 
 export default function LocationField({
   label,
+  addressLabel = '',
   kind = 'location', // 'station' | 'location'
   value,
+  address = '',
   coords, // { lat, lng } or null
   mapsUrl = '',
   placeholder,
+  addressPlaceholder = '',
   savedPlaces = [],
-  hideMapsBtn = false,
   onOpenMapPicker = null,
   hasError = false,
   errorMessage = '',
   t,
   lang = 'zh',
   onChange, // ({ name, lat, lng, address })
+  onAddressChange, // (nextAddress) => void
 }) {
   const isStation = kind === 'station';
   const inputRef = useRef(null);
@@ -44,7 +42,6 @@ export default function LocationField({
   const [brandMenuPos, setBrandMenuPos] = useState({ top: 0, left: 16 });
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
-  const [candidates, setCandidates] = useState(null); // null = hidden, [] = empty
 
   const parsedStation = useMemo(
     () => (isStation ? splitStationBrandAndArea(value) : { brand: '', area: value || '' }),
@@ -95,7 +92,7 @@ export default function LocationField({
     [savedPlaces, kind]
   );
 
-  const mapsHref = buildGoogleMapsUrl(value, {
+  const mapsHref = buildGoogleMapsUrl(address || value, {
     lat: coords?.lat,
     lng: coords?.lng,
     mapsUrl,
@@ -103,99 +100,20 @@ export default function LocationField({
 
   const pinned = hasCoords(coords);
 
-  const handleLocate = async () => {
+  // Locate updates ONLY address & GPS coordinates — never overwrites the typed shop/station name.
+  const handleLocateAddress = async () => {
     setGeoError('');
     setLocating(true);
     try {
       const pos = await detectCurrentPosition();
-
-      // 1. Saved places with coordinates, sorted by distance
-      const savedNearby = matchingSaved
-        .filter((p) => hasCoords(p))
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          address: p.address || '',
-          lat: Number(p.lat),
-          lng: Number(p.lng),
-          dist: distanceMeters(pos.lat, pos.lng, Number(p.lat), Number(p.lng)),
-          source: 'saved',
-        }))
-        .sort((a, b) => a.dist - b.dist)
-        .slice(0, 5);
-
-      // 2. Query nearby OSM fuel stations within 5km + reverse geocode current spot in parallel
-      const [rawOsmStations, currentAddr] = await Promise.all([
-        isStation ? findNearbyFuelStations(pos.lat, pos.lng, 5000, lang) : Promise.resolve([]),
-        reverseGeocode(pos.lat, pos.lng, lang),
-      ]);
-
-      // Enrich nearby OSM stations that lack addr:street with the detected road name
-      // so e.g. bare "Shell" displays as "Shell - Jalan Persisiran Perling"
-      const osmStations = rawOsmStations.map((st) => {
-        const road = st.road || (st.dist <= 600 ? currentAddr.road : '');
-        const address = st.address || (st.dist <= 600 ? currentAddr.address : '');
-        const displayName = formatStationDisplayName(st.rawName || st.name, st.brand, road);
-        return {
-          ...st,
-          road,
-          name: displayName,
-          address,
-        };
+      const currentAddr = await reverseGeocode(pos.lat, pos.lng, lang);
+      const nextAddr = currentAddr.address || currentAddr.name || `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;
+      onChange({
+        name: value,
+        lat: pos.lat,
+        lng: pos.lng,
+        address: nextAddr,
       });
-
-      const merged = [
-        ...savedNearby,
-        ...osmStations,
-        {
-          id: 'current_gps',
-          name: currentAddr.name || `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`,
-          address: currentAddr.address || '',
-          lat: pos.lat,
-          lng: pos.lng,
-          dist: 0,
-          source: 'current',
-        },
-      ];
-
-      setCandidates(merged);
-
-      // Auto-select closest station/address when empty or holding a generic default brand (e.g. "Petronas")
-      const genericOrEmpty = isStation ? isGenericStationName(value) : !value.trim();
-      const closestSaved = savedNearby.find((p) => p.dist <= 300);
-      const closestOsm = osmStations[0];
-
-      if (closestSaved) {
-        onChange({
-          name: closestSaved.name,
-          lat: closestSaved.lat,
-          lng: closestSaved.lng,
-          address: closestSaved.address || currentAddr.address || '',
-        });
-      } else if (closestOsm && (closestOsm.dist <= 350 || genericOrEmpty)) {
-        onChange({
-          name: closestOsm.name,
-          lat: closestOsm.lat,
-          lng: closestOsm.lng,
-          address: closestOsm.address || currentAddr.address || '',
-        });
-      } else if (genericOrEmpty) {
-        onChange({
-          name: isStation && currentAddr.road && value.trim()
-            ? formatStationDisplayName(value.trim(), '', currentAddr.road)
-            : currentAddr.name,
-          lat: pos.lat,
-          lng: pos.lng,
-          address: currentAddr.address || '',
-        });
-      } else if (!pinned) {
-        onChange({
-          name: value,
-          lat: pos.lat,
-          lng: pos.lng,
-          address: currentAddr.address || '',
-        });
-      }
     } catch (err) {
       if (err.message === 'PERMISSION_DENIED') setGeoError(t('geoPermissionDenied'));
       else if (err.message === 'TIMEOUT') setGeoError(t('geoTimeout'));
@@ -206,24 +124,13 @@ export default function LocationField({
     }
   };
 
-  const handleSelectCandidate = (cand) => {
-    onChange({
-      name: cand.name,
-      lat: cand.lat,
-      lng: cand.lng,
-      address: cand.address || '',
-    });
-    setCandidates(null);
-    setGeoError('');
-  };
-
   const handleSelectBrand = (brandName) => {
     const nextCombined = joinStationBrandAndArea(brandName, parsedStation.area);
     onChange({
       name: nextCombined,
       lat: coords?.lat ?? '',
       lng: coords?.lng ?? '',
-      address: '',
+      address,
     });
     requestAnimationFrame(() => {
       if (inputRef.current) inputRef.current.focus();
@@ -233,7 +140,6 @@ export default function LocationField({
   const handleInputChange = (e) => {
     const raw = e.target.value;
     if (isStation) {
-      // If user picked a saved full name from datalist (e.g. "Shell - Perling"), split cleanly
       const savedMatch = matchingSaved.find(
         (p) => p.name.trim().toLowerCase() === raw.trim().toLowerCase()
       );
@@ -242,11 +148,10 @@ export default function LocationField({
           name: savedMatch.name,
           lat: Number(savedMatch.lat),
           lng: Number(savedMatch.lng),
-          address: savedMatch.address || '',
+          address: savedMatch.address || address,
         });
         return;
       }
-      // Keep brand separately in dropdown; input stores only the area name
       const nextCombined = parsedStation.brand
         ? joinStationBrandAndArea(parsedStation.brand, raw)
         : raw;
@@ -254,7 +159,7 @@ export default function LocationField({
         name: nextCombined,
         lat: coords?.lat ?? '',
         lng: coords?.lng ?? '',
-        address: '',
+        address,
       });
       return;
     }
@@ -267,159 +172,178 @@ export default function LocationField({
         name: matched.name,
         lat: Number(matched.lat),
         lng: Number(matched.lng),
-        address: matched.address || '',
+        address: matched.address || address,
       });
     } else {
       onChange({
         name: raw,
         lat: coords?.lat ?? '',
         lng: coords?.lng ?? '',
-        address: '',
+        address,
       });
     }
   };
 
   return (
-    <div className="field">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+    <>
+      <div className="field">
         <label className="field-label">{label}</label>
-        {pinned && (
-          <span className="coords-pill num">
-            <Navigation size={10} />
-            <span>
-              {t('locatedBadge')} · {Number(coords.lat).toFixed(4)}, {Number(coords.lng).toFixed(4)}
-            </span>
+        <div className="input-with-action">
+          {isStation && (
+            <div className="station-brand-picker" ref={brandPickerRef}>
+              <button
+                type="button"
+                id="station-brand-dropdown-btn"
+                className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''} ${!parsedStation.brand ? 'placeholder' : ''}`}
+                onClick={() => {
+                  if (!brandMenuOpen) {
+                    setBrandMenuPos(computeBrandMenuPos());
+                    setBrandMenuOpen(true);
+                  } else {
+                    setBrandMenuOpen(false);
+                  }
+                }}
+                aria-label={
+                  lang === 'en'
+                    ? 'Choose gas station brand'
+                    : lang === 'ms'
+                      ? 'Pilih jenama stesen minyak'
+                      : '选择油站品牌'
+                }
+                aria-expanded={brandMenuOpen}
+              >
+                <StationLogo name={parsedStation.brand} size={26} />
+                <span className="station-brand-label">
+                  {parsedStation.brand ||
+                    (lang === 'en' ? 'Brand' : lang === 'ms' ? 'Jenama' : '选择品牌')}
+                </span>
+                <ChevronDown size={14} style={{ flexShrink: 0 }} />
+              </button>
+
+              {brandMenuOpen && typeof document !== 'undefined' && createPortal(
+                <div
+                  ref={brandDropdownRef}
+                  className="station-brand-dropdown"
+                  role="listbox"
+                  style={{ top: brandMenuPos.top, left: brandMenuPos.left }}
+                >
+                  <div className="station-brand-grid">
+                    {QUICK_STATION_PREFIXES.map((brand) => {
+                      const active = parsedStation.brand.toLowerCase() === brand.toLowerCase();
+                      return (
+                        <button
+                          key={brand}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`station-brand-option ${active ? 'active' : ''}`}
+                          onClick={() => {
+                            setBrandMenuOpen(false);
+                            handleSelectBrand(brand);
+                          }}
+                        >
+                          <StationLogo name={brand} size={24} />
+                          <span className="station-brand-option-name">{brand}</span>
+                          {active && <Check size={14} style={{ flexShrink: 0 }} />}
+                        </button>
+                      );
+                    })}
+                    <div className="station-brand-divider" />
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={!parsedStation.brand}
+                      className={`station-brand-option full-row ${!parsedStation.brand ? 'active' : ''}`}
+                      onClick={() => {
+                        setBrandMenuOpen(false);
+                        handleSelectBrand('');
+                      }}
+                    >
+                      <StationLogo name="" size={24} />
+                      <span className="station-brand-option-name">
+                        {lang === 'en'
+                          ? 'Other / Custom'
+                          : lang === 'ms'
+                            ? 'Lain-lain / Tersuai'
+                            : '其他 / 自定义'}
+                      </span>
+                      {!parsedStation.brand && <Check size={14} style={{ flexShrink: 0 }} />}
+                    </button>
+                  </div>
+                </div>,
+                document.body
+              )}
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            className={`input ${hasError ? 'input-error' : ''}`}
+            value={isStation ? parsedStation.area : value}
+            onChange={handleInputChange}
+            placeholder={placeholder}
+            autoComplete="off"
+          />
+          {onOpenMapPicker && (
             <button
               type="button"
-              onClick={() => {
-                onChange({ name: value, lat: '', lng: '', address: '' });
-              }}
-              aria-label={t('clearCoords')}
-              style={{ display: 'inline-flex', alignItems: 'center', color: 'inherit', marginLeft: 2 }}
+              className="locate-btn"
+              onClick={onOpenMapPicker}
+              title={t('pickOnMapBtn')}
+              aria-label={t('pickOnMapBtn')}
             >
-              <X size={11} />
+              <MapIcon size={17} />
             </button>
-          </span>
-        )}
+          )}
+        </div>
+        {hasError && errorMessage && <div className="field-error-text">{errorMessage}</div>}
       </div>
 
-      <div className="input-with-action">
-        {isStation && (
-          <div className="station-brand-picker" ref={brandPickerRef}>
-            <button
-              type="button"
-              id="station-brand-dropdown-btn"
-              className={`station-brand-trigger ${brandMenuOpen ? 'open' : ''} ${!parsedStation.brand ? 'placeholder' : ''}`}
-              onClick={() => {
-                if (!brandMenuOpen) {
-                  setBrandMenuPos(computeBrandMenuPos());
-                  setBrandMenuOpen(true);
-                } else {
-                  setBrandMenuOpen(false);
-                }
-              }}
-              aria-label={
-                lang === 'en'
-                  ? 'Choose gas station brand'
-                  : lang === 'ms'
-                    ? 'Pilih jenama stesen minyak'
-                    : '选择油站品牌'
-              }
-              aria-expanded={brandMenuOpen}
-            >
-              <StationLogo name={parsedStation.brand} size={26} />
-              <span className="station-brand-label">
-                {parsedStation.brand ||
-                  (lang === 'en' ? 'Brand' : lang === 'ms' ? 'Jenama' : '选择品牌')}
+      {/* Address (optional) with integrated GPS Locate & Google Maps buttons */}
+      <div className="field">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <label className="field-label">{addressLabel || t('placeAddress')}</label>
+          {pinned && (
+            <span className="coords-pill num">
+              <Navigation size={10} />
+              <span>
+                {t('locatedBadge')} · {Number(coords.lat).toFixed(4)}, {Number(coords.lng).toFixed(4)}
               </span>
-              <ChevronDown size={14} style={{ flexShrink: 0 }} />
-            </button>
-
-            {brandMenuOpen && typeof document !== 'undefined' && createPortal(
-              <div
-                ref={brandDropdownRef}
-                className="station-brand-dropdown"
-                role="listbox"
-                style={{ top: brandMenuPos.top, left: brandMenuPos.left }}
+              <button
+                type="button"
+                onClick={() => {
+                  onChange({ name: value, lat: '', lng: '', address: '' });
+                }}
+                aria-label={t('clearCoords')}
+                style={{ display: 'inline-flex', alignItems: 'center', color: 'inherit', marginLeft: 2 }}
               >
-                <div className="station-brand-grid">
-                  {QUICK_STATION_PREFIXES.map((brand) => {
-                    const active = parsedStation.brand.toLowerCase() === brand.toLowerCase();
-                    return (
-                      <button
-                        key={brand}
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        className={`station-brand-option ${active ? 'active' : ''}`}
-                        onClick={() => {
-                          setBrandMenuOpen(false);
-                          handleSelectBrand(brand);
-                        }}
-                      >
-                        <StationLogo name={brand} size={24} />
-                        <span className="station-brand-option-name">{brand}</span>
-                        {active && <Check size={14} style={{ flexShrink: 0 }} />}
-                      </button>
-                    );
-                  })}
-                  <div className="station-brand-divider" />
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={!parsedStation.brand}
-                    className={`station-brand-option full-row ${!parsedStation.brand ? 'active' : ''}`}
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      handleSelectBrand('');
-                    }}
-                  >
-                    <StationLogo name="" size={24} />
-                    <span className="station-brand-option-name">
-                      {lang === 'en'
-                        ? 'Other / Custom'
-                        : lang === 'ms'
-                          ? 'Lain-lain / Tersuai'
-                          : '其他 / 自定义'}
-                    </span>
-                    {!parsedStation.brand && <Check size={14} style={{ flexShrink: 0 }} />}
-                  </button>
-                </div>
-              </div>,
-              document.body
-            )}
-          </div>
-        )}
-        <input
-          ref={inputRef}
-          className={`input ${hasError ? 'input-error' : ''}`}
-          value={isStation ? parsedStation.area : value}
-          onChange={handleInputChange}
-          placeholder={placeholder}
-          autoComplete="off"
-        />
-        {onOpenMapPicker && (
+                <X size={11} />
+              </button>
+            </span>
+          )}
+        </div>
+
+        <div className="input-with-action">
+          <input
+            className="input"
+            value={address}
+            onChange={(e) => {
+              if (onAddressChange) onAddressChange(e.target.value);
+              else onChange({ name: value, lat: coords?.lat ?? '', lng: coords?.lng ?? '', address: e.target.value });
+            }}
+            placeholder={addressPlaceholder || t('placeAddressPh')}
+            autoComplete="off"
+          />
           <button
             type="button"
             className="locate-btn"
-            onClick={onOpenMapPicker}
-            title={t('pickOnMapBtn')}
-            aria-label={t('pickOnMapBtn')}
+            id="place-address-locate-btn"
+            onClick={handleLocateAddress}
+            disabled={locating}
+            title={t('locateMe')}
+            aria-label={t('locateMe')}
           >
-            <MapIcon size={17} />
+            {locating ? <Loader2 size={17} className="spin" /> : <LocateFixed size={17} />}
           </button>
-        )}
-        <button
-          type="button"
-          className="locate-btn"
-          onClick={handleLocate}
-          disabled={locating}
-          title={t('locateMe')}
-          aria-label={t('locateMe')}
-        >
-          {locating ? <Loader2 size={17} className="spin" /> : <LocateFixed size={17} />}
-        </button>
-        {!hideMapsBtn && (
           <a
             href={mapsHref || '#'}
             target="_blank"
@@ -427,86 +351,15 @@ export default function LocationField({
             className={`maps-action-btn icon-only ${!mapsHref ? 'disabled' : ''}`}
             title={t('openInMaps')}
             aria-label={t('openInMaps')}
+            onClick={(e) => {
+              if (!mapsHref) e.preventDefault();
+            }}
           >
             <MapPin size={16} />
           </a>
-        )}
-      </div>
-
-      {hasError && errorMessage && <div className="field-error-text">{errorMessage}</div>}
-
-      {geoError && <div className="geo-error">{geoError}</div>}
-
-      {candidates && (
-        <div className="nearby-panel">
-          <div className="nearby-header">
-            <span>{isStation ? t('nearbyStations') : t('nearbyResults')}</span>
-            <button
-              type="button"
-              onClick={() => setCandidates(null)}
-              aria-label={t('close')}
-              style={{ color: 'var(--text-muted)', display: 'inline-flex' }}
-            >
-              <X size={15} />
-            </button>
-          </div>
-          {candidates.length === 0 ? (
-            <div style={{ padding: '10px 12px', fontSize: 12, color: 'var(--text-muted)' }}>
-              {t('noNearbyFound')}
-            </div>
-          ) : (
-            <div className="nearby-list">
-              {candidates.map((cand) => (
-                <button
-                  key={cand.id}
-                  type="button"
-                  className="nearby-item"
-                  onClick={() => handleSelectCandidate(cand)}
-                >
-                  {isStation ? (
-                    <StationLogo name={cand.name} size={32} />
-                  ) : (
-                    <span
-                      className="station-logo-box"
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 9,
-                        background: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
-                      <MapPin size={15} />
-                    </span>
-                  )}
-                  <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="nearby-name">{cand.name}</span>
-                      {cand.source === 'saved' && (
-                        <span className="tag accent" style={{ padding: '1px 6px', fontSize: 10 }}>
-                          <Bookmark size={9} />
-                          {t('savedMatch')}
-                        </span>
-                      )}
-                      {cand.source === 'current' && (
-                        <span className="tag" style={{ padding: '1px 6px', fontSize: 10 }}>
-                          {t('currentLocation')}
-                        </span>
-                      )}
-                    </div>
-                    {cand.address && <div className="nearby-addr">{cand.address}</div>}
-                  </div>
-                  {cand.dist > 0 && (
-                    <span className="num" style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 700, flexShrink: 0 }}>
-                      {formatDistance(cand.dist)}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      )}
-    </div>
+        {geoError && <div className="geo-error">{geoError}</div>}
+      </div>
+    </>
   );
 }
