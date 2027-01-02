@@ -1012,16 +1012,14 @@ button {
 /* Hero Vehicle Card */
 .vehicle-hero {
   position: relative;
-  isolation: isolate;
   border-radius: var(--radius-xl);
   padding: 20px;
   color: #ffffff;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow:
-    0 12px 24px -12px var(--hero-glow),
-    0 4px 10px rgba(0, 0, 0, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    0 6px 16px -6px var(--hero-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
   transition: transform 0.14s ease;
 }
 
@@ -1041,7 +1039,8 @@ button {
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  padding: 2px 0 4px;
+  padding: 2px 0 6px;
+  transform: translateZ(0);
 }
 
 .hero-carousel::-webkit-scrollbar {
@@ -1053,7 +1052,7 @@ button {
   min-width: calc(100% - 26px);
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  will-change: transform;
+  contain: layout style;
 }
 
 .hero-brand-emblem {
@@ -1065,6 +1064,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transform: translateZ(0);
 }
 
 @keyframes modalShake {

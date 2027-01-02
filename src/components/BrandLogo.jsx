@@ -94,7 +94,7 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
             ref={imgRef}
             src={activeUrl}
             alt={label}
-            decoding="sync"
+            decoding="async"
             referrerPolicy="no-referrer"
             onLoad={() => {
               loadedLogoCache.add(activeUrl);
@@ -110,8 +110,7 @@ export default function BrandLogo({ brand, size = 36, className = '', heroIcon =
               objectFit: 'contain',
               display: 'block',
               opacity: loaded ? 1 : 0,
-              filter: 'drop-shadow(0 4px 12px rgba(0, 0, 0, 0.28))',
-              transition: 'opacity 0.18s ease',
+              transition: 'opacity 0.16s ease',
             }}
           />
         )}
