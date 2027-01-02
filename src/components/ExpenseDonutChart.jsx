@@ -247,6 +247,19 @@ export default function ExpenseDonutChart({
                   className={revealed ? 'expense-donut-reveal' : 'expense-donut-reveal reset'}
                 />
               </mask>
+              <linearGradient id={`${maskId}-gloss`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
+                <stop offset="42%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                <stop offset="72%" stopColor="#000000" stopOpacity="0.04" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.22" />
+              </linearGradient>
+              <radialGradient id={`${maskId}-bevel`} cx="50%" cy="50%" r="50%">
+                <stop offset="63%" stopColor="#000000" stopOpacity="0.22" />
+                <stop offset="74%" stopColor="#FFFFFF" stopOpacity="0.22" />
+                <stop offset="82%" stopColor="#FFFFFF" stopOpacity="0.04" />
+                <stop offset="94%" stopColor="#000000" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.28" />
+              </radialGradient>
             </defs>
             <circle
               cx={CX}
@@ -258,25 +271,35 @@ export default function ExpenseDonutChart({
             />
             <g mask={`url(#${maskId})`}>
               {slices.map((s) => (
-                <path
-                  key={s.id}
-                  d={s.d}
-                  fill={s.color}
-                  className="expense-donut-slice"
-                  style={{ opacity: s.isDimmed ? 0.28 : 1 }}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType === 'mouse') setHoveredId(s.id);
-                  }}
-                  onPointerLeave={(e) => {
-                    if (e.pointerType === 'mouse') {
-                      setHoveredId((prev) => (prev === s.id ? null : prev));
-                    }
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLockedId((prev) => (prev === s.id ? null : s.id));
-                  }}
-                />
+                <g key={s.id} style={{ opacity: s.isDimmed ? 0.28 : 1 }}>
+                  <path
+                    d={s.d}
+                    fill={s.color}
+                    className="expense-donut-slice"
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredId(s.id);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') {
+                        setHoveredId((prev) => (prev === s.id ? null : prev));
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLockedId((prev) => (prev === s.id ? null : s.id));
+                    }}
+                  />
+                  <path
+                    d={s.d}
+                    fill={`url(#${maskId}-gloss)`}
+                    pointerEvents="none"
+                  />
+                  <path
+                    d={s.d}
+                    fill={`url(#${maskId}-bevel)`}
+                    pointerEvents="none"
+                  />
+                </g>
               ))}
             </g>
           </svg>

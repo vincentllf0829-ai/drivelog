@@ -732,6 +732,20 @@ export default function AnalyticsView({
   const showFilterRow = Boolean(periodLabel || fType !== 'all' || hasReceiptOnly);
 
   // Dynamic top-corner radius for stacked spend bars (whichever segment is topmost gets rounded top corners)
+  const renderIncomeBarShape = (props) => {
+    const { x, y, width, height, fill } = props;
+    if (!width || !height || height <= 0) return null;
+    const r = Math.min(5, width / 2, height);
+    const d = `M${x},${y + height} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + width - r},${y} Q${x + width},${y} ${x + width},${y + r} L${x + width},${y + height} Z`;
+    return (
+      <g>
+        <path d={d} fill={fill} />
+        <path d={d} fill="url(#bar3dVertShade)" pointerEvents="none" />
+        <path d={d} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+      </g>
+    );
+  };
+
   const renderSpendBarShape = (key) => (props) => {
     const { x, y, width, height, fill, payload } = props;
     if (!width || !height || height <= 0) return null;
@@ -742,11 +756,22 @@ export default function AnalyticsView({
       (key === 'expense' && !hasService && hasExpense) ||
       (key === 'fuel' && !hasService && !hasExpense);
     if (!isTop) {
-      return <rect x={x} y={y} width={width} height={height} fill={fill} />;
+      return (
+        <g>
+          <rect x={x} y={y} width={width} height={height} fill={fill} />
+          <rect x={x} y={y} width={width} height={height} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+        </g>
+      );
     }
     const r = Math.min(5, width / 2, height);
     const d = `M${x},${y + height} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + width - r},${y} Q${x + width},${y} ${x + width},${y + r} L${x + width},${y + height} Z`;
-    return <path d={d} fill={fill} />;
+    return (
+      <g>
+        <path d={d} fill={fill} />
+        <path d={d} fill="url(#bar3dVertShade)" pointerEvents="none" />
+        <path d={d} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+      </g>
+    );
   };
 
   const donutHiddenCount = useMemo(() => {
@@ -1123,6 +1148,18 @@ export default function AnalyticsView({
               accessibilityLayer={false}
               margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
             >
+              <defs>
+                <linearGradient id="bar3dVertShade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.32} />
+                  <stop offset="38%" stopColor="#FFFFFF" stopOpacity={0.04} />
+                  <stop offset="100%" stopColor="#000000" stopOpacity={0.18} />
+                </linearGradient>
+                <linearGradient id="bar3dCylOverlay" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
+                  <stop offset="35%" stopColor="#FFFFFF" stopOpacity={0.04} />
+                  <stop offset="100%" stopColor="#000000" stopOpacity={0.22} />
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               {cashflowJanKeys.map((jk) => (
                 <ReferenceLine key={jk} x={jk} stroke="var(--border-strong)" strokeDasharray="3 3" strokeOpacity={0.7} />
@@ -1161,7 +1198,7 @@ export default function AnalyticsView({
                 dataKey="income"
                 name={t('legendIncome')}
                 fill="var(--income)"
-                radius={[5, 5, 0, 0]}
+                shape={renderIncomeBarShape}
                 isAnimationActive
                 animationDuration={650}
                 animationEasing="ease-out"
@@ -1211,6 +1248,18 @@ export default function AnalyticsView({
                 accessibilityLayer={false}
                 margin={{ top: 8, right: 6, left: -8, bottom: 0 }}
               >
+                <defs>
+                  <linearGradient id="bar3dVertShade" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.32} />
+                    <stop offset="38%" stopColor="#FFFFFF" stopOpacity={0.04} />
+                    <stop offset="100%" stopColor="#000000" stopOpacity={0.18} />
+                  </linearGradient>
+                  <linearGradient id="bar3dCylOverlay" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
+                    <stop offset="35%" stopColor="#FFFFFF" stopOpacity={0.04} />
+                    <stop offset="100%" stopColor="#000000" stopOpacity={0.22} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis
                   dataKey="axisLabel"
@@ -1245,7 +1294,7 @@ export default function AnalyticsView({
                   dataKey="income"
                   name={t('legendIncome')}
                   fill="var(--income)"
-                  radius={[5, 5, 0, 0]}
+                  shape={renderIncomeBarShape}
                   isAnimationActive
                   animationDuration={650}
                   animationEasing="ease-out"
