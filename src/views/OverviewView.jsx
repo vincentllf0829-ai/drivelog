@@ -37,7 +37,8 @@ import {
   getServiceBreakdownEntries,
   isNonTripIncomePlatform,
 } from '../constants';
-import { getBrandHeroGradient, formatVehicleDisplayName } from '../data/carBrands';
+import { formatVehicleDisplayName } from '../data/carBrands';
+import { getPaletteHeroStyle } from '../data/themePalettes';
 import BrandLogo from '../components/BrandLogo';
 import StationLogo from '../components/StationLogo';
 
@@ -448,7 +449,7 @@ export default function OverviewView({
                   }
                 }}
                 style={{
-                  background: getBrandHeroGradient(v.brand || v.name),
+                  ...getPaletteHeroStyle(v.color, settings?.theme),
                   cursor: 'pointer',
                 }}
               >

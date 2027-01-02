@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, ArrowUp, ArrowDown, ArrowUpDown, Car } from 'lucide-react';
 import { formatVehicleDisplayName } from '../data/carBrands';
+import { getPaletteById } from '../data/themePalettes';
 import {
   formatEconomy,
   formatMoney,
@@ -141,6 +142,12 @@ export default function VehiclesView({
                         <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {displayName}
                         </span>
+                        <span
+                          className="vehicle-color-dot"
+                          style={{ background: getPaletteById(v.color).dot }}
+                          title={getPaletteById(v.color).labels[lang] || getPaletteById(v.color).labels.zh}
+                          aria-hidden="true"
+                        />
                         {isActive && (
                           <span className="tag accent compact-tag" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                             {t('activeBadge')}

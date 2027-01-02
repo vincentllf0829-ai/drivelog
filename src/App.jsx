@@ -59,7 +59,8 @@ const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
 const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
 const PlacesManagerModal = lazy(() => import('./components/PlacesManagerModal'));
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
-import { getBrandThemeVars, formatVehicleDisplayName } from './data/carBrands';
+import { formatVehicleDisplayName } from './data/carBrands';
+import { normalizePaletteId } from './data/themePalettes';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -88,6 +89,7 @@ export default function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
+  const [previewPaletteId, setPreviewPaletteId] = useState(null);
   const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
   const [pendingPlacePick, setPendingPlacePick] = useState(null); // null | { kind, selectedName, returnTab }
   const pendingPickCallbackRef = useRef(null);
@@ -357,17 +359,13 @@ export default function App() {
     return vehicles.find((v) => v.id === settings.activeVehicleId) || vehicles[0];
   }, [vehicles, settings.activeVehicleId]);
 
-  // Sync whole-app accent palette with active vehicle's brand color
+  // Sync whole-app theme palette with active vehicle's color (or live preview inside VehicleModal)
   useEffect(() => {
     const root = document.documentElement;
     const keys = ['--accent', '--accent-hover', '--accent-soft', '--accent-glow', '--accent-ink'];
-    const vars = getBrandThemeVars(activeVehicle?.brand || activeVehicle?.name, settings.theme);
-    if (vars) {
-      keys.forEach((k) => root.style.setProperty(k, vars[k]));
-    } else {
-      keys.forEach((k) => root.style.removeProperty(k));
-    }
-  }, [activeVehicle?.brand, activeVehicle?.name, settings.theme]);
+    keys.forEach((k) => root.style.removeProperty(k));
+    root.dataset.palette = normalizePaletteId(previewPaletteId || activeVehicle?.color);
+  }, [activeVehicle?.color, previewPaletteId]);
 
   const vRefuels = useMemo(
     () => (activeVehicle ? refuels.filter((r) => r.vehicleId === activeVehicle.id) : []),
@@ -579,6 +577,7 @@ export default function App() {
     await saveSetting('activeVehicleId', vehicle.id);
     await saveSetting('initialized', true);
     await reloadFromDb();
+    setPreviewPaletteId(null);
     setVehicleModal(null);
     showToast(t('savedToast'));
     maybeAutoSyncCloud();
@@ -603,6 +602,7 @@ export default function App() {
     const remaining = vehicles.filter((v) => v.id !== vehicleId);
     await saveSetting('activeVehicleId', remaining[0]?.id || null);
     await reloadFromDb();
+    setPreviewPaletteId(null);
     setVehicleModal(null);
     showToast(t('deletedToast'));
     maybeAutoSyncCloud();
@@ -1533,10 +1533,15 @@ export default function App() {
           }
           canDelete={vehicles.length > 1}
           lang={lang}
+          theme={settings.theme}
           t={t}
+          onPreviewPalette={setPreviewPaletteId}
           onSave={handleSaveVehicle}
           onDelete={handleDeleteVehicle}
-          onClose={() => setVehicleModal(null)}
+          onClose={() => {
+            setPreviewPaletteId(null);
+            setVehicleModal(null);
+          }}
         />
       )}
 
