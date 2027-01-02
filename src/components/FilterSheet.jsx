@@ -12,12 +12,13 @@ function FilterSheetContent({
   value,
   onConfirm,
   onClose,
+  defaultState = DEFAULT_FILTER_STATE,
   showCategory = true,
   showReceiptToggle = true,
   lang = 'zh',
   t,
 }) {
-  const [draft, setDraft] = useState(() => ({ ...DEFAULT_FILTER_STATE, ...(value || {}) }));
+  const [draft, setDraft] = useState(() => ({ ...defaultState, ...(value || {}) }));
   const [dateError, setDateError] = useState('');
   const [shaking, setShaking] = useState(false);
 
@@ -62,7 +63,7 @@ function FilterSheetContent({
 
   const handleResetDraft = () => {
     setDateError('');
-    setDraft({ ...DEFAULT_FILTER_STATE });
+    setDraft({ ...defaultState });
   };
 
   const handleConfirm = () => {
@@ -75,11 +76,11 @@ function FilterSheetContent({
     }
     setDateError('');
     onConfirm({
-      ...DEFAULT_FILTER_STATE,
+      ...defaultState,
       ...draft,
       customStart: start,
       customEnd: end,
-      period: start || end ? 'all' : draft.period || DEFAULT_FILTER_STATE.period,
+      period: start || end ? 'all' : draft.period || defaultState.period,
     });
   };
 
