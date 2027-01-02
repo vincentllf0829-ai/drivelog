@@ -69,8 +69,11 @@ export default function OverviewView({
   const unitLabel = getEconomyUnitLabel(fuelUnit);
 
   const carouselRef = useRef(null);
+  const dotsRef = useRef(null);
   const rafRef = useRef(null);
   const scrollEndTimerRef = useRef(null);
+  const isTouchingRef = useRef(false);
+  const lastDomDotIdxRef = useRef(-1);
   const programmaticUntilRef = useRef(0);
   const lastScrollSelectedRef = useRef(null);
   const hasMountedRef = useRef(false);
@@ -124,14 +127,20 @@ export default function OverviewView({
     setVisibleSlideIdx(activeIdx);
   }, [activeIdx, activeVehicle?.id, vehicles.length]);
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
-    };
+  const updateDotsDom = useCallback((idx) => {
+    if (lastDomDotIdxRef.current === idx) return;
+    lastDomDotIdxRef.current = idx;
+    const dotsEl = dotsRef.current;
+    if (!dotsEl) return;
+    const dots = dotsEl.children;
+    for (let i = 0; i < dots.length; i += 1) {
+      const isAct = i === idx;
+      dots[i].classList.toggle('active', isAct);
+      dots[i].setAttribute('aria-selected', isAct ? 'true' : 'false');
+    }
   }, []);
 
-  const findNearestSlideIdx = (el) => {
+  const findNearestSlideIdx = useCallback((el) => {
     const slides = el.querySelectorAll('.hero-carousel-slide');
     if (!slides.length) return 0;
     const viewportCenter = el.scrollLeft + el.clientWidth / 2;
@@ -147,6 +156,56 @@ export default function OverviewView({
       }
     }
     return nearestIdx;
+  }, []);
+
+  const commitCarouselSelection = useCallback(() => {
+    if (scrollEndTimerRef.current) {
+      clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = null;
+    }
+    const el = carouselRef.current;
+    if (!el || isTouchingRef.current || Date.now() < programmaticUntilRef.current) return;
+    const nearestIdx = findNearestSlideIdx(el);
+    lastDomDotIdxRef.current = nearestIdx;
+    setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
+    if (nearestIdx < vehicles.length) {
+      const targetVeh = vehicles[nearestIdx];
+      if (targetVeh && targetVeh.id !== activeVehicle?.id && onSelectVehicle) {
+        lastScrollSelectedRef.current = targetVeh.id;
+        onSelectVehicle(targetVeh.id);
+      }
+    }
+  }, [activeVehicle?.id, findNearestSlideIdx, onSelectVehicle, vehicles]);
+
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return undefined;
+    const onScrollEnd = () => commitCarouselSelection();
+    el.addEventListener('scrollend', onScrollEnd, { passive: true });
+    return () => {
+      el.removeEventListener('scrollend', onScrollEnd);
+    };
+  }, [commitCarouselSelection]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+    };
+  }, []);
+
+  const handleCarouselTouchStart = () => {
+    isTouchingRef.current = true;
+    if (scrollEndTimerRef.current) {
+      clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = null;
+    }
+  };
+
+  const handleCarouselTouchEnd = () => {
+    isTouchingRef.current = false;
+    if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+    scrollEndTimerRef.current = setTimeout(commitCarouselSelection, 220);
   };
 
   const handleCarouselScroll = () => {
@@ -156,25 +215,13 @@ export default function OverviewView({
         rafRef.current = null;
         const el = carouselRef.current;
         if (!el) return;
-        const nearestIdx = findNearestSlideIdx(el);
-        setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
+        updateDotsDom(findNearestSlideIdx(el));
       });
     }
-    if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
-    scrollEndTimerRef.current = setTimeout(() => {
-      scrollEndTimerRef.current = null;
-      const el = carouselRef.current;
-      if (!el || Date.now() < programmaticUntilRef.current) return;
-      const nearestIdx = findNearestSlideIdx(el);
-      setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
-      if (nearestIdx < vehicles.length) {
-        const targetVeh = vehicles[nearestIdx];
-        if (targetVeh && targetVeh.id !== activeVehicle?.id && onSelectVehicle) {
-          lastScrollSelectedRef.current = targetVeh.id;
-          onSelectVehicle(targetVeh.id);
-        }
-      }
-    }, 140);
+    if (!isTouchingRef.current) {
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = setTimeout(commitCarouselSelection, 220);
+    }
   };
 
   const cashflowRef = useRef(null);
@@ -433,6 +480,12 @@ export default function OverviewView({
           id="hero-vehicle-carousel"
           ref={carouselRef}
           onScroll={handleCarouselScroll}
+          onTouchStart={handleCarouselTouchStart}
+          onTouchEnd={handleCarouselTouchEnd}
+          onTouchCancel={handleCarouselTouchEnd}
+          onPointerDown={(e) => { if (e.pointerType === 'touch') handleCarouselTouchStart(); }}
+          onPointerUp={(e) => { if (e.pointerType === 'touch') handleCarouselTouchEnd(); }}
+          onPointerCancel={(e) => { if (e.pointerType === 'touch') handleCarouselTouchEnd(); }}
         >
           {vehicles.map((v) => {
             const vStats = vehicleStatsMap[v.id] || {};
@@ -533,7 +586,7 @@ export default function OverviewView({
         </div>
 
         {/* Pagination dots */}
-        <div className="hero-carousel-dots" role="tablist" aria-label={t('switchVehicle')}>
+        <div ref={dotsRef} className="hero-carousel-dots" role="tablist" aria-label={t('switchVehicle')}>
           {vehicles.map((v, i) => (
             <button
               key={v.id}

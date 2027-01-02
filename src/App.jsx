@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, startTransition } from 'react';
 import {
   Home,
   List,
@@ -495,7 +495,13 @@ export default function App() {
 
   // Setting updates (optimistic for instant KPI/carousel sync)
   const handleUpdateSetting = async (key, value) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
+    if (key === 'activeVehicleId') {
+      startTransition(() => {
+        setSettings((prev) => ({ ...prev, [key]: value }));
+      });
+    } else {
+      setSettings((prev) => ({ ...prev, [key]: value }));
+    }
     await saveSetting(key, value);
     if (key === 'hiddenIncomePlatforms' || key === 'categories') {
       maybeAutoSyncCloud();
