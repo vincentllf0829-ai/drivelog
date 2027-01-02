@@ -85,14 +85,13 @@ function FilterSheetContent({
 
   return (
     <div
-      className="modal-backdrop"
+      className="modal-backdrop modal-center"
       style={{ zIndex: 90 }}
       onClick={onClose}
     >
       <div
-        className={`modal-sheet ${shaking ? 'modal-shake' : ''}`}
+        className={`modal-sheet modal-center-sheet ${shaking ? 'modal-shake' : ''}`}
         id="shared-filter-sheet"
-        style={{ maxHeight: '84vh' }}
         onAnimationEnd={() => setShaking(false)}
         onClick={(e) => e.stopPropagation()}
       >
