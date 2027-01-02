@@ -21,6 +21,7 @@ export default function VehicleModal({
   existingReminders = [],
   canDelete,
   lang = 'zh',
+  theme = 'light',
   t,
   onPreviewPalette,
   onSave,
@@ -313,7 +314,7 @@ export default function VehicleModal({
 
             <div
               className="vehicle-theme-mini-hero"
-              style={getPaletteHeroStyle(themeColor)}
+              style={getPaletteHeroStyle(themeColor, theme)}
             >
               <div style={{ minWidth: 0 }}>
                 <div className="vehicle-theme-mini-plate">

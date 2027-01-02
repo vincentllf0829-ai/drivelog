@@ -60,7 +60,7 @@ const RecordFormModal = lazy(() => import('./components/RecordFormModal'));
 const PlacesManagerModal = lazy(() => import('./components/PlacesManagerModal'));
 import { normalizeCloudConfig, pushToCloud } from './utils/cloudSync';
 import { formatVehicleDisplayName } from './data/carBrands';
-import { normalizePaletteId, getPaletteNativeMood } from './data/themePalettes';
+import { normalizePaletteId } from './data/themePalettes';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -90,7 +90,6 @@ export default function App() {
   const [formState, setFormState] = useState(null); // { type, record }
   const [vehicleModal, setVehicleModal] = useState(null); // { vehicle }
   const [previewPaletteId, setPreviewPaletteId] = useState(null);
-  const [manualThemeOverride, setManualThemeOverride] = useState(null);
   const [placeFormModal, setPlaceFormModal] = useState(null); // null | { kind, editing }
   const [pendingPlacePick, setPendingPlacePick] = useState(null); // null | { kind, selectedName, returnTab }
   const pendingPickCallbackRef = useRef(null);
@@ -128,6 +127,11 @@ export default function App() {
     const timer = setTimeout(() => setToast(''), 2200);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Apply manual light/dark theme attribute (independent from vehicle palettes)
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light';
+  }, [settings.theme]);
 
   // Apply html lang attribute
   useEffect(() => {
@@ -355,19 +359,15 @@ export default function App() {
     return vehicles.find((v) => v.id === settings.activeVehicleId) || vehicles[0];
   }, [vehicles, settings.activeVehicleId]);
 
-  // Sync whole-app theme palette & Scheme A native light/dark mood
+  // Sync whole-app theme palette with active vehicle's color (Light/Dark stays manual)
   const activePaletteId = normalizePaletteId(previewPaletteId || activeVehicle?.color);
-  const effectiveTheme = previewPaletteId
-    ? getPaletteNativeMood(previewPaletteId)
-    : manualThemeOverride || getPaletteNativeMood(activePaletteId);
 
   useEffect(() => {
     const root = document.documentElement;
     const keys = ['--accent', '--accent-hover', '--accent-soft', '--accent-glow', '--accent-ink'];
     keys.forEach((k) => root.style.removeProperty(k));
     root.dataset.palette = activePaletteId;
-    root.dataset.theme = effectiveTheme;
-  }, [activePaletteId, effectiveTheme]);
+  }, [activePaletteId]);
 
   const vRefuels = useMemo(
     () => (activeVehicle ? refuels.filter((r) => r.vehicleId === activeVehicle.id) : []),
@@ -495,11 +495,6 @@ export default function App() {
 
   // Setting updates (optimistic for instant KPI/carousel sync)
   const handleUpdateSetting = async (key, value) => {
-    if (key === 'theme') {
-      setManualThemeOverride(value === 'dark' ? 'dark' : 'light');
-    } else if (key === 'activeVehicleId') {
-      setManualThemeOverride(null);
-    }
     setSettings((prev) => ({ ...prev, [key]: value }));
     await saveSetting(key, value);
     if (key === 'hiddenIncomePlatforms' || key === 'categories') {
@@ -585,7 +580,6 @@ export default function App() {
     await saveSetting('initialized', true);
     await reloadFromDb();
     setPreviewPaletteId(null);
-    setManualThemeOverride(null);
     setVehicleModal(null);
     showToast(t('savedToast'));
     maybeAutoSyncCloud();
@@ -1223,7 +1217,7 @@ export default function App() {
                 reminders={vReminders}
                 currentOdo={currentOdo}
                 receipts={receipts}
-                settings={{ ...settings, theme: effectiveTheme }}
+                settings={settings}
                 lang={lang}
                 t={t}
                 onNavigate={navigateTab}
@@ -1413,7 +1407,7 @@ export default function App() {
                   locations: places.filter((p) => p.kind === 'location').length,
                 }}
                 overdueCount={overdueCount}
-                settings={{ ...settings, theme: effectiveTheme }}
+                settings={settings}
                 t={t}
                 onOpenVehicles={() => navigateTab('vehicles')}
                 onOpenReminders={() => navigateTab('reminders')}
@@ -1541,6 +1535,7 @@ export default function App() {
           }
           canDelete={vehicles.length > 1}
           lang={lang}
+          theme={settings.theme}
           t={t}
           onPreviewPalette={setPreviewPaletteId}
           onSave={handleSaveVehicle}
