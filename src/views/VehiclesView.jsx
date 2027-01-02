@@ -58,13 +58,8 @@ export default function VehiclesView({
               <ChevronLeft size={20} />
             </button>
           )}
-          <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em', display: 'inline-flex', alignItems: 'baseline', gap: 6 }}>
-            <span>{t('vehicles')}</span>
-            {vehicles.length > 0 && (
-              <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700 }}>
-                {vehicles.length}
-              </span>
-            )}
+          <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+            {t('vehicles')}
           </h1>
         </div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>

@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import { SlidersHorizontal, X, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import {
-  DEFAULT_FILTER_STATE,
+  DEFAULT_STATS_FILTER_STATE,
   formatMoney,
   formatNumber,
   formatDuration,
@@ -66,6 +66,22 @@ const CHART_COLORS = [
   '#64748B',
 ];
 
+function makeBarGradient(color) {
+  if (typeof color !== 'string') return color;
+  const m = color.trim().match(/^#([0-9a-f]{6})$/i);
+  if (!m) {
+    return color;
+  }
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const mix = (c, target, t) => Math.round(c + (target - c) * t);
+  const cStart = `rgb(${mix(r, 15, 0.14)}, ${mix(g, 23, 0.14)}, ${mix(b, 42, 0.14)})`;
+  const cEnd = `rgb(${mix(r, 255, 0.32)}, ${mix(g, 255, 0.32)}, ${mix(b, 255, 0.32)})`;
+  return `linear-gradient(90deg, ${cStart} 0%, ${cEnd} 100%)`;
+}
+
 export default function AnalyticsView({
   refuelStats,
   expenses,
@@ -77,9 +93,10 @@ export default function AnalyticsView({
   lang,
   t,
 }) {
-  const [localFilter, setLocalFilter] = useState({ ...DEFAULT_FILTER_STATE });
+  const [localFilter, setLocalFilter] = useState({ ...DEFAULT_STATS_FILTER_STATE });
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [showAllStations, setShowAllStations] = useState(false);
+  const [stationSort, setStationSort] = useState('spend'); // 'spend' | 'price'
   const [expandedStationKeys, setExpandedStationKeys] = useState(() => new Set());
   const [donutHiddenIds, setDonutHiddenIds] = useState(() => new Set());
   const [cashflowGran, setCashflowGran] = useState('year');
@@ -253,7 +270,7 @@ export default function AnalyticsView({
   const hasCustomDates = Boolean(filterState.customStart || filterState.customEnd);
   const cashflowRangeKind = useMemo(() => {
     if (hasCustomDates) return 'month_year';
-    const p = filterState.period || DEFAULT_FILTER_STATE.period;
+    const p = filterState.period || DEFAULT_STATS_FILTER_STATE.period;
     if (p === 'this_week' || p === 'last_week') return 'week';
     if (p === 'this_month' || p === 'last_month') return 'day';
     return 'month_year';
@@ -396,13 +413,39 @@ export default function AnalyticsView({
   );
 
   useEffect(() => {
-    if (!cashflowIsScroll || !cashflowScrollRef.current) return;
+    if (!cashflowIsScroll || !cashflowScrollRef.current) return undefined;
     const el = cashflowScrollRef.current;
-    const raf = requestAnimationFrame(() => {
+    const scrollToLatest = () => {
+      if (!cashflowScrollRef.current) return;
+      if (cashflowEffectiveGran === 'day' && cashflowData.length > 0) {
+        let lastActiveIdx = -1;
+        for (let i = cashflowData.length - 1; i >= 0; i -= 1) {
+          const row = cashflowData[i];
+          if ((row.income || 0) > 0 || (row.fuel || 0) > 0 || (row.expense || 0) > 0 || (row.service || 0) > 0) {
+            lastActiveIdx = i;
+            break;
+          }
+        }
+        if (lastActiveIdx === -1) {
+          const todayKey = getLocalIso(new Date());
+          lastActiveIdx = cashflowData.findIndex((row) => row.mk === todayKey);
+        }
+        if (lastActiveIdx >= 0) {
+          const slotWidth = el.scrollWidth / cashflowData.length;
+          const targetRight = (lastActiveIdx + 1) * slotWidth + 16;
+          el.scrollLeft = Math.max(0, targetRight - el.clientWidth);
+          return;
+        }
+      }
       el.scrollLeft = el.scrollWidth;
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [cashflowIsScroll, cashflowEffectiveGran, cashflowData.length]);
+    };
+    const raf = requestAnimationFrame(scrollToLatest);
+    const timer = setTimeout(scrollToLatest, 90);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [cashflowIsScroll, cashflowEffectiveGran, cashflowData, filterState.period, start, end]);
 
   const cashflowYMax = useMemo(() => {
     const maxRaw = cashflowData.reduce(
@@ -433,7 +476,7 @@ export default function AnalyticsView({
       }
       return true;
     }
-    const p = filterState.period || DEFAULT_FILTER_STATE.period;
+    const p = filterState.period || DEFAULT_STATS_FILTER_STATE.period;
     return p === 'this_year' || p === 'all';
   }, [filterState]);
 
@@ -726,7 +769,7 @@ export default function AnalyticsView({
     ? periodLabels[filterState.period] || filterState.period
     : '';
 
-  const isNonDefaultPeriod = hasCustomDates || filterState.period !== DEFAULT_FILTER_STATE.period;
+  const isNonDefaultPeriod = hasCustomDates || filterState.period !== DEFAULT_STATS_FILTER_STATE.period;
   const activeFilterCount =
     (isNonDefaultPeriod ? 1 : 0) + (fType !== 'all' ? 1 : 0) + (hasReceiptOnly ? 1 : 0);
   const showFilterRow = Boolean(periodLabel || fType !== 'all' || hasReceiptOnly);
@@ -901,7 +944,7 @@ export default function AnalyticsView({
               type="button"
               id="stats-clear-filters-btn"
               className="log-filter-clear"
-              onClick={() => setFilterState({ ...DEFAULT_FILTER_STATE })}
+              onClick={() => setFilterState({ ...DEFAULT_STATS_FILTER_STATE })}
             >
               {t('filterClearAll')}
             </button>
@@ -995,7 +1038,7 @@ export default function AnalyticsView({
                       </span>
                     </div>
                     <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${pct}%`, background: p.color }} />
+                      <div className="progress-fill" style={{ width: `${pct}%`, background: makeBarGradient(p.color) }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }} className="num">
                       <span>{p.trips > 0 ? `${p.trips} ${t('jobsShort')}` : '—'}</span>
@@ -1143,6 +1186,8 @@ export default function AnalyticsView({
               data={cashflowData}
               width={Math.max(320, cashflowData.length * 40)}
               height={240}
+              maxBarSize={20}
+              barGap={3}
               accessibilityLayer={false}
               margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
             >
@@ -1238,6 +1283,9 @@ export default function AnalyticsView({
               <BarChart
                 key={`cf-${cashflowEffectiveGran}-${cashflowData.length}-${filterState.period || 'all'}`}
                 data={cashflowData}
+                maxBarSize={26}
+                barGap={5}
+                barCategoryGap="24%"
                 accessibilityLayer={false}
                 margin={{ top: 8, right: 6, left: -8, bottom: 0 }}
               >
@@ -1531,12 +1579,45 @@ export default function AnalyticsView({
         </div>
 
         <div className="card" id="stats-stations-card">
-          <div className="card-header">
-            <h2 className="card-title">{t('stationStats')}</h2>
-            {stationStats.length > 0 && (
-              <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-                {stationStats.length}
-              </span>
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <h2 className="card-title">{t('stationStats')}</h2>
+              {stationStats.length > 0 && (
+                <span className="num" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {stationStats.length}
+                </span>
+              )}
+            </div>
+            {stationStats.length > 1 && (
+              <div className="cashflow-toggle compact" role="tablist" aria-label={t('stationStats')}>
+                <span
+                  className="cashflow-toggle-thumb"
+                  style={{
+                    transform: stationSort === 'price' ? 'translateX(100%)' : 'translateX(0%)',
+                  }}
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  id="station-sort-spend"
+                  role="tab"
+                  aria-selected={stationSort === 'spend'}
+                  className={`cashflow-toggle-btn ${stationSort === 'spend' ? 'active' : ''}`}
+                  onClick={() => setStationSort('spend')}
+                >
+                  {t('stationSortSpend')}
+                </button>
+                <button
+                  type="button"
+                  id="station-sort-price"
+                  role="tab"
+                  aria-selected={stationSort === 'price'}
+                  className={`cashflow-toggle-btn ${stationSort === 'price' ? 'active' : ''}`}
+                  onClick={() => setStationSort('price')}
+                >
+                  {t('stationSortPrice')}
+                </button>
+              </div>
             )}
           </div>
           {stationStats.length === 0 ? (
@@ -1545,13 +1626,24 @@ export default function AnalyticsView({
             </div>
           ) : (
             <div>
-              {(showAllStations ? stationStats : stationStats.slice(0, 3)).map((s) => {
+              {(() => {
+                const sorted = [...stationStats].sort((a, b) => {
+                  if (stationSort === 'price') {
+                    const pa = a.liters > 0 ? a.spend / a.liters : Number.POSITIVE_INFINITY;
+                    const pb = b.liters > 0 ? b.spend / b.liters : Number.POSITIVE_INFINITY;
+                    return pa - pb;
+                  }
+                  return b.spend - a.spend;
+                });
+                return showAllStations ? sorted : sorted.slice(0, 3);
+              })().map((s) => {
                 const pct = summary.fuelSpend > 0 ? (s.spend / summary.fuelSpend) * 100 : 0;
                 const isEv = s.fuelType.toUpperCase() === 'EV';
                 const unit = isEv ? 'kWh' : 'L';
                 const fuelCls = getFuelTagClass(s.fuelType);
                 const isExpanded = expandedStationKeys.has(s.key);
                 const hasSubs = s.subStations && s.subStations.length > 0;
+                const barGrad = makeBarGradient(s.color || '#0B7A75');
                 return (
                   <div key={s.key} style={{ marginBottom: 12 }}>
                     <button
@@ -1614,7 +1706,7 @@ export default function AnalyticsView({
                       <div className="progress-track" style={{ marginTop: 7 }}>
                         <div
                           className="progress-fill"
-                          style={{ width: `${Math.min(100, pct)}%`, background: s.color || 'var(--accent)' }}
+                          style={{ width: `${Math.min(100, pct)}%`, background: barGrad }}
                         />
                       </div>
                     </button>
@@ -1637,42 +1729,53 @@ export default function AnalyticsView({
                             <div
                               key={sub.key}
                               style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 8,
-                                padding: '6px 10px',
+                                padding: '7px 10px',
                                 borderRadius: 10,
                                 background: 'var(--surface-2)',
                               }}
                             >
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div
-                                  style={{
-                                    fontSize: 12.5,
-                                    fontWeight: 600,
-                                    color: 'var(--text)',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  {sub.name}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                }}
+                              >
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <div
+                                    style={{
+                                      fontSize: 12.5,
+                                      fontWeight: 600,
+                                      color: 'var(--text)',
+                                      whiteSpace: 'nowrap',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                    }}
+                                  >
+                                    {sub.name}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }} className="num">
+                                    {sub.count}x · {sub.liters.toFixed(1)} {unit}
+                                  </div>
                                 </div>
-                                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }} className="num">
-                                  {sub.count}x · {sub.liters.toFixed(1)} {unit}
+                                <div style={{ textAlign: 'right', flexShrink: 0 }} className="num">
+                                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+                                    {formatMoney(sub.spend, currency)}{' '}
+                                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                                      ({subPct.toFixed(0)}%)
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                    {sub.liters > 0 ? `${formatMoney(sub.spend / sub.liters, currency, 2)}/${unit}` : ''}
+                                  </div>
                                 </div>
                               </div>
-                              <div style={{ textAlign: 'right', flexShrink: 0 }} className="num">
-                                <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-                                  {formatMoney(sub.spend, currency)}{' '}
-                                  <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-muted)' }}>
-                                    ({subPct.toFixed(0)}%)
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                                  {sub.liters > 0 ? `${formatMoney(sub.spend / sub.liters, currency, 2)}/${unit}` : ''}
-                                </div>
+                              <div className="progress-track" style={{ height: 5, marginTop: 6 }}>
+                                <div
+                                  className="progress-fill"
+                                  style={{ width: `${Math.min(100, subPct)}%`, background: barGrad }}
+                                />
                               </div>
                             </div>
                           );
@@ -1730,6 +1833,7 @@ export default function AnalyticsView({
       <FilterSheet
         open={filterModalOpen}
         value={filterState}
+        defaultState={DEFAULT_STATS_FILTER_STATE}
         showCategory
         showReceiptToggle
         lang={lang}

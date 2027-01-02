@@ -29,6 +29,7 @@ import {
 import { createT } from './i18n';
 import {
   DEFAULT_FILTER_STATE,
+  DEFAULT_STATS_FILTER_STATE,
   computeRefuelStats,
   getCurrentOdometer,
   evaluateReminder,
@@ -95,7 +96,7 @@ export default function App() {
   const pendingPickCallbackRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [logFilter, setLogFilter] = useState({ ...DEFAULT_FILTER_STATE });
-  const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_FILTER_STATE });
+  const [statsFilter, setStatsFilter] = useState({ ...DEFAULT_STATS_FILTER_STATE });
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [toast, setToast] = useState('');

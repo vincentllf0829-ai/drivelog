@@ -318,6 +318,11 @@ export const DEFAULT_FILTER_STATE = {
   hasReceipt: false,
 };
 
+export const DEFAULT_STATS_FILTER_STATE = {
+  ...DEFAULT_FILTER_STATE,
+  period: 'this_year',
+};
+
 /**
  * Computes inclusive [startIso, endIso] bounds for a filter state object.
  */
