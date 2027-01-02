@@ -247,19 +247,11 @@ export default function ExpenseDonutChart({
                   className={revealed ? 'expense-donut-reveal' : 'expense-donut-reveal reset'}
                 />
               </mask>
-              <linearGradient id={`${maskId}-gloss`} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
-                <stop offset="42%" stopColor="#FFFFFF" stopOpacity="0.06" />
-                <stop offset="72%" stopColor="#000000" stopOpacity="0.04" />
-                <stop offset="100%" stopColor="#000000" stopOpacity="0.22" />
+              <linearGradient id={`${maskId}-grad`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.16" />
               </linearGradient>
-              <radialGradient id={`${maskId}-bevel`} cx="50%" cy="50%" r="50%">
-                <stop offset="63%" stopColor="#000000" stopOpacity="0.22" />
-                <stop offset="74%" stopColor="#FFFFFF" stopOpacity="0.22" />
-                <stop offset="82%" stopColor="#FFFFFF" stopOpacity="0.04" />
-                <stop offset="94%" stopColor="#000000" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#000000" stopOpacity="0.28" />
-              </radialGradient>
             </defs>
             <circle
               cx={CX}
@@ -291,12 +283,7 @@ export default function ExpenseDonutChart({
                   />
                   <path
                     d={s.d}
-                    fill={`url(#${maskId}-gloss)`}
-                    pointerEvents="none"
-                  />
-                  <path
-                    d={s.d}
-                    fill={`url(#${maskId}-bevel)`}
+                    fill={`url(#${maskId}-grad)`}
                     pointerEvents="none"
                   />
                 </g>

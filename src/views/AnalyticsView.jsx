@@ -740,8 +740,7 @@ export default function AnalyticsView({
     return (
       <g>
         <path d={d} fill={fill} />
-        <path d={d} fill="url(#bar3dVertShade)" pointerEvents="none" />
-        <path d={d} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+        <path d={d} fill="url(#barGradVert)" pointerEvents="none" />
       </g>
     );
   };
@@ -759,7 +758,7 @@ export default function AnalyticsView({
       return (
         <g>
           <rect x={x} y={y} width={width} height={height} fill={fill} />
-          <rect x={x} y={y} width={width} height={height} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+          <rect x={x} y={y} width={width} height={height} fill="url(#barGradVert)" pointerEvents="none" />
         </g>
       );
     }
@@ -768,8 +767,7 @@ export default function AnalyticsView({
     return (
       <g>
         <path d={d} fill={fill} />
-        <path d={d} fill="url(#bar3dVertShade)" pointerEvents="none" />
-        <path d={d} fill="url(#bar3dCylOverlay)" pointerEvents="none" />
+        <path d={d} fill="url(#barGradVert)" pointerEvents="none" />
       </g>
     );
   };
@@ -1149,15 +1147,10 @@ export default function AnalyticsView({
               margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
             >
               <defs>
-                <linearGradient id="bar3dVertShade" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.32} />
-                  <stop offset="38%" stopColor="#FFFFFF" stopOpacity={0.04} />
-                  <stop offset="100%" stopColor="#000000" stopOpacity={0.18} />
-                </linearGradient>
-                <linearGradient id="bar3dCylOverlay" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
-                  <stop offset="35%" stopColor="#FFFFFF" stopOpacity={0.04} />
-                  <stop offset="100%" stopColor="#000000" stopOpacity={0.22} />
+                <linearGradient id="barGradVert" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.28} />
+                  <stop offset="48%" stopColor="#FFFFFF" stopOpacity={0} />
+                  <stop offset="100%" stopColor="#000000" stopOpacity={0.14} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1249,15 +1242,10 @@ export default function AnalyticsView({
                 margin={{ top: 8, right: 6, left: -8, bottom: 0 }}
               >
                 <defs>
-                  <linearGradient id="bar3dVertShade" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.32} />
-                    <stop offset="38%" stopColor="#FFFFFF" stopOpacity={0.04} />
-                    <stop offset="100%" stopColor="#000000" stopOpacity={0.18} />
-                  </linearGradient>
-                  <linearGradient id="bar3dCylOverlay" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
-                    <stop offset="35%" stopColor="#FFFFFF" stopOpacity={0.04} />
-                    <stop offset="100%" stopColor="#000000" stopOpacity={0.22} />
+                  <linearGradient id="barGradVert" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.28} />
+                    <stop offset="48%" stopColor="#FFFFFF" stopOpacity={0} />
+                    <stop offset="100%" stopColor="#000000" stopOpacity={0.14} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
