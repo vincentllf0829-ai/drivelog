@@ -1,7 +1,14 @@
 import { useState, useRef } from 'react';
-import { X, Trash2, ChevronRight, Calendar } from 'lucide-react';
+import { X, Trash2, ChevronRight, Calendar, Check } from 'lucide-react';
 import { FUEL_TYPES } from '../constants';
 import { findBrandByName } from '../data/carBrands';
+import {
+  THEME_PALETTES,
+  normalizePaletteId,
+  getPaletteLabel,
+  getPaletteHeroStyle,
+} from '../data/themePalettes';
+import { formatNumber } from '../utils/calculations';
 import { uid } from '../db';
 import BrandLogo from './BrandLogo';
 import BrandPickerModal from './BrandPickerModal';
@@ -14,7 +21,9 @@ export default function VehicleModal({
   existingReminders = [],
   canDelete,
   lang = 'zh',
+  theme = 'light',
   t,
+  onPreviewPalette,
   onSave,
   onDelete,
   onClose,
@@ -46,6 +55,7 @@ export default function VehicleModal({
       : ''
   );
   const [fuelType, setFuelType] = useState(vehicle?.fuelType || 'RON95');
+  const [themeColor, setThemeColor] = useState(() => normalizePaletteId(vehicle?.color));
   const [roadTaxDate, setRoadTaxDate] = useState(() => findDueDate('road_tax'));
   const [insuranceDate, setInsuranceDate] = useState(() => findDueDate('insurance'));
   const [inspectionDate, setInspectionDate] = useState(() => findDueDate('inspection'));
@@ -118,7 +128,7 @@ export default function VehicleModal({
         initialOdometer: Number(odoStr),
         tankCapacity: Number(tankStr),
         fuelType,
-        color: vehicle?.color || '',
+        color: themeColor,
       },
       {
         roadTaxDate: roadTaxDate.trim(),
@@ -291,6 +301,69 @@ export default function VehicleModal({
               }}
             />
             {errors.initialOdometer && <span className="field-error-text">{errors.initialOdometer}</span>}
+          </div>
+
+          {/* Per-vehicle Theme Palette (linked whole-app theme on vehicle switch) */}
+          <div className="vehicle-theme-box" id="vehicle-theme-picker">
+            <div className="vehicle-theme-header">
+              <div className="vehicle-theme-title-wrap">
+                <span className="vehicle-theme-title">{t('vehicleThemeTitle')}</span>
+                <span className="vehicle-theme-badge">{getPaletteLabel(themeColor, lang)}</span>
+              </div>
+              <span className="vehicle-theme-tag">{t('vehicleTheme3dTag')}</span>
+            </div>
+
+            <div
+              className="vehicle-theme-mini-hero"
+              style={getPaletteHeroStyle(themeColor, theme)}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div className="vehicle-theme-mini-plate">
+                  {plate.trim() ? plate.trim().toUpperCase() : 'MYJALAN'}
+                </div>
+                <div className="vehicle-theme-mini-name">
+                  {[brand.trim(), name.trim()].filter(Boolean).join(' ') || t('vehicleNamePlaceholder')}
+                  {String(year).trim() ? ` ${String(year).trim()}` : ''}
+                </div>
+              </div>
+              <div className="vehicle-theme-mini-right">
+                <div className="vehicle-theme-mini-lbl">{t('vehicleThemePreview')}</div>
+                <div className="vehicle-theme-mini-odo num">
+                  {String(initialOdometer ?? '').trim() !== '' && isFinite(Number(initialOdometer))
+                    ? `${formatNumber(Number(initialOdometer))} km`
+                    : '— km'}
+                </div>
+              </div>
+            </div>
+
+            <div className="vehicle-theme-swatches" role="radiogroup" aria-label={t('vehicleThemeTitle')}>
+              {THEME_PALETTES.map((p) => {
+                const active = p.id === themeColor;
+                const label = p.labels[lang] || p.labels.zh;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    id={`vehicle-theme-swatch-${p.id}`}
+                    className={`vehicle-theme-swatch ${active ? 'active' : ''}`}
+                    style={{ '--sw-ring': p.ring }}
+                    onClick={() => {
+                      setThemeColor(p.id);
+                      onPreviewPalette?.(p.id);
+                    }}
+                  >
+                    <span className="vehicle-theme-orb" style={{ background: p.dot }}>
+                      {active && <Check size={14} strokeWidth={3} />}
+                    </span>
+                    <span className="vehicle-theme-name">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="vehicle-theme-hint">{t('vehicleThemeHint')}</div>
           </div>
 
           {/* Optional Renewal Dates (auto-create/sync annual reminders) */}
