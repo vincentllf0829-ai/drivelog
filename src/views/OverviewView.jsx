@@ -70,6 +70,7 @@ export default function OverviewView({
 
   const carouselRef = useRef(null);
   const rafRef = useRef(null);
+  const scrollEndTimerRef = useRef(null);
   const programmaticUntilRef = useRef(0);
   const lastScrollSelectedRef = useRef(null);
   const hasMountedRef = useRef(false);
@@ -126,30 +127,45 @@ export default function OverviewView({
   useEffect(() => {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
     };
   }, []);
 
+  const findNearestSlideIdx = (el) => {
+    const slides = el.querySelectorAll('.hero-carousel-slide');
+    if (!slides.length) return 0;
+    const viewportCenter = el.scrollLeft + el.clientWidth / 2;
+    let nearestIdx = 0;
+    let minDist = Infinity;
+    for (let i = 0; i < slides.length; i += 1) {
+      const s = slides[i];
+      const slideCenter = s.offsetLeft + s.offsetWidth / 2;
+      const dist = Math.abs(slideCenter - viewportCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        nearestIdx = i;
+      }
+    }
+    return nearestIdx;
+  };
+
   const handleCarouselScroll = () => {
-    if (rafRef.current) return;
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null;
-      const el = carouselRef.current;
-      if (!el) return;
-      if (Date.now() < programmaticUntilRef.current) return;
-      const slides = Array.from(el.querySelectorAll('.hero-carousel-slide'));
-      if (!slides.length) return;
-      const elCenter = el.getBoundingClientRect().left + el.clientWidth / 2;
-      let nearestIdx = 0;
-      let minDist = Infinity;
-      slides.forEach((s, i) => {
-        const rect = s.getBoundingClientRect();
-        const slideCenter = rect.left + rect.width / 2;
-        const dist = Math.abs(slideCenter - elCenter);
-        if (dist < minDist) {
-          minDist = dist;
-          nearestIdx = i;
-        }
+    if (Date.now() < programmaticUntilRef.current) return;
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const el = carouselRef.current;
+        if (!el) return;
+        const nearestIdx = findNearestSlideIdx(el);
+        setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
       });
+    }
+    if (scrollEndTimerRef.current) clearTimeout(scrollEndTimerRef.current);
+    scrollEndTimerRef.current = setTimeout(() => {
+      scrollEndTimerRef.current = null;
+      const el = carouselRef.current;
+      if (!el || Date.now() < programmaticUntilRef.current) return;
+      const nearestIdx = findNearestSlideIdx(el);
       setVisibleSlideIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
       if (nearestIdx < vehicles.length) {
         const targetVeh = vehicles[nearestIdx];
@@ -158,7 +174,7 @@ export default function OverviewView({
           onSelectVehicle(targetVeh.id);
         }
       }
-    });
+    }, 140);
   };
 
   const cashflowRef = useRef(null);
